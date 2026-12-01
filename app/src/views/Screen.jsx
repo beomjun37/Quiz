@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
 import { QImage } from './Phone'
+import { RankSwap } from '../lib/rankswap'
 import { useCountdown, useView } from '../lib/useView'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
@@ -88,12 +89,15 @@ function QBoard({ view }) {
   </div>
   return <div className="screen">
     <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
-    <h1>{q.q}</h1>
+    <h1 className={revealed && step > 0 ? 'h-small' : ''}>{q.q}</h1>
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
     {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
     {q.music && !revealed && <p className="screen-rule"><Music size={30} />노래를 잘 들어 보세요!</p>}
-    {(q.has_image || q.reveal) && <div className="screen-img"><QImage q={q} left={revealed ? 0 : left} /></div>}
+    {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
+    <div className={(q.has_image || q.reveal) && !(revealed && step > 0) ? 'img-split' : 'no-split'}>
+    {(q.has_image || q.reveal) && !(revealed && step > 0) && <div className="screen-img"><QImage q={q} left={revealed ? 0 : left} /></div>}
+    <div className="split-right">
     {!revealed && <div className={`screen-timer ${left <= 5 ? 'hurry' : ''}`}>
       <span className="sec num">{Math.ceil(left)}</span>
       <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
@@ -120,8 +124,9 @@ function QBoard({ view }) {
     </>}
     </div>
     </div>
+    </div></div>
     {revealed && step === 1 && <div className="split-board big-board"><p className="board-title">⚡ 이번 문제 TOP 5</p><Board rows={(view.round_top ?? []).map((p, i) => ({ ...p, rank: i + 1, score: p.gain, gain: 0, prev_rank: null }))} limit={5} /></div>}
-    {revealed && step === 2 && <div className="split-board big-board"><p className="board-title">👑 누적 순위</p><Board rows={view.ranking} limit={5} motion={`${view.qi}`} /></div>}
+    {revealed && step === 2 && <div className="split-board big-board"><TotalSwap view={view} /></div>}
   </div>
 }
 
@@ -169,4 +174,19 @@ function End({ view }) {
     <Board rows={view.ranking} limit={8} />
     {view.end_credits && <p style={{ fontSize: 14, color: 'var(--mute)', whiteSpace: 'pre-wrap' }}>{view.end_credits}</p>}
   </div>
+}
+
+// 누적 순위: 직전 순위를 먼저 보여 주고 위아래로 자리를 바꾼다
+function TotalSwap({ view }) {
+  const [ph, setPh] = useState('before')
+  return <>
+    <p className="board-title">{ph === 'before' ? '📋 직전 순위' : '👑 누적 순위'}</p>
+    <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={62} gap={10} onPhase={setPh} render={(p, r) =>
+      <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
+        <span className="rk num">{r.rank}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <span className="gain num">{r.phase === 'after' && p.gain > 0 ? `+${fmt(p.gain)}` : ''}</span>
+        <span className="sc num">{r.score}</span>
+      </div>} />
+  </>
 }
