@@ -94,8 +94,8 @@ export default function Admin() {
   if (!view) return <div className="admin">불러오는 중…</div>
   const last = view.qi + 1 >= view.total_q
   const next = {
-    lobby: view.next_is_bet ? '베팅 열기' : '1번 문제 열기',
-    answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : `${view.qi + 2}번 문제 열기`,
+    lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : '1번 문제 열기',
+    answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `${view.qi + 2 - (view.practice_n ?? 0)}번 문제 열기`,
     bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: '행운상 추첨으로', draw: '마무리 화면으로', end: null,
   }[view.phase]
   const phaseKo = { lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
@@ -113,7 +113,7 @@ export default function Admin() {
     {tab !== 'live' && view.phase !== 'lobby' && <MiniBar view={view} next={next} phaseKo={phaseKo} busy={busy} run={run} onOpen={() => setTab('live')} />}
 
     {tab === 'live' && <main className="tab-page">
-      <header className="large-title"><small className="num">{view.phase === 'lobby' ? `참가 ${view.players}명` : `${Math.max(view.qi + 1, 0)} / ${view.total_q}번 · 참가 ${view.players}명`}</small><h1>{phaseKo}</h1></header>
+      <header className="large-title"><small className="num">{view.phase === 'lobby' ? `참가 ${view.players}명` : `${view.qi < (view.practice_n ?? 0) ? `연습 ${view.qi + 1}/${view.practice_n}` : `${numOf(view, view.qi)} / ${view.total_q - (view.practice_n ?? 0)}번`} · 참가 ${view.players}명`}</small><h1>{phaseKo}</h1></header>
       {blind && <p className="blind-chip"><EyeOff size={14} /> 나도 참여 모드 · 정답을 가렸어요</p>}
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
@@ -218,8 +218,8 @@ export default function Admin() {
             <button className="row-btn" onClick={async () => {
               const on = !questions.some((q) => q.practice)
               if (view.phase !== 'lobby') return setMsg('게임 시작 전(대기 화면)에만 바꿀 수 있어요. 연습 모드는 끝내기를 먼저 눌러 주세요')
-              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
-            }}><Dumbbell size={20} /><span>{questions.some((q) => q.practice) ? '연습 3문제 빼기' : '지금 세트 앞에 연습 3문제 넣기'}<small>나머지 문제는 그대로</small></span><ChevronRight size={18} /></button>
+              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 2문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
+            }}><Dumbbell size={20} /><span>{questions.some((q) => q.practice) ? '연습 2문제 빼기' : '지금 세트 앞에 연습 2문제 넣기'}<small>나머지 문제는 그대로</small></span><ChevronRight size={18} /></button>
             <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
           </div>}
           {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
@@ -313,7 +313,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = `지금 ${view.players}명 들어왔어요! 링크 열고 닉네임만 쓰면 입장. 빨리 맞힐수록 고득점, 3연속이면 보너스! 시작합니다!`
       break
     case 'q':
-      say = q.practice ? `연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요. ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `${q.idx + 1}번 문제! ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
+      say = q.practice ? `연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요. ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제! ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
       break
     case 'answer':
       if (view.practice_done) { say = '연습 끝! 다들 감 잡으셨죠? 지금부터는 진짜 점수가 들어갑니다. 모두 0점에서 시작! 빨리 맞힐수록 고득점, 3연속이면 보너스! 갑니다!'; break }
@@ -339,7 +339,6 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
 
   return <div className="host">
     <div className="host-say"><Mic size={18} /><p>{say}</p></div>
-    {view.phase === 'answer' && view.reactions && <div className="host-ans">반응 {['clap', 'lol', 'beer', 'fire'].map((k) => `${REACT_EMOJI[k]} ${view.reactions[k] ?? 0}`).join('  ')}</div>}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
     {q && ['q', 'answer'].includes(view.phase) && audios.includes(q.idx) && <ClipPlayer admin={admin} idx={q.idx} key={`c${q.idx}`} />}
@@ -470,6 +469,8 @@ function PinChange({ admin, busy, onChanged }) {
 const CATS = ['우리 부서', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
 // 문제 묶음: 부장님 회식용 / 94~00년생 동기 송년회용. 고른 묶음은 이 폰에 기억해 둔다.
 const PACKS = [['boss', '회식용 (부장님)'], ['peer', '동기 송년회용 (9X년생)']]
+// 문제 번호: 연습 문제는 '연습 n', 본게임은 연습을 뺀 번호
+const numOf = (view, qi) => (qi < 0 ? 0 : qi < (view.practice_n ?? 0) ? `연습 ${qi + 1}` : qi + 1 - (view.practice_n ?? 0))
 const DEFAULT_COUNTS = {
   boss: { '우리 부서': 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
   peer: { '우리 부서': 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
@@ -493,7 +494,7 @@ function BankPanel({ admin, phase, setMsg, onDone }) {
   useEffect(() => { setStats(null); setCounts(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss); admin('bank_stats', { pack }).then(setStats).catch(() => {}) }, [pack]) // eslint-disable-line
   const avail = (c) => stats?.[c] ? [1, 2, 3].filter((d) => d >= minDiff).reduce((a, d) => a + (stats[c][d] ?? 0), 0) : 0
   const cats = CATS.filter((c) => stats?.[c])
-  const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 3 : 0)
+  const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 2 : 0)
   return <div className="bank">
     <div className="bank-head"><b>문제 은행에서 랜덤으로 뽑기</b><small>자주 나온 문제는 뒤로 밀려서 매번 다르게 나와요</small></div>
     <PackPicker pack={pack} setPack={setPack} />
@@ -509,7 +510,7 @@ function BankPanel({ admin, phase, setMsg, onDone }) {
     </div>
     <div className="seg" style={{ margin: '8px 0' }}>{[[1, '쉬움 포함'], [2, '보통 이상'], [3, '어려움만']].map(([d, l]) => (
       <button type="button" key={d} className={minDiff === d ? 'on' : ''} onClick={() => setMinDiff(d)}>{l}</button>))}</div>
-    <label style={{ fontSize: 14, color: 'var(--mute)', display: 'block' }}><input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} /> 시작 전 연습 3문제 넣기 (점수 없음)</label>
+    <label style={{ fontSize: 14, color: 'var(--mute)', display: 'block' }}><input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} /> 시작 전 연습 2문제 넣기 (점수 없음)</label>
     <label style={{ fontSize: 14, color: 'var(--mute)' }}><input type="checkbox" checked={bet} onChange={(e) => setBet(e.target.checked)} /> 마지막에 올인 베팅 문제 넣기</label>
     <button className="go" style={{ marginTop: 10 }} disabled={phase !== 'lobby'} onClick={async () => {
       if (!(await ask(`은행에서 ${total}문제를 새로 뽑을까요?\n'고정'한 문제는 그대로 남고, 나머지 문제는 바뀌어요.`, { ok: '새로 뽑기' }))) return

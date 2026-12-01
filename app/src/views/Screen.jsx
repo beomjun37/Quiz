@@ -86,7 +86,7 @@ function QBoard({ view }) {
     <p>지금부터 점수가 들어가요 · 모두 0점에서 출발 · 빨리 맞힐수록 최대 1,000점</p>
   </div>
   return <div className="screen">
-    <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? '몸풀기' : `${q.idx + 1} / ${view.total_q}`} />
+    <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
     <h1>{q.q}</h1>
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
@@ -116,7 +116,6 @@ function QBoard({ view }) {
       {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답</div>}
       {q.practice && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />연습이라 점수는 그대로예요. 이제 진짜 시작!</div>}
       {q.note && <div className="screen-note"><MessageCircle size={36} color="var(--beer)" />{q.note}</div>}
-      {view.reactions && <div className="screen-react">{['clap', 'lol', 'beer', 'fire'].map((r) => <span key={r}>{REACT_EMOJI[r]} <b className="num">{view.reactions[r] ?? 0}</b></span>)}</div>}
     </>}
     </div>
     </div>
