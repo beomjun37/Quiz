@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { Beer, Flame, Gift, MessageCircle, Trophy } from 'lucide-react'
+import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
+import { QImage } from './Phone'
 import { useCountdown, useView } from '../lib/useView'
-import { fmt, options } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
@@ -14,7 +15,8 @@ export default function Screen() {
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
     case 'final': return <Final view={view} />
-    case 'draw': case 'end': return <Draw view={view} />
+    case 'draw': return <Draw view={view} />
+    case 'end': return <End view={view} />
     default: return null
   }
 }
@@ -70,24 +72,36 @@ function QBoard({ view }) {
   const q = view.question
   const left = useCountdown(view.q_started_at, q.limit_sec)
   const revealed = view.phase === 'answer'
+  // 초성 퀴즈는 참가자 폰처럼 보기를 5초 늦게 보여 준다
+  const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
+  const many = revealed && (q.alt ?? []).length > 0
   return <div className="screen">
-    <Head left={<>{q.is_bet && <Flame size={30} />}{q.round}</>} right={`${q.idx + 1} / ${view.total_q}`} />
+    <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? '몸풀기' : `${q.idx + 1} / ${view.total_q}`} />
     <h1>{q.q}</h1>
+    {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
+    {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
+    {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
+    {q.music && !revealed && <p className="screen-rule"><Music size={30} />노래를 잘 들어 보세요!</p>}
+    {(q.has_image || q.reveal) && <div className="screen-img"><QImage q={q} left={revealed ? 0 : left} /></div>}
     {!revealed && <div className={`screen-timer ${left <= 5 ? 'hurry' : ''}`}>
       <span className="sec num">{Math.ceil(left)}</span>
       <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
-    <div className="screen-choices">
+    {late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
+    : <div className="screen-choices">
       {options(q).map(([label, k, bg, dark], i) => {
-        const win = revealed && i === q.answer
-        return <div key={i} className={`screen-choice ${q.type === 'ox' ? 'ox' : ''} ${dark ? 'dark' : ''} ${revealed ? (win ? 'win' : 'dim') : ''}`} style={{ background: bg }}>
-          {q.type === 'mc' && <span className="num" style={{ opacity: 0.7 }}>{k}</span>}{label}
+        const win = revealed && isCorrect(q, i)
+        return <div key={i} className={`screen-choice ${q.type === 'ox' ? 'ox' : ''} ${dark ? 'dark' : ''} ${revealed && q.answer != null ? (win ? 'win' : 'dim') : ''}`} style={{ background: bg }}>
+          {q.type !== 'ox' && <span className="num" style={{ opacity: 0.7 }}>{k}</span>}{label}
           {revealed && <span className="n num">{view.dist?.[i] ?? 0}명</span>}
         </div>
       })}
-    </div>
+    </div>}
     {revealed && <>
+      {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답</div>}
+      {q.practice && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />연습이라 점수는 그대로예요. 이제 진짜 시작!</div>}
       {q.note && <div className="screen-note"><MessageCircle size={36} color="var(--beer)" />{q.note}</div>}
-      <Board rows={view.ranking} limit={5} />
+      {view.reactions && <div className="screen-react">{['clap', 'lol', 'beer', 'fire'].map((r) => <span key={r}>{REACT_EMOJI[r]} <b className="num">{view.reactions[r] ?? 0}</b></span>)}</div>}
+      {!q.practice && <Board rows={view.ranking} limit={5} />}
     </>}
   </div>
 }
@@ -122,8 +136,18 @@ function Draw({ view: v }) {
   return <div className="screen">
     <Head left={<><Gift size={30} />행운의 추첨</>} right={`${view.drawn}명 당첨`} />
     <div style={{ flex: 1, display: 'grid', alignContent: 'center' }}>
-      <div className={`wheel ${done ? 'done' : ''}`}>{!view.winner ? '두근두근' : done ? view.winner.name : shown}</div>
+      <div className={`wheel ${done ? 'done' : ''}`}>{!view.winner ? '두근두근' : done ? (v.winners ?? []).map((w) => w.name).join(' · ') : shown}</div>
       {done && <p className="title" style={{ textAlign: 'center' }}>축하합니다! 앞으로 나와 주세요</p>}
     </div>
+  </div>
+}
+
+// 마무리: 진행자가 쓴 인사말 + 최종 순위 + (있으면) 사진 출처 작은 글씨
+function End({ view }) {
+  return <div className="screen">
+    <Head left={<><Beer size={30} />한잔 퀴즈</>} right={`${view.players}명 참여`} />
+    <h1 style={{ textAlign: 'center', margin: '20px 0' }}>{view.end_msg}</h1>
+    <Board rows={view.ranking} limit={8} />
+    {view.end_credits && <p style={{ fontSize: 14, color: 'var(--mute)', whiteSpace: 'pre-wrap' }}>{view.end_credits}</p>}
   </div>
 }

@@ -561,3 +561,8 @@ html[data-skin] .big-icon { display: none; }
 .qr-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0; } .qr-actions button { display: inline-flex; gap: 6px; align-items: center; }
 .qr-actions .ghost { background: #eef0f3; color: #222; }
 .practice-tag { display: inline-block; margin: 0 0 6px; padding: 3px 10px; border-radius: 999px; background: var(--ink-3); color: var(--soju); font-size: 14px; font-weight: 800; }
+.screen-rule { display: flex; gap: 12px; align-items: center; margin: 0; font-size: clamp(22px, 2.2vw, 36px); font-weight: 800; color: var(--soju); }
+.screen-img { display: grid; place-items: center; max-height: 46vh; overflow: hidden; } .screen-img canvas, .screen-img img { max-height: 46vh; width: auto; max-width: 100%; border-radius: 16px; }
+.screen-late { display: flex; gap: 24px; align-items: center; justify-content: center; padding: 40px; border: 3px dashed var(--beer); border-radius: 24px; font-size: clamp(28px, 3vw, 52px); font-weight: 800; color: var(--mute); }
+.screen-late b { font-size: 2.4em; color: var(--beer); }
+.screen-react { display: flex; gap: 28px; font-size: clamp(24px, 2.4vw, 40px); }
