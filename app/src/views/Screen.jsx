@@ -88,7 +88,7 @@ function QBoard({ view }) {
     <p>지금부터 점수가 들어가요 · 모두 0점에서 출발 · 빨리 맞힐수록 최대 1,000점</p>
   </div>
   return <div className="screen">
-    <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
+    <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
     <h1 className={revealed && step > 0 ? 'h-small' : ''}>{q.q}</h1>
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
@@ -181,7 +181,7 @@ function TotalSwap({ view }) {
   const [ph, setPh] = useState('before')
   return <>
     <p className="board-title">{ph === 'before' ? '📋 직전 순위' : '👑 누적 순위'}</p>
-    <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={62} gap={10} onPhase={setPh} render={(p, r) =>
+    <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 250) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>

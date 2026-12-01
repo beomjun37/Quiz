@@ -232,7 +232,7 @@ function Question({ view, me, act, busy }) {
   const canCard = !me.card && !poll && !q.is_bet && !q.practice
   return <>
     <div className="qhead">
-      <span className="round">{q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `${q.round} · ${q.idx + 1 - (view.practice_n ?? 0)}/${view.total_q - (view.practice_n ?? 0)}`}</span>
+      <span className="round">{q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)}/${view.total_q - (view.practice_n ?? 0)} · ${q.round}`}</span>
       {progress}
     </div>
     <div className={`timer ${left <= 5 ? 'hurry' : ''}`}>
