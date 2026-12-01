@@ -672,3 +672,4 @@ html:has(.phone), html:has(.phone) body { height: 100%; overflow: hidden; oversc
 .qimg-wrap { min-height: 42dvh; }
 .qimg-wrap .qimg { border-radius: 14px; }
 @media (max-height: 680px) { .qimg-wrap { min-height: 36dvh; } }
+@media (max-height: 700px) { form.phone .big-icon { display: none; } }
