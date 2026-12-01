@@ -5,7 +5,8 @@ const DARK = [false, false, true, true] // 앰버·초록 위엔 어두운 글�
 export function options(q) {
   if (q.type === 'ox') return [['O', 'O', 'var(--o)', false], ['X', 'X', 'var(--x)', false]]
   if (q.type === 'num') return []
-  return q.opts.map((o, i) => [o, String(i + 1), OPT_COLORS[i], DARK[i]])
+  // 보기 기호는 A·B·C·D (답이 숫자인 문제에서 1·2·3·4와 헷갈리지 않게)
+  return q.opts.map((o, i) => [o, 'ABCD'[i] ?? String(i + 1), OPT_COLORS[i], DARK[i]])
 }
 
 export const ERR = {

@@ -640,9 +640,12 @@ html[data-skin] .big-icon { display: none; }
 .rs-row.rs-up .mini-row, .rs-row.rs-up .row { outline: 2px solid var(--soju); }
 .rs-row.rs-down .mini-row, .rs-row.rs-down .row { opacity: 0.85; }
 /* 참가자 화면 고정: 화면 높이에 딱 맞추고, 사진은 남는 높이만큼만 */
-html:has(.phone), html:has(.phone) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-.phone { height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.skin-body .phone { height: 100%; }
+/* 참가자 화면(진행자 미리보기 제외)만 고정. 연습 모드의 위쪽 바가 있으면 그만큼 뺀 높이를 쓴다 */
+html:has(#root > .phone), html:has(#root > .phone) body, html:has(.skin-body .phone), html:has(.skin-body .phone) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: column; }
+#root > .phone { flex: 1 1 auto; height: auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; }
+#root > .sim-bar { flex-shrink: 0; width: 100%; }
+.skin-body .phone { height: 100%; min-height: 0; overflow-y: auto; }
 .qimg-wrap { flex: 1 1 auto; min-height: 90px; display: flex; }
 .qimg-wrap:empty { display: none; }
 .qimg-wrap .qimg { flex: 1; min-height: 0; }
@@ -673,3 +676,5 @@ html:has(.phone), html:has(.phone) body { height: 100%; overflow: hidden; oversc
 .qimg-wrap .qimg { border-radius: 14px; }
 @media (max-height: 680px) { .qimg-wrap { min-height: 36dvh; } }
 @media (max-height: 700px) { form.phone .big-icon { display: none; } }
+.big-board .row { font-size: min(2.2vw, 4.6vh); padding: min(10px, 1.2vh) 26px; } .screen h1 { font-size: min(clamp(30px, 3.6vw, 64px), 7vh); }
+.rs-row.rs-up .row.first { background: var(--beer); color: var(--beer-ink); }
