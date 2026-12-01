@@ -584,3 +584,11 @@ html[data-skin] .big-icon { display: none; }
 .screen-num .big { font-size: clamp(36px, 5vw, 90px); font-weight: 900; color: var(--beer); }
 .near-top { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; font-size: clamp(24px, 2.6vw, 44px); font-weight: 800; }
 .screen-num small { font-size: 24px; color: var(--mute); }
+.mv { font-style: normal; font-size: 0.75em; font-weight: 800; margin-left: 4px; } .mv.up { color: var(--soju); } .mv.down { color: var(--x); }
+.round-top h3 { color: var(--beer); }
+.board-title { margin: 6px 0; font-size: clamp(22px, 2.2vw, 34px); font-weight: 800; }
+.reveal-split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: start; }
+.reveal-split .screen-choice { padding: 16px 22px; font-size: clamp(20px, 1.9vw, 34px); }
+.reveal-split .screen-choices { gap: 12px; }
+@media (max-width: 900px) { .reveal-split { grid-template-columns: 1fr; } }
+.split-board .row { grid-template-columns: 44px minmax(0, 1fr) auto auto; padding: 10px 16px; font-size: clamp(18px, 1.6vw, 28px); gap: 10px; }

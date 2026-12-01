@@ -369,6 +369,9 @@ begin
     'bets', case when s.phase = 'bet' then (
         select jsonb_build_object('0', count(*) filter (where pct = 0), '50', count(*) filter (where pct = 50), '100', count(*) filter (where pct = 100)) from hq_bets) end,
     -- 개인 순위 TOP 10. prev_rank 로 순위 변동 화살표를 그린다.
+    -- 이번 문제에서 점수를 가장 많이 얻은 5명(정답 공개 때만)
+    'round_top', case when s.phase = 'answer' then (select coalesce(jsonb_agg(x order by x.gain desc, x.created_at), '[]') from (
+        select name, last_gain as gain, created_at, id = p_player as is_me from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
     'ranking', (select coalesce(jsonb_agg(x order by x.rank, x.created_at), '[]') from (
         select name, score, last_gain as gain, prev_rank, streak, created_at, id = p_player as is_me,
                rank() over (order by score desc)::int as rank
