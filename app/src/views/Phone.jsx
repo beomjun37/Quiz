@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, useRevealStep } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio } from '../lib/fx'
 
@@ -135,33 +135,35 @@ function Join({ view, act, msg, busy, onJoined }) {
 
 // 대기 화면: 규칙을 미리 알려 준다(진행자가 말로 설명하지 않아도 되게)
 function Lobby({ view, me, act, busy, leave }) {
+  // 한 화면에 다 들어오게: 안내를 탭으로 나눠 하나씩 보여 준다
+  const [tab, setTab] = useState('how')
+  const names = view.roster ?? []
   return <>
-    <div className="center" style={{ paddingBottom: 8 }}>
-      <div className="big-icon"><Beer size={38} /></div>
+    <div className="center" style={{ paddingBottom: 0, gap: 4 }}>
       <p className="title">입장 완료!</p>
-      <p className="lead"><b className="num" style={{ color: 'var(--fg)' }}>{view.players}명</b>이 함께하고 있어요. 곧 첫 문제가 열려요.</p>
+      <p className="lead" style={{ margin: 0 }}><b className="num" style={{ color: 'var(--fg)' }}>{view.players}명</b>이 함께하고 있어요. 곧 첫 문제가 열려요.</p>
     </div>
-    <div className="panel who">
-      <h3><Users size={18} />지금 들어온 사람 <b className="num">{view.players}명</b></h3>
-      <div className="who-list">{(view.roster ?? []).map((p) => <span key={p.name} className={p.is_me ? 'me' : ''}>{p.name}</span>)}</div>
-    </div>
-    <div className="panel howto">
-      <h3>이렇게 하면 돼요</h3>
+    <div className="step-tabs" style={{ marginTop: 0 }}>{[['how', '하는 법'], ['practice', '연습'], ['rules', '점수'], ['who', `참가자 ${view.players}`]].map(([k, l]) => (
+      <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>))}</div>
+    {tab === 'how' && <div className="panel howto">
       <ol>
         <li>문제가 뜨면 <b>보기 버튼 하나만 꾹</b> 누르세요</li>
         <li>정답은 <b>내 폰</b>에 바로 떠요 (초록색이 정답)</li>
         <li>빨리 누를수록 점수 UP · 한 번 누르면 못 바꿔요</li>
       </ol>
-      <Practice />
-    </div>
-    <div className="panel rules">
-      <h3>점수 따는 법</h3>
+    </div>}
+    {tab === 'practice' && <div className="panel howto"><Practice /></div>}
+    {tab === 'rules' && <div className="panel rules">
       <div><Zap size={20} /><span><b>빨리 맞힐수록</b> 최대 1,000점</span></div>
       <div><Flame size={20} /><span><b>3연속 정답</b>부터 맞힐 때마다 +200</span></div>
       <div><Sparkles size={20} /><span><b>찬스 카드 1장</b>: 50:50 또는 점수 2배</span></div>
       <div><ArrowUp size={20} /><span>하위권이 맞히면 <b>역전 보너스</b> +50%</span></div>
       <div><Trophy size={20} /><span><b>1·2·3등</b> 상품 + 나머지 중 <b>행운상</b> 추첨</span></div>
-    </div>
+    </div>}
+    {tab === 'who' && <div className="panel who">
+      <div className="who-list">{names.slice(-24).map((p) => <span key={p.name} className={p.is_me ? 'me' : ''}>{p.name}</span>)}</div>
+      {names.length > 24 && <small style={{ color: 'var(--mute)' }}>최근 들어온 24명만 보여요</small>}
+    </div>}
     <button className="link" disabled={busy}
       onClick={() => act(async () => { await rpc('hq_leave', { p_player: me.id }); leave() })}>닉네임 바꾸기</button>
   </>
@@ -327,10 +329,28 @@ function Result({ view, me }) {
     b.bet != null && [<Flame size={16} key="i" />, `베팅 ${b.bet > 0 ? '+' : ''}${fmt(b.bet)}`],
   ].filter(Boolean)
 
+  // 정답 공개 뒤 3장면(스크롤 없이 한 화면씩): 정답 → 이번 문제 TOP 5 → 누적 순위
+  const multi = !poll && !q.practice
+  const [step, setStep] = useRevealStep(`${q.idx}`, multi ? 3 : 1)
+  useEffect(() => { scrollToTop() }, [step])
+  const tabs = multi && <div className="step-tabs">{['정답', '이번 문제 TOP 5', '누적 순위'].map((l, i) => (
+    <button key={l} className={step === i ? 'on' : ''} onClick={() => setStep(i)}>{l}</button>))}</div>
+  if (multi && step === 1) return <>
+    <RoundTop view={view} />
+    <div className="stat-row"><div className="stat"><small>이번 문제 내 점수</small><b className="num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</b></div>
+      <div className="stat"><small>연속 정답</small><b className="num">{me.streak > 0 ? <><Flame size={22} color="var(--beer)" />{me.streak}</> : '-'}</b></div></div>
+    <Reactions view={view} />
+    {tabs}
+  </>
+  if (multi && step === 2) return <>
+    <Top5 view={view} />
+    <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}><small>내 누적 순위</small><b className="num">{view.players}명 중 {me.rank}위 <RankDelta me={me} /></b><span className="num">{fmt(me.score)}점</span></div>
+    {tabs}
+  </>
   return <>
     {poll
       ? <div className="verdict none"><h2>투표 결과</h2></div>
-      : <div className={`verdict ${none ? 'none' : ok ? 'ok' : 'no'}`}>
+      : <div className={`verdict compact ${none ? 'none' : ok ? 'ok' : 'no'}`}>
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
           {q.answer != null && <div className="answer-pill"><Check size={20} />정답 <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
           {q.practice && <p className="verdict-sub">연습이라 점수는 그대로예요. 진짜 게임은 곧 시작!</p>}
@@ -339,17 +359,11 @@ function Result({ view, me }) {
           <div className="gain num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</div>
           {chips.length > 0 && <div className="chips">{chips.map(([icon, t], i) => <span key={i}>{icon}{t}</span>)}</div>}
         </div>}
-    {!poll && <div className="stat-row">
-      <div className="stat"><small>지금 순위</small><b className="num">{me.rank}위 <RankDelta me={me} /></b></div>
-      <div className="stat"><small>연속 정답</small><b className="num">{me.streak > 0 ? <><Flame size={22} color="var(--beer)" />{me.streak}</> : '-'}</b></div>
-    </div>}
-    {q.has_image && <QImage q={q} />}
     {num ? <NearList view={view} q={q} /> : <Dist view={view} me={me} />}
     {(() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
-    <Reactions view={view} />
     {q.note && <div className="panel note"><MessageCircle size={22} color="var(--beer)" /><span>{q.note}</span></div>}
-    {!poll && !q.practice && <RoundTop view={view} />}
-    {!poll && !q.practice && <Top5 view={view} />}
+    {!multi && <Reactions view={view} />}
+    {tabs}
   </>
 }
 
@@ -405,7 +419,7 @@ function Final({ view, me }) {
       <b className="num">{view.players}명 중 {me.rank}위</b>
       <span>{me.rank <= 3 ? `축하해요! ${me.rank}등 상품의 주인공이에요` : '아직 행운상 추첨이 남았어요!'}</span>
     </div>
-    {view.ranking.length > 3 && <Top5 title="4등부터" view={{ ...view, ranking: view.ranking.slice(3, 8) }} />}
+    {view.ranking.length > 3 && <Top5 title="4등부터" view={{ ...view, ranking: view.ranking.slice(3, 6) }} />}
   </>
 }
 
@@ -444,19 +458,22 @@ function End({ view, me }) {
   const [a, b, c] = view.ranking
   const st = view.end_stats ?? {}
   const total = st.questions ?? 0
+  const [tab, setTab] = useState('me')   // 한 화면에: 내 기록 / 오늘의 수상자를 탭으로
   return <>
     <div className="end-hero">
       <Beer size={34} />
       <h1>{view.end_msg}</h1>
       <p className="num">{view.players}명 참여 · {fmt(st.answers)}번 답했어요</p>
     </div>
-    <div className="panel end-awards">
+    <div className="step-tabs" style={{ marginTop: 0 }}>{[['me', '내 기록'], ['awards', '오늘의 수상자']].map(([k, l]) => (
+      <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>))}</div>
+    {tab === 'awards' && <div className="panel end-awards">
       <h3><Trophy size={18} />오늘의 수상자</h3>
       {[a, b, c].map((p, i) => p && <div key={i} className={`award ${p.is_me ? 'me' : ''}`}><Medal size={20} /><b>{i + 1}등</b><span>{p.name}</span><em className="num">{fmt(p.score)}</em></div>)}
       {st.streak_king && st.streak_king.n >= 2 && <div className="award"><Flame size={20} /><b>연속 정답왕</b><span>{st.streak_king.name}</span><em className="num">{st.streak_king.n}연속</em></div>}
       {(view.lucky_all ?? []).length > 0 && <div className="award lucky"><Gift size={20} /><b>행운상</b><span>{view.lucky_all.join(', ')}</span></div>}
-    </div>
-    <div className="panel end-me">
+    </div>}
+    {tab === 'me' && <div className="panel end-me">
       <h3><UserRound size={18} />{me.name} 님의 기록</h3>
       <div className="stat-row">
         <div className="stat"><small>최종 순위</small><b className="num">{me.rank}위</b></div>
@@ -464,7 +481,7 @@ function End({ view, me }) {
         <div className="stat"><small>맞힌 문제</small><b className="num">{me.correct} / {total}</b></div>
         <div className="stat"><small>최고 연속</small><b className="num">{me.max_streak}연속</b></div>
       </div>
-    </div>
+    </div>}
     <p className="lead" style={{ textAlign: 'center', fontSize: 15 }}>이 화면을 캡처해서 단톡방에 자랑해 보세요</p>
     {view.end_credits && <details className="credits"><summary>사진 출처</summary>{view.end_credits}</details>}
   </>

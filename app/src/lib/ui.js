@@ -91,3 +91,15 @@ export function scrollToTop() {
 
 // 숫자 맞히기 표시: 12,345 + 단위(opts[0])
 export const numLabel = (q, v) => (v == null ? '-' : `${Number(v).toLocaleString('ko-KR')}${q?.opts?.[0] ?? ''}`)
+
+// 정답 공개 뒤 장면 넘기기: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩, 같은 문제면 유지)
+import { useEffect as _ue, useState as _us } from 'react'
+export function useRevealStep(key, steps = 3, each = 6000) {
+  const [step, setStep] = _us(0)
+  _ue(() => {
+    setStep(0)
+    const ts = Array.from({ length: steps - 1 }, (_, i) => setTimeout(() => setStep(i + 1), each * (i + 1)))
+    return () => ts.forEach(clearTimeout)
+  }, [key]) // eslint-disable-line
+  return [step, setStep]
+}
