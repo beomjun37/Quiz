@@ -631,3 +631,31 @@ html[data-skin] .big-icon { display: none; }
 @keyframes riseGlow { 0% { box-shadow: 0 0 0 0 rgb(61 220 151 / 0.6); } 100% { box-shadow: 0 0 0 14px rgb(61 220 151 / 0); } }
 .rise-up { animation: riseGlow 1.2s ease-out 1; }
 .mini-row { background: var(--ink-2); }
+/* 순위 교체 연출 */
+.rankswap { position: relative; }
+.rs-row { position: absolute; left: 0; right: 0; top: 0; transition: transform 1.2s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.8s; }
+.rs-row > * { height: 100%; box-sizing: border-box; }
+.rs-row .mini-row { border-bottom: 0; border-radius: 10px; padding: 0 10px; }
+.rs-row.rs-up > * { animation: riseGlow 1.2s ease-out 1.1s 1; }
+.rs-row.rs-up .mini-row, .rs-row.rs-up .row { outline: 2px solid var(--soju); }
+.rs-row.rs-down .mini-row, .rs-row.rs-down .row { opacity: 0.85; }
+/* 참가자 화면 고정: 화면 높이에 딱 맞추고, 사진은 남는 높이만큼만 */
+html:has(.phone), html:has(.phone) body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+.phone { height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.skin-body .phone { height: 100%; }
+.qimg-wrap { flex: 1 1 auto; min-height: 90px; display: flex; }
+.qimg-wrap:empty { display: none; }
+.qimg-wrap .qimg { flex: 1; min-height: 0; }
+.qimg-wrap .qimg img, .qimg-wrap .qimg canvas { max-height: 100%; height: 100%; width: 100%; object-fit: contain; }
+@media (max-height: 680px) { .q-title { font-size: 24px; } .choice, .choices.two .choice { font-size: 20px; min-height: 56px; } .choices.two .choice { min-height: 74px; } .verdict.compact h2 { font-size: 32px; } .mini-row { font-size: 18px; } }
+.screen { height: 100vh; overflow: hidden; }
+.no-split, .split-right { display: contents; }
+.img-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: center; flex: 1; min-height: 0; }
+.img-split .split-right { display: flex; flex-direction: column; gap: 18px; }
+.img-split .screen-img { max-height: 62vh; height: 100%; } .img-split .screen-img img, .img-split .screen-img canvas { max-height: 62vh; }
+.img-split .screen-choices { grid-template-columns: 1fr 1fr; }
+.img-split .screen-choice { padding: 18px 22px; }
+.screen h1.h-small { font-size: clamp(22px, 2.2vw, 34px); opacity: 0.7; }
+.big-board .row { padding: 10px 26px; font-size: clamp(22px, 2.2vw, 36px); }
+.rs-row .mini-row { grid-template-columns: 30px minmax(0, 1fr) 0 auto; }
+.rs-row.rs-up .mini-row, .rs-row.rs-up .row { outline: none; background: rgb(61 220 151 / 0.16); }

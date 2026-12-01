@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
+import { RankSwap } from '../lib/rankswap'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio } from '../lib/fx'
@@ -244,12 +245,12 @@ function Question({ view, me, act, busy }) {
     {q.music && <div className="music"><span className="eq"><i /><i /><i /><i /></span>진행자가 노래를 틀어요. 잘 들어 보세요!</div>}
     {q.type === 'survey' && <p className="rule-hint"><Vote size={16} />다수결! 가장 많은 사람이 고른 답이 정답이에요</p>}
     {q.type === 'minority' && <p className="rule-hint"><Vote size={16} />소수결! 가장 적은 사람이 고른 답이 정답이에요</p>}
-    <QImage q={q} left={left} />
+    <div className="qimg-wrap"><QImage q={q} left={left} /></div>
     {me.double_now && <div className="badge-on"><Zap size={18} />2배 카드 사용 중</div>}
     {canCard && <div className="cards">
       {q.type === 'mc' && <button disabled={busy} onClick={() => act(() => rpc('hq_card', { p_player: me.id, p_kind: 'fifty' }))}><Split size={18} />50:50</button>}
       <button disabled={busy} onClick={() => act(() => rpc('hq_card', { p_player: me.id, p_kind: 'double' }))}><Zap size={18} />점수 2배</button>
-      {q.idx <= 1 && <small>찬스 카드는 게임 전체에서 딱 1장! 50:50은 오답 2개 지우기, 2배는 맞히면 점수 두 배.</small>}
+      {q.idx <= 1 && !q.has_image && <small>찬스 카드는 게임 전체에서 딱 1장! 50:50은 오답 2개 지우기, 2배는 맞히면 점수 두 배.</small>}
     </div>}
     {q.type === 'num' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     (late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
@@ -286,14 +287,22 @@ function Dist({ view, me }) {
 
 // 누적 순위 TOP 5 (순위가 몇 계단 오르내렸는지 화살표로)
 function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
-  const m = useRankMotion(`${view.qi}:${view.phase}`)
+  const [ph, setPh] = useState('before')
+  if (motion) return <div className="panel top5">
+    <h3><Crown size={18} />{ph === 'before' ? '직전 순위' : title}</h3>
+    <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={46} gap={4} onPhase={setPh} render={(p, r) =>
+      <div className={`mini-row ${p.is_me ? 'me' : ''}`}>
+        <b className="num">{r.rank}</b><span>{p.name} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <small /><b className="num">{r.score}</b>
+      </div>} />
+  </div>
   return <div className="panel top5">
     <h3><Crown size={18} />{title}</h3>
     {view.ranking.slice(0, 5).map((p) => {
       const d = p.prev_rank ? p.prev_rank - p.rank : 0
-      return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''} ${motion && m.moved && d > 0 ? 'rise-up' : ''}`} style={motion ? m.style(p) : undefined}>
-        <b className="num">{p.rank}</b><span>{p.name} {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
-        <small className="num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</small><b className="num">{motion ? <CountUp from={p.score - (p.gain ?? 0)} to={p.score} /> : fmt(p.score)}</b>
+      return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
+        <b className="num">{p.rank}</b><span>{p.name} {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
+        <small className="num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</small><b className="num">{fmt(p.score)}</b>
       </div>
     })}
   </div>
