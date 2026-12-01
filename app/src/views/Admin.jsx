@@ -196,17 +196,9 @@ export default function Admin() {
     {qSheet === 'menu' && <div className="sheet-bg" onClick={() => setQSheet(null)}>
       <div className="action-sheet" onClick={(e) => e.stopPropagation()} role="menu">
         <div className="as-group">
-          {[['review', Smartphone, '전체 문제 점검', () => { setQSheet(null); openPreview(questions, 0) }],
-            ['sim', PlayCircle, '실전처럼 혼자 풀어 보기', () => { setQSheet(null); try { localStorage.setItem('hq-pin-sim', pin) } catch { /* noop */ } window.open(`${base}#/sim`, '_blank') }],
-            ['shuffle', Shuffle, '랜덤으로 다시 뽑기', () => setQSheet('shuffle')],
-            ['practice', Dumbbell, questions.some((q) => q.practice) ? '연습 3문제 빼기' : '지금 세트 앞에 연습 3문제 넣기', async () => {
-              setQSheet(null)
-              const on = !questions.some((q) => q.practice)
-              if (view.phase !== 'lobby') return setMsg('게임 시작 전(대기 화면)에만 바꿀 수 있어요. 연습 모드는 끝내기를 먼저 눌러 주세요')
-              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
-            }],
-            ['bank', Library, '문제 은행 둘러보기', () => setQSheet('bank')],
-            ['check', ClipboardCheck, '문항 점검', () => setQSheet('check')]].map(([k, Icon, l, fn]) =>
+          {/* 메뉴는 두 개만: 확인하기 / 문제 바꾸기 */}
+          {[['check', ClipboardCheck, '확인하기 · 점검 · 미리 보기', () => setQSheet('check')],
+            ['shuffle', Shuffle, '문제 바꾸기 · 새로 뽑기 · 은행', () => setQSheet('shuffle')]].map(([k, Icon, l, fn]) =>
             <button key={k} className="as-btn as-row" onClick={fn}><Icon size={20} />{l}</button>)}
         </div>
         <button className="as-btn as-cancel" onClick={() => setQSheet(null)}>닫기</button>
@@ -214,10 +206,22 @@ export default function Admin() {
     </div>}
     {['shuffle', 'bank', 'check'].includes(qSheet) && <div className="sheet-bg" onClick={() => setQSheet(null)}>
       <div className="sheet page-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-head"><b>{{ shuffle: '랜덤으로 다시 뽑기', bank: '문제 은행 둘러보기', check: '문항 점검' }[qSheet]}</b>
+        <div className="sheet-head"><b>{{ shuffle: '문제 바꾸기', bank: '문제 은행 둘러보기', check: '확인하기' }[qSheet]}</b>
           <button onClick={() => setQSheet(null)} aria-label="닫기"><Close size={20} /></button></div>
         <div className="sheet-list host-app-inner">
           {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
+          {qSheet === 'check' && <div className="group">
+            <button className="row-btn" onClick={() => { setQSheet(null); openPreview(questions, 0) }}><Smartphone size={20} /><span>한 문제씩 넘겨 보기<small>참가자·진행자 화면 그대로</small></span><ChevronRight size={18} /></button>
+            <button className="row-btn" onClick={() => { setQSheet(null); try { localStorage.setItem('hq-pin-sim', pin) } catch { /* noop */ } window.open(`${base}#/sim`, '_blank') }}><PlayCircle size={20} /><span>실전처럼 혼자 풀어 보기<small>가상 참가자와 끝까지 · 새 창</small></span><ChevronRight size={18} /></button>
+          </div>}
+          {qSheet === 'shuffle' && <div className="group">
+            <button className="row-btn" onClick={async () => {
+              const on = !questions.some((q) => q.practice)
+              if (view.phase !== 'lobby') return setMsg('게임 시작 전(대기 화면)에만 바꿀 수 있어요. 연습 모드는 끝내기를 먼저 눌러 주세요')
+              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
+            }}><Dumbbell size={20} /><span>{questions.some((q) => q.practice) ? '연습 3문제 빼기' : '지금 세트 앞에 연습 3문제 넣기'}<small>나머지 문제는 그대로</small></span><ChevronRight size={18} /></button>
+            <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
+          </div>}
           {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
           {qSheet === 'bank' && <BankBrowser admin={admin} phase={view.phase} setMsg={setMsg} onPreview={openPreview} open onAdded={() => { setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); refreshAudios() }} />}
           {qSheet === 'check' && <QuestionCheck admin={admin} images={images} auto />}
