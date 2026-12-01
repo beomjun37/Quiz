@@ -601,3 +601,12 @@ html[data-skin] .big-icon { display: none; }
 .q-main { width: 100%; }
 @media (max-height: 820px) { .pod.p1 { min-height: 180px; } .pod.p2 { min-height: 140px; } .pod.p3 { min-height: 110px; } .phone { gap: 14px; } }
 .bank-cat span { white-space: normal; display: flex; flex-direction: column; line-height: 1.2; word-break: keep-all; } .bank-cat small { font-size: 11px; }
+.bridge { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; gap: 16px; animation: podIn 0.6s var(--ease) both; }
+.bridge h1 { margin: 0; font-size: clamp(36px, 11vw, 52px); line-height: 1.15; letter-spacing: -0.03em; }
+.bridge p { margin: 0; font-size: 18px; color: var(--mute); } .bridge p b { color: var(--fg); }
+.bridge-badge { padding: 6px 16px; border-radius: 999px; background: var(--soju); color: var(--soju-ink); font-weight: 900; font-size: 18px; }
+.bridge-rules { display: grid; gap: 8px; } .bridge-rules span { display: inline-flex; gap: 8px; align-items: center; justify-content: center; font-weight: 700; }
+.bridge-screen { justify-content: center; align-items: center; text-align: center; gap: 24px; }
+.bridge-screen h1 { font-size: clamp(48px, 7vw, 110px); }
+.bridge-screen p { font-size: clamp(22px, 2.4vw, 40px); color: var(--mute); }
+.bridge-screen .bridge-badge { font-size: clamp(22px, 2.4vw, 40px); padding: 10px 28px; }
