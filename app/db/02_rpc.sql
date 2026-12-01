@@ -158,10 +158,11 @@ begin
     'players', (select count(*) from hq_players),
     'humans', (select count(*) from hq_players where not is_bot),
     -- 전체 참가자 명단(순위 포함): 들어온 순서가 아니라 점수 순, 같은 점수는 먼저 들어온 사람이 위
-    'roster', (select coalesce(jsonb_agg(x order by x.score desc, x.created_at), '[]') from (
+    -- 문제 푸는 중에는 명단을 빼서 응답을 가볍게(70명이면 응답의 절반이 명단). 폰은 직전 명단을 그대로 쓴다
+    'roster', case when s.phase = 'q' then null else (select coalesce(jsonb_agg(x order by x.score desc, x.created_at), '[]') from (
         select name, score, is_bot as bot, id = p_player as is_me, created_at,
                rank() over (order by score desc)::int as rank
-        from hq_players) x),
+        from hq_players) x) end,
     'me', me,
     'question', case when q.idx is null then null else jsonb_build_object(
         'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet,
@@ -391,6 +392,23 @@ begin
       update hq_audio set idx = idx - 1000 + n where true;
     end if;
     return jsonb_build_object('ok', true, 'practice', (select count(*) from hq_questions where practice));
+
+  elsif p_action = 'kick' then                      -- 참가자 내보내기(장난 닉네임 등). 그 사람 답안도 같이 지워진다
+    delete from hq_players where name = p_arg->>'name' and true;
+    return jsonb_build_object('ok', true, 'players', (select count(*) from hq_players));
+
+  elsif p_action = 'results' then                   -- 결과 저장용: 최종 순위 + 문제별 정답률(연습 문제 제외)
+    return jsonb_build_object(
+      'players', (select coalesce(jsonb_agg(x order by x.rank, x.name), '[]') from (
+        select rank() over (order by p.score desc)::int rank, p.name, p.score, p.max_streak, p.is_bot bot,
+               (select count(*) from hq_answers a join hq_questions q on q.idx = a.qi
+                 where a.player_id = p.id and not q.practice and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
+        from hq_players p) x),
+      'questions', (select coalesce(jsonb_agg(y order by y.idx), '[]') from (
+        select q.idx, q.round, q.q, q.type,
+               (select count(*) from hq_answers a where a.qi = q.idx)::int answered,
+               (select count(*) from hq_answers a where a.qi = q.idx and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
+        from hq_questions q where not q.practice and q.idx <= s.qi) y));
 
   elsif p_action = 'goto' then                      -- 연습용: 원하는 문제로 바로 이동(그 문제부터 답안·카드를 지우고 새로 연다)
     n := least(greatest((p_arg->>'qi')::int, 0), (select count(*) from hq_questions) - 1);

@@ -12,6 +12,8 @@ export function useView(playerId, pollMs = 3000) {
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const idRef = useRef(playerId)
+  const lastRoster = useRef(null)
+  const live = useRef(false)   // Realtime 이 붙어 있으면 폴링을 느슨하게
   idRef.current = playerId
 
   const refetch = useCallback(async () => {
@@ -21,6 +23,8 @@ export function useView(playerId, pollMs = 3000) {
       noteServerTime(v.server_now)
       if (asked !== (idRef.current ?? null)) return // 그 사이 입장/퇴장했으면 낡은 응답은 버린다
       v._for = asked
+      if (v.roster == null) v.roster = lastRoster.current   // 문제 중엔 서버가 명단을 안 보낸다
+      else lastRoster.current = v.roster
       setView(v); setError(null)
       return v
     } catch (e) { setError(e.message) }
@@ -33,14 +37,17 @@ export function useView(playerId, pollMs = 3000) {
     const connect = () => {
       if (channel) supabase.removeChannel(channel)
       channel = supabase.channel(`hq_state:${crypto.randomUUID()}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'hq_state' }, () => { if (!dead) refetch() })
-        .subscribe()
+        // 70명이 같은 순간에 몰리지 않게 0~0.4초 흩어서 다시 읽는다
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'hq_state' }, () => { if (!dead) setTimeout(refetch, Math.random() * 400) })
+        .subscribe((st) => { live.current = st === 'SUBSCRIBED' })
     }
     connect()
     const resync = () => { if (document.visibilityState === 'visible') { refetch(); connect() } }
     document.addEventListener('visibilitychange', resync)
     addEventListener('online', resync); addEventListener('focus', resync)
-    const t = setInterval(() => { if (document.visibilityState === 'visible') refetch() }, pollMs)
+    // 소켓이 살아 있으면 폴링은 안전망이라 2배 간격, 끊겼으면 원래 간격
+    let tick = 0
+    const t = setInterval(() => { if (document.visibilityState !== 'visible') return; tick++; if (!live.current || !idRef.current || tick % 2 === 0) refetch() }, pollMs)  // 진행자·빔(참가자 id 없음)은 제출 수를 봐야 해서 그대로
     return () => {
       dead = true; clearInterval(t)
       document.removeEventListener('visibilitychange', resync)
