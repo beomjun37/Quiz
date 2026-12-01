@@ -231,7 +231,7 @@ function Question({ view, me, act, busy }) {
   const canCard = !me.card && !poll && !q.is_bet && !q.practice
   return <>
     <div className="qhead">
-      <span className="round">{q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.round} · {q.idx + 1}/{view.total_q}</span>
+      <span className="round">{q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `${q.round} · ${q.idx + 1 - (view.practice_n ?? 0)}/${view.total_q - (view.practice_n ?? 0)}`}</span>
       {progress}
     </div>
     <div className={`timer ${left <= 5 ? 'hurry' : ''}`}>
@@ -341,7 +341,6 @@ function Result({ view, me }) {
     <RoundTop view={view} />
     <div className="stat-row"><div className="stat"><small>이번 문제 내 점수</small><b className="num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</b></div>
       <div className="stat"><small>연속 정답</small><b className="num">{me.streak > 0 ? <><Flame size={22} color="var(--beer)" />{me.streak}</> : '-'}</b></div></div>
-    <Reactions view={view} />
     {tabs}
   </>
   if (multi && step === 2) return <>
@@ -364,7 +363,6 @@ function Result({ view, me }) {
     {num ? <NearList view={view} q={q} /> : <Dist view={view} me={me} />}
     {!q.practice && (() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
     {q.note && <div className="panel note"><MessageCircle size={22} color="var(--beer)" /><span>{q.note}</span></div>}
-    {!multi && <Reactions view={view} />}
     {tabs}
   </>
 }
