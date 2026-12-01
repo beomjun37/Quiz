@@ -7,6 +7,7 @@ import {
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
+import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio } from '../lib/fx'
@@ -38,6 +39,7 @@ export default function Phone() {
   useEffect(() => { if (view && pid && view._for === pid && !view.me) { store(null); setPid(null); setKicked(true) } }, [view, pid])
   useEffect(() => { setMsg(null); scrollToTop() }, [view?.phase, view?.qi])
   useWakeLock()
+  useEffect(() => startAutoFit(), [])
   useEffect(() => {
     const f = () => unlockAudio()
     addEventListener('pointerdown', f); return () => removeEventListener('pointerdown', f)
@@ -311,11 +313,12 @@ function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
 // 이번 문제 TOP 5: 이번 한 문제에서 점수를 가장 많이 얻은 사람
 function RoundTop({ view }) {
   const r = view.round_top ?? []
-  if (!r.length) return null
+  if (!r.length) return <div className="panel top5 round-top"><h3><Zap size={18} />이번 문제 TOP 5</h3><p className="rt-few">이번 문제는 아무도 점수를 얻지 못했어요!</p></div>
   return <div className="panel top5 round-top">
     <h3><Zap size={18} />이번 문제 TOP 5</h3>
     {r.map((p, i) => <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
       <b className="num">{i + 1}</b><span>{p.name}</span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
+    {r.length < 5 && <p className="rt-few">이번 문제는 {r.length}명만 점수를 얻었어요{r.length === 1 ? '. 혼자 맞힌 주인공!' : ''}</p>}
   </div>
 }
 
@@ -363,7 +366,7 @@ function Result({ view, me }) {
       ? <div className="verdict none"><h2>투표 결과</h2></div>
       : <div className={`verdict compact ${none ? 'none' : ok ? 'ok' : 'no'}`}>
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
-          {q.answer != null && <div className="answer-pill"><Check size={20} />정답 <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
+          {q.answer != null && <div className="answer-pill"><Check size={20} /><span className="ap-label">정답</span> <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
           {q.practice && <p className="verdict-sub">연습이라 점수는 그대로예요. 진짜 게임은 곧 시작!</p>}
           {num && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
           {!num && !ok && !none && q.answer != null && <p className="verdict-sub">내 답: {options(q)[me.answer][0]}</p>}
