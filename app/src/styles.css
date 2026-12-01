@@ -660,3 +660,15 @@ html:has(.phone), html:has(.phone) body { height: 100%; overflow: hidden; oversc
 .rs-row .mini-row { grid-template-columns: 30px minmax(0, 1fr) 0 auto; }
 .rs-row.rs-up .mini-row, .rs-row.rs-up .row { outline: none; background: rgb(61 220 151 / 0.16); }
 .step-dots { display: flex; gap: 8px; justify-content: center; margin-top: auto; padding-top: 8px; } .step-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); } .step-dots i.on { background: var(--beer); width: 22px; border-radius: 4px; transition: width 0.3s; }
+/* 사진 문제: 사진이 주인공. 나머지를 줄여 사진에 높이를 몰아준다 (스크롤 없음) */
+.phone:has(.qimg-wrap .qimg) { gap: 8px; }
+.phone:has(.qimg-wrap .qimg) .q-title { font-size: clamp(19px, 5.4vw, 22px); line-height: 1.25; margin: 0; }
+.phone:has(.qimg-wrap .qimg) .timer { margin: 0; }
+.phone:has(.qimg-wrap .qimg) .cards button { padding: 5px 10px; font-size: 13px; }
+.phone:has(.qimg-wrap .qimg) .choices { margin-top: 0; gap: 8px; }
+.phone:has(.qimg-wrap .qimg) .choices.two .choice { min-height: 54px; flex-direction: row; align-items: center; gap: 10px; font-size: 20px; padding: 8px 12px; }
+.phone:has(.qimg-wrap .qimg) .choice { min-height: 50px; font-size: 20px; padding: 8px 12px; }
+.phone:has(.qimg-wrap .qimg) .choice .k { width: 26px; height: 26px; font-size: 13px; }
+.qimg-wrap { min-height: 42dvh; }
+.qimg-wrap .qimg { border-radius: 14px; }
+@media (max-height: 680px) { .qimg-wrap { min-height: 36dvh; } }
