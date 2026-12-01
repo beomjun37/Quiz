@@ -678,3 +678,25 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 @media (max-height: 700px) { form.phone .big-icon { display: none; } }
 .big-board .row { font-size: min(2.2vw, 4.6vh); padding: min(10px, 1.2vh) 26px; } .screen h1 { font-size: min(clamp(30px, 3.6vw, 64px), 7vh); }
 .rs-row.rs-up .row.first { background: var(--beer); color: var(--beer-ink); }
+.rt-few { margin: 8px 0 0; color: var(--mute); font-size: 16px; text-align: center; }
+/* 자동 맞춤 단계 */
+.phone.fit1 { gap: 10px; }
+.phone.fit1 .q-title { font-size: 24px; }
+.phone.fit1 .choice, .phone.fit1 .choices.two .choice { font-size: 20px; min-height: 52px; padding: 8px 12px; }
+.phone.fit1 .choices.two .choice { min-height: 68px; }
+.phone.fit1 .verdict.compact { padding: 12px; } .phone.fit1 .verdict.compact h2 { font-size: 32px; } .phone.fit1 .verdict.compact .gain { font-size: 36px; }
+.phone.fit1 .dist-label { font-size: 17px; margin-bottom: 3px; } .phone.fit1 .dist-bar { height: 8px; }
+.phone.fit1 .note { font-size: 17px; padding: 12px; } .phone.fit1 .trap { font-size: 15px; padding: 8px 12px; }
+.phone.fit1 .cards small { display: none; }
+.phone.fit2 { gap: 7px; padding-top: 8px; padding-bottom: 12px; }
+.phone.fit2 .q-title { font-size: 21px; }
+.phone.fit2 .choice, .phone.fit2 .choices.two .choice { font-size: 18px; min-height: 46px; }
+.phone.fit2 .choices.two .choice { min-height: 58px; flex-direction: row; align-items: center; }
+.phone.fit2 .verdict.compact h2 { font-size: 28px; } .phone.fit2 .verdict.compact .gain { font-size: 30px; } .phone.fit2 .answer-pill { font-size: 17px; padding: 6px 12px; } .phone.fit2 .answer-pill b { font-size: 20px; }
+.phone.fit2 .dist-label { font-size: 15px; } .phone.fit2 .dist-row { padding: 4px 8px; }
+.phone.fit2 .note { font-size: 15px; } .phone.fit2 .trap { display: none; }
+.phone.fit2 .mini-row { font-size: 18px; padding: 8px 0; }
+.phone.fit3 .q-title { font-size: 19px; } .phone.fit3 .choice, .phone.fit3 .choices.two .choice { font-size: 16px; min-height: 40px; }
+.phone.fit3 .verdict-sub { font-size: 15px; } .phone.fit3 .dist-bar { height: 5px; } .phone.fit3 .note { font-size: 14px; }
+.phone.fit3 .timer b { font-size: 24px; } .phone.fit3 .round { font-size: 15px; }
+.ap-label { white-space: nowrap; flex-shrink: 0; } .answer-pill { max-width: 100%; } .answer-pill b { word-break: keep-all; }
