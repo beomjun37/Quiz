@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
 import { QImage } from './Phone'
 import { RankSwap } from '../lib/rankswap'
+import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
@@ -10,6 +11,7 @@ import { serverNow } from '../lib/clock'
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
 export default function Screen() {
   const { view, error } = useView(null, 1500)
+  useEffect(() => startScreenFit(), [])
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
   switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
@@ -138,7 +140,7 @@ function Final({ view }) {
   return <div className="screen">
     <Head left={<><Trophy size={30} />최종 순위</>} right={`${view.players}명 참여`} />
     <div className="podium reveal">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
-    <Board rows={view.ranking.slice(3)} limit={7} />
+    <Board rows={view.ranking.slice(3)} limit={innerHeight < 800 ? 3 : 5} />
   </div>
 }
 
@@ -171,7 +173,7 @@ function End({ view }) {
   return <div className="screen">
     <Head left={<><Beer size={30} />한잔 퀴즈</>} right={`${view.players}명 참여`} />
     <h1 style={{ textAlign: 'center', margin: '20px 0' }}>{view.end_msg}</h1>
-    <Board rows={view.ranking} limit={8} />
+    <Board rows={view.ranking} limit={innerHeight < 800 ? 5 : 8} />
     {view.end_credits && <p style={{ fontSize: 14, color: 'var(--mute)', whiteSpace: 'pre-wrap' }}>{view.end_credits}</p>}
   </div>
 }
@@ -181,7 +183,7 @@ function TotalSwap({ view }) {
   const [ph, setPh] = useState('before')
   return <>
     <p className="board-title">{ph === 'before' ? '📋 직전 순위' : '👑 누적 순위'}</p>
-    <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 250) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
+    <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 280) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
