@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
 import { QImage } from './Phone'
 import { useCountdown, useView } from '../lib/useView'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
@@ -44,14 +44,15 @@ function Lobby({ view }) {
   </div>
 }
 
-function Board({ rows, limit = 10 }) {
+function Board({ rows, limit = 10, motion = null }) {
+  const m = useRankMotion(motion ?? 'none')
   return <div className="board">{rows.slice(0, limit).map((p, i) => {
     const d = p.prev_rank ? p.prev_rank - p.rank : 0
-    return <div key={p.name} className={`row ${p.rank === 1 ? 'first' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+    return <div key={p.name} className={`row ${p.rank === 1 ? 'first' : ''} ${motion && m.moved && d > 0 ? 'rise-up' : ''}`} style={motion ? { ...m.style(p), animation: 'none' } : { animationDelay: `${i * 40}ms` }}>
       <span className="rk num">{p.rank}</span>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
       <span className="gain num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</span>
-      <span className="sc num">{fmt(p.score)}</span>
+      <span className="sc num">{motion ? <CountUp from={p.score - (p.gain ?? 0)} to={p.score} /> : fmt(p.score)}</span>
     </div>
   })}</div>
 }
@@ -79,7 +80,7 @@ function QBoard({ view }) {
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
   // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)
-  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : 6000)
+  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : undefined)
   if (revealed && view.practice_done && step === 1) return <div className="screen bridge-screen">
     <div className="bridge-badge">연습 끝!</div>
     <h1>이제 진짜 시작합니다</h1>
@@ -120,7 +121,7 @@ function QBoard({ view }) {
     </div>
     </div>
     {revealed && step === 1 && <div className="split-board big-board"><p className="board-title">⚡ 이번 문제 TOP 5</p><Board rows={(view.round_top ?? []).map((p, i) => ({ ...p, rank: i + 1, score: p.gain, gain: 0, prev_rank: null }))} limit={5} /></div>}
-    {revealed && step === 2 && <div className="split-board big-board"><p className="board-title">👑 누적 순위</p><Board rows={view.ranking} limit={5} /></div>}
+    {revealed && step === 2 && <div className="split-board big-board"><p className="board-title">👑 누적 순위</p><Board rows={view.ranking} limit={5} motion={`${view.qi}`} /></div>}
   </div>
 }
 

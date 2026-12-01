@@ -628,3 +628,6 @@ html[data-skin] .big-icon { display: none; }
 .howto ol, .rules { font-size: 19px; }
 .lead { font-size: 19px; }
 .choice, .choices.two .choice { font-size: 24px; } .choices.two .choice { min-height: 92px; } .cards small { font-size: 15px; } .qhead .round, .sub-live { font-size: 19px; }
+@keyframes riseGlow { 0% { box-shadow: 0 0 0 0 rgb(61 220 151 / 0.6); } 100% { box-shadow: 0 0 0 14px rgb(61 220 151 / 0); } }
+.rise-up { animation: riseGlow 1.2s ease-out 1; }
+.mini-row { background: var(--ink-2); }

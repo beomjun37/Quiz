@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, useRevealStep } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio } from '../lib/fx'
 
@@ -285,14 +285,15 @@ function Dist({ view, me }) {
 }
 
 // 누적 순위 TOP 5 (순위가 몇 계단 오르내렸는지 화살표로)
-function Top5({ view, title = '누적 순위 TOP 5' }) {
+function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
+  const m = useRankMotion(`${view.qi}:${view.phase}`)
   return <div className="panel top5">
     <h3><Crown size={18} />{title}</h3>
     {view.ranking.slice(0, 5).map((p) => {
       const d = p.prev_rank ? p.prev_rank - p.rank : 0
-      return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
-        <b className="num">{p.rank}</b><span>{p.name} {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
-        <small className="num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</small><b className="num">{fmt(p.score)}</b>
+      return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''} ${motion && m.moved && d > 0 ? 'rise-up' : ''}`} style={motion ? m.style(p) : undefined}>
+        <b className="num">{p.rank}</b><span>{p.name} {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
+        <small className="num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</small><b className="num">{motion ? <CountUp from={p.score - (p.gain ?? 0)} to={p.score} /> : fmt(p.score)}</b>
       </div>
     })}
   </div>
@@ -331,7 +332,7 @@ function Result({ view, me }) {
 
   // 정답 공개 뒤 3장면(스크롤 없이 한 화면씩): 정답 → 이번 문제 TOP 5 → 누적 순위
   const multi = !poll && !q.practice
-  const [step, setStep] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : 6000)
+  const [step, setStep] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : undefined)
   // 연습 마지막 문제 뒤: 본게임 시작 브릿지
   useEffect(() => { scrollToTop() }, [step])
   if (view.practice_done && step === 1) return <Bridge view={view} />
@@ -344,7 +345,7 @@ function Result({ view, me }) {
     {tabs}
   </>
   if (multi && step === 2) return <>
-    <Top5 view={view} />
+    <Top5 view={view} motion />
     <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}><small>내 누적 순위</small><b className="num">{view.players}명 중 {me.rank}위 <RankDelta me={me} /></b><span className="num">{fmt(me.score)}점</span></div>
     {tabs}
   </>
