@@ -162,6 +162,12 @@ alter table hq_state add column if not exists pack text not null default 'boss';
 -- 게임 전 몸풀기 연습 문제: 점수·연속 정답·찬스 카드에 영향 없음
 alter table hq_questions add column if not exists practice boolean not null default false;
 
+-- 숫자 맞히기(num): 정답은 숫자, opts[0] 은 단위(예: "층"). 가장 가까운 사람이 정답, 가까울수록 점수
+alter table hq_questions drop constraint if exists hq_questions_type_check;
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num'));
+alter table hq_bank drop constraint if exists hq_bank_type_check;
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num'));
+
 -- Realtime: hq_state 한 행만 구독하면 된다.
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
@@ -188,7 +194,7 @@ $$;
 
 create or replace function hq_nopts(q hq_questions)
 returns int language sql immutable set search_path = public as $$
-  select case when q.type = 'ox' then 2 else jsonb_array_length(q.opts) end
+  select case when q.type = 'ox' then 2 when q.type = 'num' then 0 else jsonb_array_length(q.opts) end
 $$;
 
 -- 참가 ----------------------------------------------------------------
@@ -224,7 +230,9 @@ begin
   select * into q from hq_questions where idx = s.qi;
   select * into p from hq_players where id = p_player;
   if p.id is null then raise exception 'NO_PLAYER'; end if;
-  if p_choice < 0 or p_choice >= hq_nopts(q) then raise exception 'BAD_CHOICE'; end if;
+  if q.type = 'num' then
+    if p_choice < -1000000000 or p_choice > 1000000000 then raise exception 'BAD_CHOICE'; end if;
+  elsif p_choice < 0 or p_choice >= hq_nopts(q) then raise exception 'BAD_CHOICE'; end if;
   if p.card = 'fifty' and p.card_qi = s.qi and p.card_hide ? p_choice::text then raise exception 'BAD_CHOICE'; end if;
   if now() > s.q_started_at + make_interval(secs => q.limit_sec + 2) then raise exception 'TOO_LATE'; end if;
   -- 초성 퀴즈는 보기를 5초 늦게 보여 준다(보기가 바로 보이면 너무 쉽다)
@@ -249,6 +257,7 @@ begin
     raise exception 'CARD_USED';
   end if;
   if s.phase <> 'q' or q.type = 'poll' or q.is_bet or q.practice then raise exception 'CARD_NOT_NOW'; end if;
+  if p_kind = 'fifty' and q.type = 'num' then raise exception 'CARD_NOT_NOW'; end if;
   if exists (select 1 from hq_answers where player_id = p_player and qi = s.qi) then raise exception 'CARD_NOT_NOW'; end if;
   if p_kind = 'fifty' then
     if q.type <> 'mc' then raise exception 'CARD_NOT_NOW'; end if;
@@ -348,6 +357,12 @@ begin
         'alt', case when revealed then q.alt end,
         'note', case when revealed then q.note end) end,
     'submitted', (select count(*) from hq_answers a where a.qi = s.qi and a.at <= now()),
+    -- 숫자 맞히기: 공개 때 가장 가까운 3명과 평균
+    'near', case when revealed and q.type = 'num' then (select jsonb_build_object(
+        'top', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'v', a.choice) order by abs(a.choice - q.answer), a.at), '[]') from (
+                 select * from hq_answers a2 where a2.qi = s.qi and a2.at <= now() order by abs(a2.choice - q.answer), a2.at limit 3) a join hq_players p on p.id = a.player_id),
+        'avg', (select round(avg(choice)) from hq_answers where qi = s.qi and at <= now()),
+        'n', (select count(*) from hq_answers where qi = s.qi and at <= now()))) end,
     'dist', case when revealed then (
         select jsonb_agg(coalesce((select count(*) from hq_answers a where a.qi = s.qi and a.choice = i), 0) order by i)
         from generate_series(0, hq_nopts(q) - 1) i) end,
@@ -519,7 +534,7 @@ begin
     if c_cat is null then
       c_cat := case when nq.is_bet then '베팅' else (select v.cat from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
         ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈')) v(cat, r) where v.r = nq.round) end;
+        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈')) v(cat, r) where v.r = nq.round) end;
     end if;
     -- 같은 영역 → (없으면) 아무 영역. 이미 세트에 있는 문제·주제, 교체된 문제는 뺀다. 사진 없이 돌아가는 문제만.
     select b.id, b.cat into n, c_round from hq_bank b
@@ -534,7 +549,7 @@ begin
         alt = '[]', reveal = '', pinned = false, limit_sec = case when b.media <> '' then 25 else 15 end,
         round = case when b.cat = coalesce(c_cat, '') then q.round else coalesce((select v.r from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
           ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-          ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
+          ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
       from hq_bank b where b.id = n and q.idx = s.qi;
     update hq_bank set used = used + 1 where id = n;
     -- 같은 번호로 새로 연다(시간도 새로)
@@ -699,7 +714,7 @@ begin
     insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media)
       select n, (case cat when '추억' then '추억 소환' when '가요' then '추억의 가요' when '노래' then '노래 퀴즈' when '요즘 말' then '요즘 말 테스트'
                  when '예능' then '예능·드라마 소환' when '회사' then '회사 생활' when '상식' then '상식 퀴즈' when '다수결' then '100명에게 물었습니다'
-                 when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' else '올인 베팅' end),
+                 when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' when '숫자' then '숫자 맞히기' when '우리 부서' then '우리 부서 퀴즈' else '올인 베팅' end),
              type, q, opts, answer, note, false, case when media <> '' then 25 else 15 end, host, '', true, media
       from hq_bank where id = (p_arg->>'id')::int;
     update hq_questions set idx = idx - 999 where idx >= 1000;
@@ -717,7 +732,7 @@ begin
     -- 순서도 흐름을 고려: 몸풀기(추억) → 다수결 → 요즘 말 → 가요 → 회사 → 소수결 → 예능 → 상식
     for c_cat, c_round in select * from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
                                                 ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'),
-                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈')) v(cat, r) loop
+                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈')) v(cat, r) loop
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, topic, media)
       select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.media <> '' then 25 else 15 end, '', false, u.id, nullif(u.topic, ''), u.media
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
@@ -794,7 +809,8 @@ begin
   -- 봇은 1.5~12초 사이 미래 시각으로 미리 답을 넣는다(65% 정답). 조회는 at<=now() 만 센다.
   insert into hq_answers (player_id, qi, choice, at)
   select id, q.idx,
-         case when q.answer is not null and random() < 0.65 then q.answer else floor(random() * n)::int end,
+         case when q.type = 'num' then q.answer + round((random() - 0.5) * greatest(abs(q.answer), 10) * 0.6)::int
+              when q.answer is not null and random() < 0.65 then q.answer else floor(random() * n)::int end,
          now() + make_interval(secs => case when q.q like '초성%' then 5.5 else 1.5 end + random() * 10)
   from hq_players where is_bot
   on conflict do nothing;
@@ -809,7 +825,7 @@ end $$;
 --   투표     : 정답이 없어 점수·콤보에 영향 없음
 create or replace function hq_reveal()
 returns void language plpgsql security definer set search_path = public as $$
-declare s hq_state; q hq_questions; total int; cut int;
+declare s hq_state; q hq_questions; total int; cut int; mind int;
 begin
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
@@ -845,6 +861,8 @@ begin
     update hq_players p set active = true from hq_answers a where a.player_id = p.id and a.qi = s.qi;
   else
     select count(*) into total from hq_players;
+    -- 숫자 맞히기: 가장 가까운 차이(이 차이로 맞힌 사람이 정답)
+    if q.type = 'num' then select min(abs(choice - q.answer)) into mind from hq_answers where qi = s.qi; end if;
     cut := ceil(total * 0.7);
     update hq_players p set
       score = p.score + c.base + c.dbl + c.under + c.combo + c.bet,
@@ -863,8 +881,13 @@ begin
       from (
         select p2.id, p2.card, p2.card_qi, p2.prev_rank, p2.streak,
                a.player_id is not null as answered,
-               coalesce(a.choice = q.answer or q.alt @> to_jsonb(a.choice), false) as correct,
-               hq_points(a.choice = q.answer or q.alt @> to_jsonb(a.choice), s.q_started_at, a.at, q.limit_sec) as base,
+               case when q.type = 'num' then coalesce(abs(a.choice - q.answer) = mind, false)
+                    else coalesce(a.choice = q.answer or q.alt @> to_jsonb(a.choice), false) end as correct,
+               -- 숫자 맞히기는 빠르기 대신 가까움: 정확히 맞히면 1000, 정답의 ±50% 밖이면 0 (가장 가까운 사람은 최소 500)
+               case when q.type = 'num' then case when a.choice is null then 0 else greatest(
+                      round(1000 * greatest(0, 1 - abs(a.choice - q.answer)::numeric / greatest(abs(q.answer) * 0.5, 5)))::int,
+                      case when abs(a.choice - q.answer) = mind then 500 else 0 end) end
+                    else hq_points(a.choice = q.answer or q.alt @> to_jsonb(a.choice), s.q_started_at, a.at, q.limit_sec) end as base,
                case when q.is_bet then round(greatest(p2.score, 0) * coalesce(b.pct, 0) / 100.0)::int else 0 end as stake
         from hq_players p2
         left join hq_answers a on a.player_id = p2.id and a.qi = s.qi
@@ -1216,4 +1239,20 @@ insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) val
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('연습',1,'mc','연습 문제! 오늘 우리가 하는 퀴즈 이름은?','["막잔 퀴즈", "한잔 퀴즈", "석잔 퀴즈", "두잔 퀴즈"]'::jsonb,1,'한잔 하면서 즐겨요','다 같이 짠!','pr_name','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('연습',1,'survey','연습 문제(다수결)! 지금 내 기분은?','["최고", "좋음", "배고픔", "집에 가고 싶음"]'::jsonb,null,'가장 많이 고른 답이 정답인 문제도 있어요','솔직하게!','pr_mood','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('연습',1,'minority','연습 문제(소수결)! 남들이 덜 고를 것 같은 숫자는?','["1", "2", "3", "4"]'::jsonb,null,'가장 적게 고른 답이 정답인 문제도 있어요','눈치 싸움 연습!','pr_num','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! 2026년 최저시급은 얼마일까요?','["원"]'::jsonb,10320,'2025년 10,030원에서 2.9% 올랐어요','내 시급 아니고 최저시급!','n_minwage','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! 잠실 롯데월드타워는 몇 층일까요?','["층"]'::jsonb,123,'높이 555m, 국내 최고층','층수 감 잡아 보세요!','n_lotte','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! "무한도전" 마지막 방송은 몇 회였을까요?','["회"]'::jsonb,563,'2018년 3월 31일 종영','13년의 역사!','n_muhan','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! 여의도 63빌딩은 지상 몇 층일까요?','["층"]'::jsonb,60,'이름은 63이지만 지상은 60층, 지하 3층','이름에 속지 마세요!','n_63','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! 아이유가 데뷔한 해는?','["년"]'::jsonb,2008,'"미아"로 데뷔, 15살이었어요','국민 여동생의 시작!','n_iu','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! 한국 프로야구가 출범한 해는?','["년"]'::jsonb,1982,'원년 우승은 OB 베어스','야구팬 실력 발휘!','n_kbo','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('숫자',2,'num','숫자 맞히기! 서울 지하철은 1호선부터 몇 호선까지 있을까요?','["호선"]'::jsonb,9,'번호 노선 기준(신분당선 등 제외)','출근길 생각해 보세요!','n_subway','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',2,'mc','"주 52시간"에서 52시간은 법정 근로 40시간 + 연장 근로 몇 시간?','["10시간", "8시간", "12시간", "16시간"]'::jsonb,2,'연장 근로는 주 12시간까지','야근 계산 들어갑니다','w_52','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',2,'mc','퇴직금을 받으려면 최소 얼마나 일해야 할까?','["6개월 이상", "2년 이상", "3년 이상", "1년 이상"]'::jsonb,3,'주 15시간 이상, 1년 이상 근무','다들 1년은 넘으셨죠?','w_severance','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',2,'mc','결재 서류에서 "전결"의 뜻은?','["결재를 취소함", "전원이 함께 결재", "결재를 미룸", "위임받은 사람이 대신 최종 결재"]'::jsonb,3,'팀장 전결, 본부장 전결 등','결재 라인 아시는 분?','w_jeongyeol','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',1,'mc','업무 메일의 "FYI"는 무슨 뜻?','["참고하세요", "검토 요청", "긴급", "회신 바랍니다"]'::jsonb,0,'For Your Information','메일함에 FYI 많으신 분?','w_fyi','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',2,'mc','엑셀에서 오늘 날짜를 바로 넣는 단축키는?','["Ctrl + D", "Ctrl + ;", "Ctrl + T", "Alt + ="]'::jsonb,1,'Ctrl + Shift + ; 는 현재 시각','엑셀 고수 나와 주세요','w_excel','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',1,'mc','파워포인트에서 슬라이드 쇼를 처음부터 시작하는 키는?','["F11", "F2", "F12", "F5"]'::jsonb,3,'Shift + F5 는 현재 슬라이드부터','발표 전 필수 키!','w_ppt','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('회사',3,'mc','국민연금 보험료율은 2026년부터 매년 얼마씩 오를까?','["0.5%p", "0.3%p", "2%p", "1%p"]'::jsonb,0,'9%에서 13%까지 8년에 걸쳐 인상','월급 명세서 확인해 보세요','w_pension','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('다수결',2,'survey','직장인 100명에게 물었습니다! 월요병 극복 방법 1위는?','["커피", "점심 메뉴 기대", "주말 계획 세우기", "그냥 버티기"]'::jsonb,null,'','솔직하게 골라 주세요!','s_monday','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ('다수결',2,'survey','직장인 100명에게 물었습니다! 연말 보너스가 나오면 제일 먼저?','["저축·투자", "여행", "가족 선물", "대출 상환"]'::jsonb,null,'','보너스 기원!','s_bonus','','all') on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_config (id, pin_hash) values (1, extensions.crypt('1234', extensions.gen_salt('bf'))) on conflict (id) do nothing;

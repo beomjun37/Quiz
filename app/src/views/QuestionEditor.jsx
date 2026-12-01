@@ -7,9 +7,9 @@ import { ArrowDown, ArrowUp, Braces, ChevronLeft, ChevronRight, ImagePlus, Music
 // 회차 이름 ↔ 은행 카테고리 (이 문제만 다시 뽑기에 쓴다)
 const ROUND_CAT = { '추억 소환': '추억', '학창 시절 소환': '학창시절', '게임·인터넷 추억': '게임', '요즘 트렌드': '트렌드', '요즘 인물 퀴즈': '인물', '추억의 가요': '가요',
   '노래 퀴즈': '노래', '요즘 말 테스트': '요즘 말', '예능·드라마 소환': '예능', '예능·드라마': '예능', '이모지 퀴즈': '이모지', '회사 생활': '회사', '상식 퀴즈': '상식',
-  '100명에게 물었습니다': '다수결', '소수가 이긴다': '소수결', '올인 베팅': '베팅' }
+  '100명에게 물었습니다': '다수결', '소수가 이긴다': '소수결', '올인 베팅': '베팅', '숫자 맞히기': '숫자', '우리 부서 퀴즈': '우리 부서' }
 
-const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표']]
+const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표']]
 const NO_ANSWER = ['poll', 'survey', 'minority']
 const LIMITS = [10, 15, 20, 30]
 
@@ -23,7 +23,7 @@ const fromServer = (r) => ({
 })
 const toServer = (e) => ({
   round: e.round.trim(), type: e.type, q: e.q.trim(), note: e.note.trim(), host: e.host.trim(),
-  opts: e.type === 'ox' ? [] : e.opts.map((o) => o.trim()),
+  opts: e.type === 'ox' ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
   answer: NO_ANSWER.includes(e.type) ? null : e.answer, is_bet: e.type !== 'poll' && e.is_bet, limit_sec: e.limit_sec, reveal: e.reveal, pinned: e.pinned, media: e.media.trim(), practice: !!e.practice,
 })
 
@@ -32,7 +32,8 @@ function problems(list) {
   list.forEach((e, i) => {
     const n = `${i + 1}번`
     if (!e.q.trim()) out.push(`${n}: 문제를 적어 주세요`)
-    if (e.type !== 'ox' && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
+    if (e.type !== 'ox' && e.type !== 'num' && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
+    if (e.type === 'num' && !Number.isInteger(e.answer)) out.push(`${n}: 정답 숫자를 적어 주세요`)
     if (!NO_ANSWER.includes(e.type) && (e.answer == null || e.answer < 0)) out.push(`${n}: 정답을 골라 주세요`)
   })
   if (list.filter((e) => e.is_bet).length > 1) out.push('베팅 문제는 하나만 둘 수 있어요')
@@ -125,12 +126,16 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
           <button type="button" aria-label="삭제" onClick={() => remove(i)}><Trash2 size={16} /></button>
         </div>
         <div className="seg">{TYPES.map(([v, l]) => (
-          <button type="button" key={v} className={e.type === v ? 'on' : ''} onClick={() => edit(i, { type: v, answer: NO_ANSWER.includes(v) ? null : (e.answer ?? 0), is_bet: v === 'poll' ? false : e.is_bet })}>{l}</button>))}
+          <button type="button" key={v} className={e.type === v ? 'on' : ''} onClick={() => edit(i, { type: v, answer: NO_ANSWER.includes(v) ? null : v === 'num' ? (e.type === 'num' ? e.answer : null) : (e.type === 'num' ? 0 : e.answer ?? 0), is_bet: v === 'poll' ? false : e.is_bet })}>{l}</button>))}
         </div>
         {e.type === 'survey' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>다수결: 정답은 공개할 때 가장 많이 고른 보기로 정해져요</p>}
         {e.type === 'minority' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>소수결: 정답은 공개할 때 가장 적게 고른 보기로 정해져요</p>}
         <textarea className="qe-q" rows={2} placeholder="문제" value={e.q} onChange={(ev) => edit(i, { q: ev.target.value })} />
-        {e.type === 'ox'
+        {e.type === 'num'
+          ? <div className="qe-num"><label>정답 숫자<input inputMode="numeric" value={e.answer ?? ''} onChange={(ev) => { const t = ev.target.value.replace(/[^0-9-]/g, ''); edit(i, { answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
+              <label>단위(선택)<input placeholder="예: 층, 원, 년" value={e.opts[0]} onChange={(ev) => edit(i, { opts: [ev.target.value, '', '', ''] })} /></label>
+              <p className="lead" style={{ fontSize: 13, margin: 0 }}>가장 가까운 숫자를 쓴 사람이 정답, 가까울수록 점수가 높아요(빠르기 무관)</p></div>
+          : e.type === 'ox'
           ? <div className="qe-ox">{['O', 'X'].map((l, k) => (
               <button type="button" key={l} className={e.answer === k ? 'on' : ''} onClick={() => edit(i, { answer: k })}>{l}{e.answer === k && ' · 정답'}</button>))}</div>
           : <div className="qe-opts">{e.opts.map((o, k) => (

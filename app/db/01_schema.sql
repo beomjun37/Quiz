@@ -162,6 +162,12 @@ alter table hq_state add column if not exists pack text not null default 'boss';
 -- 게임 전 몸풀기 연습 문제: 점수·연속 정답·찬스 카드에 영향 없음
 alter table hq_questions add column if not exists practice boolean not null default false;
 
+-- 숫자 맞히기(num): 정답은 숫자, opts[0] 은 단위(예: "층"). 가장 가까운 사람이 정답, 가까울수록 점수
+alter table hq_questions drop constraint if exists hq_questions_type_check;
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num'));
+alter table hq_bank drop constraint if exists hq_bank_type_check;
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num'));
+
 -- Realtime: hq_state 한 행만 구독하면 된다.
 do $$ begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then

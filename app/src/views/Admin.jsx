@@ -8,7 +8,7 @@ import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
-import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop } from '../lib/ui'
+import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
 
@@ -298,7 +298,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
   const [cur, setCur] = useState(null)
   useEffect(() => { admin('current').then(setCur).catch(() => {}) }, [view.phase, view.qi]) // eslint-disable-line
   const q = view.question
-  const label = (qq, a) => (a != null ? options(qq)[a]?.[0] : qq.type === 'survey' ? '공개할 때 결정 (가장 많이 고른 답)' : qq.type === 'minority' ? '공개할 때 결정 (가장 적게 고른 답)' : '정답 없음 (투표)')
+  const label = (qq, a) => (qq.type === 'num' ? numLabel(qq, a) : a != null ? options(qq)[a]?.[0] : qq.type === 'survey' ? '공개할 때 결정 (가장 많이 고른 답)' : qq.type === 'minority' ? '공개할 때 결정 (가장 적게 고른 답)' : '정답 없음 (투표)')
   const top = view.ranking
   const nx = cur?.next
   const correct = q && view.dist && q.answer != null ? view.dist.reduce((a, n, i) => a + (isCorrect(q, i) ? n : 0), 0) : null
@@ -315,6 +315,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
+        : q.type === 'num' ? `정답은 ${numLabel(q, q.answer)}! 가장 가까운 사람은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
         : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
       break
     case 'bet':
@@ -461,12 +462,12 @@ function PinChange({ admin, busy, onChanged }) {
 }
 
 // 문제 은행에서 랜덤 세트 만들기. '고정'한 문제(사진 문제 등)는 그대로 두고 나머지만 새로 뽑는다.
-const CATS = ['인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
+const CATS = ['우리 부서', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
 // 문제 묶음: 부장님 회식용 / 94~00년생 동기 송년회용. 고른 묶음은 이 폰에 기억해 둔다.
 const PACKS = [['boss', '회식용 (부장님)'], ['peer', '동기 송년회용 (9X년생)']]
 const DEFAULT_COUNTS = {
-  boss: { 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
-  peer: { 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
+  boss: { '우리 부서': 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
+  peer: { '우리 부서': 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
 }
 function usePack() {
   const [pack, setPackState] = useState(() => { try { return localStorage.getItem('hq-pack') || 'boss' } catch { return 'boss' } })
@@ -700,7 +701,7 @@ function LiveSong({ view, questions, audios, admin, onSaved }) {
 
 // 점검 모드의 진행자 화면: 문제를 열었을 때 진행자가 보게 될 정보 전부(정답·멘트·해설·사진 원본·노래)
 function HostReview({ q, idx, hasImage, img, hasAudio, admin, onSaved, bank = false }) {
-  const label = q.answer != null && q.type ? options({ ...q, idx })[q.answer]?.[0] : q.type === 'survey' ? '공개할 때 결정 (가장 많이 고른 답)' : q.type === 'minority' ? '공개할 때 결정 (가장 적게 고른 답)' : '정답 없음 (투표)'
+  const label = q.type === 'num' ? numLabel(q, q.answer) : q.answer != null && q.type ? options({ ...q, idx })[q.answer]?.[0] : q.type === 'survey' ? '공개할 때 결정 (가장 많이 고른 답)' : q.type === 'minority' ? '공개할 때 결정 (가장 적게 고른 답)' : '정답 없음 (투표)'
   const typeKo = { mc: '4지선다', ox: 'O/X', poll: '투표', survey: '다수결', minority: '소수결' }[q.type] ?? q.type
   const revealKo = { zoom: '확대 → 점점 작게', blur: '흐림 → 선명', pixel: '모자이크 → 선명', silhouette: '흑백 윤곽 → 원본' }[String(q.reveal ?? '').split('@')[0]]
   const problems = []
@@ -722,7 +723,7 @@ function HostReview({ q, idx, hasImage, img, hasAudio, admin, onSaved, bank = fa
 }
 
 // 문제 은행 둘러보기: 카테고리를 고르면 그 카테고리 전체 문제를 참가자·진행자 화면으로 넘겨 본다
-const BANK_CATS = [['추억', '추억 소환'], ['학창시절', '학창 시절 소환'], ['게임', '게임·인터넷 추억'], ['트렌드', '요즘 트렌드'], ['인물', '요즘 인물 퀴즈'], ['가요', '추억의 가요'], ['노래', '노래 퀴즈'], ['요즘 말', '요즘 말 테스트'], ['예능', '예능·드라마'],
+const BANK_CATS = [['추억', '추억 소환'], ['학창시절', '학창 시절 소환'], ['게임', '게임·인터넷 추억'], ['트렌드', '요즘 트렌드'], ['인물', '요즘 인물 퀴즈'], ['숫자', '숫자 맞히기'], ['우리 부서', '우리 부서 퀴즈'], ['가요', '추억의 가요'], ['노래', '노래 퀴즈'], ['요즘 말', '요즘 말 테스트'], ['예능', '예능·드라마'],
   ['이모지', '이모지 퀴즈'], ['회사', '회사 생활'], ['상식', '상식 퀴즈'], ['다수결', '100명에게 물었습니다'], ['소수결', '소수가 이긴다'], ['베팅', '올인 베팅']]
 function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen = false }) {
   const [pack, setPack] = usePack()

@@ -567,3 +567,20 @@ html[data-skin] .big-icon { display: none; }
 .screen-late b { font-size: 2.4em; color: var(--beer); }
 .screen-react { display: flex; gap: 28px; font-size: clamp(24px, 2.4vw, 40px); }
 .mini .kick { margin-left: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-3); color: var(--mute); flex-shrink: 0; }
+/* 최종 순위 발표: 3등 → 2등 → 1등 */
+@keyframes podIn { from { opacity: 0; transform: translateY(40px) scale(0.9); } to { opacity: 1; transform: none; } }
+.reveal .p3 { animation: podIn 0.7s var(--ease) 0.4s both; }
+.reveal .p2 { animation: podIn 0.7s var(--ease) 1.6s both; }
+.reveal .p1 { animation: podIn 0.9s var(--ease) 3s both; }
+.late-in { animation: podIn 0.6s var(--ease) 4s both; }
+/* 숫자 맞히기 */
+.num-input { display: grid; gap: 12px; margin-top: 14px; }
+.num-row { display: flex; align-items: center; gap: 10px; }
+.num-row input { flex: 1; min-width: 0; width: 100%; font-size: 34px; font-weight: 800; text-align: center; padding: 14px; margin: 0; }
+.num-row span { font-size: 24px; font-weight: 800; color: var(--mute); }
+.near { display: grid; gap: 6px; } .near-row { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; font-size: 17px; } .near small { color: var(--mute); }
+.qe-num { display: grid; gap: 8px; } .qe-num label { display: grid; gap: 4px; font-size: 14px; color: var(--mute); } .qe-num input { margin: 0; }
+.screen-num { display: grid; gap: 16px; justify-items: center; text-align: center; padding: 20px; }
+.screen-num .big { font-size: clamp(36px, 5vw, 90px); font-weight: 900; color: var(--beer); }
+.near-top { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; font-size: clamp(24px, 2.6vw, 44px); font-weight: 800; }
+.screen-num small { font-size: 24px; color: var(--mute); }
