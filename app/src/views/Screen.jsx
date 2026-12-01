@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
 import { QImage } from './Phone'
 import { useCountdown, useView } from '../lib/useView'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
@@ -56,15 +56,6 @@ function Board({ rows, limit = 10 }) {
   })}</div>
 }
 
-// 정답 공개 뒤: 먼저 '이번 문제 TOP 5'를 5초 보여 주고 '누적 순위'로 넘어간다
-function RoundThenTotal({ view }) {
-  const [total, setTotal] = useState(false)
-  useEffect(() => { setTotal(false); const t = setTimeout(() => setTotal(true), 5000); return () => clearTimeout(t) }, [view.qi])
-  const r = view.round_top ?? []
-  if (!total && r.length) return <div><p className="board-title">⚡ 이번 문제 TOP 5</p>
-    <Board rows={r.map((p, i) => ({ ...p, rank: i + 1, score: p.gain, gain: 0, prev_rank: null }))} limit={5} /></div>
-  return <div><p className="board-title">👑 누적 순위</p><Board rows={view.ranking} limit={5} /></div>
-}
 
 function BetBoard({ view }) {
   const b = view.bets ?? {}
@@ -87,6 +78,8 @@ function QBoard({ view }) {
   // 초성 퀴즈는 참가자 폰처럼 보기를 5초 늦게 보여 준다
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
+  // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)
+  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : 1)
   return <div className="screen">
     <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? '몸풀기' : `${q.idx + 1} / ${view.total_q}`} />
     <h1>{q.q}</h1>
@@ -98,7 +91,7 @@ function QBoard({ view }) {
     {!revealed && <div className={`screen-timer ${left <= 5 ? 'hurry' : ''}`}>
       <span className="sec num">{Math.ceil(left)}</span>
       <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
-    <div className={revealed && !q.practice ? 'reveal-split' : ''}><div>
+    <div className="q-main" style={{ display: revealed && step > 0 ? 'none' : undefined }}><div>
     {q.type === 'num' ? <div className="screen-num">{revealed
         ? <><div className="big num">정답 {numLabel(q, q.answer)}</div>
             <div className="near-top">{(view.near?.top ?? []).map((t, i) => <span key={i} className="num">{['🥇', '🥈', '🥉'][i]} {t.name} · {numLabel(q, t.v)}</span>)}</div>
@@ -121,8 +114,9 @@ function QBoard({ view }) {
       {view.reactions && <div className="screen-react">{['clap', 'lol', 'beer', 'fire'].map((r) => <span key={r}>{REACT_EMOJI[r]} <b className="num">{view.reactions[r] ?? 0}</b></span>)}</div>}
     </>}
     </div>
-    {revealed && !q.practice && <div className="split-board"><RoundThenTotal view={view} /></div>}
     </div>
+    {revealed && step === 1 && <div className="split-board big-board"><p className="board-title">⚡ 이번 문제 TOP 5</p><Board rows={(view.round_top ?? []).map((p, i) => ({ ...p, rank: i + 1, score: p.gain, gain: 0, prev_rank: null }))} limit={5} /></div>}
+    {revealed && step === 2 && <div className="split-board big-board"><p className="board-title">👑 누적 순위</p><Board rows={view.ranking} limit={5} /></div>}
   </div>
 }
 
