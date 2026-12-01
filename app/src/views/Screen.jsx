@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
 import { QImage } from './Phone'
 import { useCountdown, useView } from '../lib/useView'
-import { fmt, options, isCorrect, REACT_EMOJI } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
@@ -86,7 +86,12 @@ function QBoard({ view }) {
     {!revealed && <div className={`screen-timer ${left <= 5 ? 'hurry' : ''}`}>
       <span className="sec num">{Math.ceil(left)}</span>
       <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
-    {late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
+    {q.type === 'num' ? <div className="screen-num">{revealed
+        ? <><div className="big num">정답 {numLabel(q, q.answer)}</div>
+            <div className="near-top">{(view.near?.top ?? []).map((t, i) => <span key={i} className="num">{['🥇', '🥈', '🥉'][i]} {t.name} · {numLabel(q, t.v)}</span>)}</div>
+            {view.near && <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>}</>
+        : <div className="big">숫자로 맞혀요! 가장 가까운 사람이 정답</div>}</div> :
+        (late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
     : <div className="screen-choices">
       {options(q).map(([label, k, bg, dark], i) => {
         const win = revealed && isCorrect(q, i)
@@ -95,7 +100,7 @@ function QBoard({ view }) {
           {revealed && <span className="n num">{view.dist?.[i] ?? 0}명</span>}
         </div>
       })}
-    </div>}
+    </div>)}
     {revealed && <>
       {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답</div>}
       {q.practice && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />연습이라 점수는 그대로예요. 이제 진짜 시작!</div>}
@@ -113,7 +118,7 @@ function Final({ view }) {
     : <div className={cls} />
   return <div className="screen">
     <Head left={<><Trophy size={30} />최종 순위</>} right={`${view.players}명 참여`} />
-    <div className="podium">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
+    <div className="podium reveal">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
     <Board rows={view.ranking.slice(3)} limit={7} />
   </div>
 }

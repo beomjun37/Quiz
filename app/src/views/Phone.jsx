@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio } from '../lib/fx'
 
@@ -219,7 +219,7 @@ function Question({ view, me, act, busy }) {
 
   const progress = <div className="sub-live num"><Check size={16} />{view.submitted} / {view.players}명 제출</div>
   if (me.answer != null) {
-    const [label] = options(q)[me.answer]
+    const label = q.type === 'num' ? numLabel(q, me.answer) : options(q)[me.answer][0]
     return <Waiting icon={<Check size={40} />} title="제출 완료" text={`'${label}'(으)로 냈어요.${me.double_now ? ' 2배 카드 적용 중!' : ''}`}>{progress}</Waiting>
   }
   if (left <= 0) return <Waiting icon={<Clock size={38} />} title="시간 종료" text="정답 공개를 기다려 주세요">{progress}</Waiting>
@@ -249,7 +249,8 @@ function Question({ view, me, act, busy }) {
       <button disabled={busy} onClick={() => act(() => rpc('hq_card', { p_player: me.id, p_kind: 'double' }))}><Zap size={18} />점수 2배</button>
       {q.idx <= 1 && <small>찬스 카드는 게임 전체에서 딱 1장! 50:50은 오답 2개 지우기, 2배는 맞히면 점수 두 배.</small>}
     </div>}
-    {late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
+    {q.type === 'num' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
+    (late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
     <div className={`choices ${ox ? 'ox' : ''} ${!ox && options(q).every(([l]) => String(l).length <= 7) ? 'two' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => hide.includes(i)
         ? <div key={i} className="choice gone"><span className="k">{k}</span>{label}</div>
@@ -257,7 +258,7 @@ function Question({ view, me, act, busy }) {
             onClick={() => act(() => rpc('hq_answer', { p_player: me.id, p_choice: i }))}>
             {ox ? label : <><span className="k">{k}</span>{label}</>}
           </button>)}
-    </div>}
+    </div>)}
   </>
 }
 
@@ -295,7 +296,8 @@ function Top5({ view, title = '지금 TOP 5' }) {
 function Result({ view, me }) {
   const q = view.question
   const poll = q.type === 'poll'
-  const none = me.answer == null, ok = !none && isCorrect(q, me.answer)
+  const num = q.type === 'num'
+  const none = me.answer == null, ok = !none && (num ? (me.bonus ?? {}).streak != null : isCorrect(q, me.answer))
   const played = useRef(null)
   useEffect(() => {
     if (poll || none || played.current === q.idx) return
@@ -316,9 +318,10 @@ function Result({ view, me }) {
       ? <div className="verdict none"><h2>투표 결과</h2></div>
       : <div className={`verdict ${none ? 'none' : ok ? 'ok' : 'no'}`}>
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
-          {q.answer != null && <div className="answer-pill"><Check size={20} />정답 <b>{[q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
+          {q.answer != null && <div className="answer-pill"><Check size={20} />정답 <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
           {q.practice && <p className="verdict-sub">연습이라 점수는 그대로예요. 진짜 게임은 곧 시작!</p>}
-          {!ok && !none && q.answer != null && <p className="verdict-sub">내 답: {options(q)[me.answer][0]}</p>}
+          {num && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
+          {!num && !ok && !none && q.answer != null && <p className="verdict-sub">내 답: {options(q)[me.answer][0]}</p>}
           <div className="gain num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</div>
           {chips.length > 0 && <div className="chips">{chips.map(([icon, t], i) => <span key={i}>{icon}{t}</span>)}</div>}
         </div>}
@@ -327,7 +330,7 @@ function Result({ view, me }) {
       <div className="stat"><small>연속 정답</small><b className="num">{me.streak > 0 ? <><Flame size={22} color="var(--beer)" />{me.streak}</> : '-'}</b></div>
     </div>}
     {q.has_image && <QImage q={q} />}
-    <Dist view={view} me={me} />
+    {num ? <NearList view={view} q={q} /> : <Dist view={view} me={me} />}
     {(() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
     <Reactions view={view} />
     {q.note && <div className="panel note"><MessageCircle size={22} color="var(--beer)" /><span>{q.note}</span></div>}
@@ -374,14 +377,15 @@ function Bet({ me, act, busy }) {
 function Final({ view, me }) {
   const [a, b, c] = view.ranking
   const done = useRef(false)
-  useEffect(() => { if (!done.current) { done.current = true; if (me.rank <= 3) fx.fanfare() } }, []) // eslint-disable-line
+  // 3등 → 2등 → 1등 순서로 하나씩 공개(빔·모든 폰 같은 타이밍: CSS 지연), 1등이 뜰 때 팡파르
+  useEffect(() => { if (done.current) return; done.current = true; const t = setTimeout(() => fx.fanfare(), 3000); return () => clearTimeout(t) }, []) // eslint-disable-line
   const slot = (p, cls, place) => <div className={`pod ${cls} ${p?.is_me ? 'me' : ''}`}>
     {p ? <><Medal size={26} /><span className="pl num">{place}</span><span className="nm">{p.name}</span><span className="pt num">{fmt(p.score)}</span></> : null}
   </div>
   return <>
     <div className="round"><Trophy size={18} />최종 순위</div>
-    <div className="podium-phone">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
-    <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}>
+    <div className="podium-phone reveal">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
+    <div className={`panel my-final late-in ${me.rank <= 3 ? 'win' : ''}`}>
       <small>내 순위</small>
       <b className="num">{view.players}명 중 {me.rank}위</b>
       <span>{me.rank <= 3 ? `축하해요! ${me.rank}등 상품의 주인공이에요` : '아직 행운상 추첨이 남았어요!'}</span>
@@ -482,5 +486,27 @@ function Practice() {
           <h2 style={{ fontSize: 30 }}>{pick === 0 ? '정답! 이렇게 하면 돼요' : '아쉽다! 정답은 O'}</h2>
           <button className="link" style={{ color: 'inherit' }} onClick={() => setPick(null)}>다시 해 보기</button>
         </div>}
+  </div>
+}
+
+// 숫자 맞히기 입력: 큰 숫자 칸 + 제출
+function NumInput({ q, busy, onSubmit }) {
+  const [v, setV] = useState('')
+  const n = Number(v.replace(/[^0-9-]/g, ''))
+  return <form className="num-input" onSubmit={(e) => { e.preventDefault(); if (v !== '' && Number.isFinite(n)) onSubmit(Math.round(n)) }}>
+    <p className="rule-hint">숫자 맞히기! 가장 가까운 사람이 정답, 가까울수록 점수가 높아요</p>
+    <div className="num-row"><input inputMode="numeric" pattern="-?[0-9,]*" placeholder="숫자 입력" value={v} autoFocus
+      onChange={(e) => setV(e.target.value.replace(/[^0-9,-]/g, ''))} /><span>{q.opts?.[0] ?? ''}</span></div>
+    <button className="go big" disabled={busy || v === ''}>이 숫자로 제출</button>
+  </form>
+}
+
+function NearList({ view, q }) {
+  const nr = view.near
+  if (!nr) return null
+  return <div className="panel near">
+    <b>가장 가까운 사람</b>
+    {nr.top.map((t, i) => <div key={i} className="near-row num"><span>{i + 1}</span><span>{t.name}</span><span>{numLabel(q, t.v)}</span></div>)}
+    <small className="num">{nr.n}명 평균 {numLabel(q, nr.avg)}</small>
   </div>
 }

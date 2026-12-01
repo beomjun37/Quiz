@@ -4,6 +4,7 @@ const DARK = [false, false, true, true] // 앰버·초록 위엔 어두운 글�
 /** 선택지 목록: [표시글, 키, 배경, 어두운글자여부] */
 export function options(q) {
   if (q.type === 'ox') return [['O', 'O', 'var(--o)', false], ['X', 'X', 'var(--x)', false]]
+  if (q.type === 'num') return []
   return q.opts.map((o, i) => [o, String(i + 1), OPT_COLORS[i], DARK[i]])
 }
 
@@ -78,7 +79,7 @@ export function parseYouTube(media) {
 }
 
 // 정답 + 진행자가 추가로 인정한 보기
-export const isCorrect = (q, i) => q?.answer != null && (i === q.answer || (q.alt ?? []).includes(i))
+export const isCorrect = (q, i) => q?.type !== 'num' && q?.answer != null && (i === q.answer || (q.alt ?? []).includes(i))
 
 // 다음 단계(새 문제·정답 공개 등)로 넘어가면 맨 위로: 스크롤해 둔 위치 그대로면 문제와 보기가 한눈에 안 보인다
 export function scrollToTop() {
@@ -87,3 +88,6 @@ export function scrollToTop() {
     document.querySelectorAll('.skin-body, .sim-frame, .preview-phone').forEach((el) => { el.scrollTop = 0 })
   } catch { /* noop */ }
 }
+
+// 숫자 맞히기 표시: 12,345 + 단위(opts[0])
+export const numLabel = (q, v) => (v == null ? '-' : `${Number(v).toLocaleString('ko-KR')}${q?.opts?.[0] ?? ''}`)

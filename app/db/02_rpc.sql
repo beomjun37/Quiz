@@ -11,7 +11,7 @@ $$;
 
 create or replace function hq_nopts(q hq_questions)
 returns int language sql immutable set search_path = public as $$
-  select case when q.type = 'ox' then 2 else jsonb_array_length(q.opts) end
+  select case when q.type = 'ox' then 2 when q.type = 'num' then 0 else jsonb_array_length(q.opts) end
 $$;
 
 -- 참가 ----------------------------------------------------------------
@@ -47,7 +47,9 @@ begin
   select * into q from hq_questions where idx = s.qi;
   select * into p from hq_players where id = p_player;
   if p.id is null then raise exception 'NO_PLAYER'; end if;
-  if p_choice < 0 or p_choice >= hq_nopts(q) then raise exception 'BAD_CHOICE'; end if;
+  if q.type = 'num' then
+    if p_choice < -1000000000 or p_choice > 1000000000 then raise exception 'BAD_CHOICE'; end if;
+  elsif p_choice < 0 or p_choice >= hq_nopts(q) then raise exception 'BAD_CHOICE'; end if;
   if p.card = 'fifty' and p.card_qi = s.qi and p.card_hide ? p_choice::text then raise exception 'BAD_CHOICE'; end if;
   if now() > s.q_started_at + make_interval(secs => q.limit_sec + 2) then raise exception 'TOO_LATE'; end if;
   -- 초성 퀴즈는 보기를 5초 늦게 보여 준다(보기가 바로 보이면 너무 쉽다)
@@ -72,6 +74,7 @@ begin
     raise exception 'CARD_USED';
   end if;
   if s.phase <> 'q' or q.type = 'poll' or q.is_bet or q.practice then raise exception 'CARD_NOT_NOW'; end if;
+  if p_kind = 'fifty' and q.type = 'num' then raise exception 'CARD_NOT_NOW'; end if;
   if exists (select 1 from hq_answers where player_id = p_player and qi = s.qi) then raise exception 'CARD_NOT_NOW'; end if;
   if p_kind = 'fifty' then
     if q.type <> 'mc' then raise exception 'CARD_NOT_NOW'; end if;
@@ -171,6 +174,12 @@ begin
         'alt', case when revealed then q.alt end,
         'note', case when revealed then q.note end) end,
     'submitted', (select count(*) from hq_answers a where a.qi = s.qi and a.at <= now()),
+    -- 숫자 맞히기: 공개 때 가장 가까운 3명과 평균
+    'near', case when revealed and q.type = 'num' then (select jsonb_build_object(
+        'top', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'v', a.choice) order by abs(a.choice - q.answer), a.at), '[]') from (
+                 select * from hq_answers a2 where a2.qi = s.qi and a2.at <= now() order by abs(a2.choice - q.answer), a2.at limit 3) a join hq_players p on p.id = a.player_id),
+        'avg', (select round(avg(choice)) from hq_answers where qi = s.qi and at <= now()),
+        'n', (select count(*) from hq_answers where qi = s.qi and at <= now()))) end,
     'dist', case when revealed then (
         select jsonb_agg(coalesce((select count(*) from hq_answers a where a.qi = s.qi and a.choice = i), 0) order by i)
         from generate_series(0, hq_nopts(q) - 1) i) end,
@@ -342,7 +351,7 @@ begin
     if c_cat is null then
       c_cat := case when nq.is_bet then '베팅' else (select v.cat from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
         ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈')) v(cat, r) where v.r = nq.round) end;
+        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈')) v(cat, r) where v.r = nq.round) end;
     end if;
     -- 같은 영역 → (없으면) 아무 영역. 이미 세트에 있는 문제·주제, 교체된 문제는 뺀다. 사진 없이 돌아가는 문제만.
     select b.id, b.cat into n, c_round from hq_bank b
@@ -357,7 +366,7 @@ begin
         alt = '[]', reveal = '', pinned = false, limit_sec = case when b.media <> '' then 25 else 15 end,
         round = case when b.cat = coalesce(c_cat, '') then q.round else coalesce((select v.r from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
           ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-          ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
+          ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
       from hq_bank b where b.id = n and q.idx = s.qi;
     update hq_bank set used = used + 1 where id = n;
     -- 같은 번호로 새로 연다(시간도 새로)
@@ -522,7 +531,7 @@ begin
     insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media)
       select n, (case cat when '추억' then '추억 소환' when '가요' then '추억의 가요' when '노래' then '노래 퀴즈' when '요즘 말' then '요즘 말 테스트'
                  when '예능' then '예능·드라마 소환' when '회사' then '회사 생활' when '상식' then '상식 퀴즈' when '다수결' then '100명에게 물었습니다'
-                 when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' else '올인 베팅' end),
+                 when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' when '숫자' then '숫자 맞히기' when '우리 부서' then '우리 부서 퀴즈' else '올인 베팅' end),
              type, q, opts, answer, note, false, case when media <> '' then 25 else 15 end, host, '', true, media
       from hq_bank where id = (p_arg->>'id')::int;
     update hq_questions set idx = idx - 999 where idx >= 1000;
@@ -540,7 +549,7 @@ begin
     -- 순서도 흐름을 고려: 몸풀기(추억) → 다수결 → 요즘 말 → 가요 → 회사 → 소수결 → 예능 → 상식
     for c_cat, c_round in select * from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
                                                 ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'),
-                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈')) v(cat, r) loop
+                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈')) v(cat, r) loop
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, topic, media)
       select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.media <> '' then 25 else 15 end, '', false, u.id, nullif(u.topic, ''), u.media
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
@@ -617,7 +626,8 @@ begin
   -- 봇은 1.5~12초 사이 미래 시각으로 미리 답을 넣는다(65% 정답). 조회는 at<=now() 만 센다.
   insert into hq_answers (player_id, qi, choice, at)
   select id, q.idx,
-         case when q.answer is not null and random() < 0.65 then q.answer else floor(random() * n)::int end,
+         case when q.type = 'num' then q.answer + round((random() - 0.5) * greatest(abs(q.answer), 10) * 0.6)::int
+              when q.answer is not null and random() < 0.65 then q.answer else floor(random() * n)::int end,
          now() + make_interval(secs => case when q.q like '초성%' then 5.5 else 1.5 end + random() * 10)
   from hq_players where is_bot
   on conflict do nothing;
@@ -632,7 +642,7 @@ end $$;
 --   투표     : 정답이 없어 점수·콤보에 영향 없음
 create or replace function hq_reveal()
 returns void language plpgsql security definer set search_path = public as $$
-declare s hq_state; q hq_questions; total int; cut int;
+declare s hq_state; q hq_questions; total int; cut int; mind int;
 begin
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
@@ -668,6 +678,8 @@ begin
     update hq_players p set active = true from hq_answers a where a.player_id = p.id and a.qi = s.qi;
   else
     select count(*) into total from hq_players;
+    -- 숫자 맞히기: 가장 가까운 차이(이 차이로 맞힌 사람이 정답)
+    if q.type = 'num' then select min(abs(choice - q.answer)) into mind from hq_answers where qi = s.qi; end if;
     cut := ceil(total * 0.7);
     update hq_players p set
       score = p.score + c.base + c.dbl + c.under + c.combo + c.bet,
@@ -686,8 +698,13 @@ begin
       from (
         select p2.id, p2.card, p2.card_qi, p2.prev_rank, p2.streak,
                a.player_id is not null as answered,
-               coalesce(a.choice = q.answer or q.alt @> to_jsonb(a.choice), false) as correct,
-               hq_points(a.choice = q.answer or q.alt @> to_jsonb(a.choice), s.q_started_at, a.at, q.limit_sec) as base,
+               case when q.type = 'num' then coalesce(abs(a.choice - q.answer) = mind, false)
+                    else coalesce(a.choice = q.answer or q.alt @> to_jsonb(a.choice), false) end as correct,
+               -- 숫자 맞히기는 빠르기 대신 가까움: 정확히 맞히면 1000, 정답의 ±50% 밖이면 0 (가장 가까운 사람은 최소 500)
+               case when q.type = 'num' then case when a.choice is null then 0 else greatest(
+                      round(1000 * greatest(0, 1 - abs(a.choice - q.answer)::numeric / greatest(abs(q.answer) * 0.5, 5)))::int,
+                      case when abs(a.choice - q.answer) = mind then 500 else 0 end) end
+                    else hq_points(a.choice = q.answer or q.alt @> to_jsonb(a.choice), s.q_started_at, a.at, q.limit_sec) end as base,
                case when q.is_bet then round(greatest(p2.score, 0) * coalesce(b.pct, 0) / 100.0)::int else 0 end as stake
         from hq_players p2
         left join hq_answers a on a.player_id = p2.id and a.qi = s.qi
