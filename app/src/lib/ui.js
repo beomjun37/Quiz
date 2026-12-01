@@ -94,7 +94,8 @@ export const numLabel = (q, v) => (v == null ? '-' : `${Number(v).toLocaleString
 
 // 정답 공개 뒤 장면 넘기기: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩, 같은 문제면 유지)
 import { useEffect as _ue, useState as _us } from 'react'
-export function useRevealStep(key, steps = 3, each = 6000) {
+export const REVEAL_MS = 5000   // 정답 · 이번 문제 TOP 5 장면을 각각 5초씩
+export function useRevealStep(key, steps = 3, each = REVEAL_MS) {
   const [step, setStep] = _us(0)
   _ue(() => {
     setStep(0)
@@ -102,4 +103,29 @@ export function useRevealStep(key, steps = 3, each = 6000) {
     return () => ts.forEach(clearTimeout)
   }, [key]) // eslint-disable-line
   return [step, setStep]
+}
+
+// 순위 모션: 처음엔 직전 순위 자리에서 시작해 지금 순위 자리로 미끄러져 간다(행 높이 기준 %)
+export function useRankMotion(key) {
+  const [moved, setMoved] = _us(false)
+  _ue(() => { setMoved(false); const t = setTimeout(() => setMoved(true), 700); return () => clearTimeout(t) }, [key]) // eslint-disable-line
+  const style = (p) => {
+    const d = p.prev_rank ? Math.max(-6, Math.min(6, p.prev_rank - p.rank)) : 0
+    return { transform: moved || !d ? 'none' : `translateY(${d * 100}%)`, transition: moved ? 'transform 1.4s cubic-bezier(0.16, 1, 0.3, 1)' : 'none', position: 'relative', zIndex: d > 0 ? 2 : 1 }
+  }
+  return { moved, style }
+}
+
+// 점수 올라가는 숫자: from → to 를 1.4초 동안
+export function CountUp({ from, to, start = 700 }) {
+  const [v, setV] = _us(from)
+  _ue(() => {
+    setV(from); let raf, t0
+    const t = setTimeout(() => {
+      const step = (ts) => { t0 ??= ts; const k = Math.min(1, (ts - t0) / 1400); setV(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) raf = requestAnimationFrame(step) }
+      raf = requestAnimationFrame(step)
+    }, start)
+    return () => { clearTimeout(t); cancelAnimationFrame(raf) }
+  }, [from, to]) // eslint-disable-line
+  return v.toLocaleString('ko-KR')
 }

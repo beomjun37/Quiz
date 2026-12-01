@@ -576,7 +576,7 @@ function AutoRehearsal({ admin, view, setMsg }) {
         if (v.phase === 'draw') { await admin('draw', { n: 2 }); await wait(4500) }
         await admin('next', { from_phase: v.phase, from_qi: v.qi })
         const ph = live.current.phase
-        await wait(ph === 'q' ? 6000 : ph === 'answer' ? 2500 : 2000)
+        await wait(ph === 'q' ? 6000 : ph === 'answer' ? 13000 : 2000)  // 정답 공개 뒤 장면(정답 → TOP 5 → 누적)을 볼 수 있게
       }
       if (!stop.current) { await wait(3000); await admin('reset'); setMsg('자동 리허설 완료! 새 게임으로 정리해 뒀어요') }
     } catch { /* admin() 이 메시지를 띄운다 */ } finally { setRunning(false) }
