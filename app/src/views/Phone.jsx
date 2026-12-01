@@ -331,8 +331,10 @@ function Result({ view, me }) {
 
   // 정답 공개 뒤 3장면(스크롤 없이 한 화면씩): 정답 → 이번 문제 TOP 5 → 누적 순위
   const multi = !poll && !q.practice
-  const [step, setStep] = useRevealStep(`${q.idx}`, multi ? 3 : 1)
+  const [step, setStep] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : 6000)
+  // 연습 마지막 문제 뒤: 본게임 시작 브릿지
   useEffect(() => { scrollToTop() }, [step])
+  if (view.practice_done && step === 1) return <Bridge view={view} />
   const tabs = multi && <div className="step-tabs">{['정답', '이번 문제 TOP 5', '누적 순위'].map((l, i) => (
     <button key={l} className={step === i ? 'on' : ''} onClick={() => setStep(i)}>{l}</button>))}</div>
   if (multi && step === 1) return <>
@@ -360,7 +362,7 @@ function Result({ view, me }) {
           {chips.length > 0 && <div className="chips">{chips.map(([icon, t], i) => <span key={i}>{icon}{t}</span>)}</div>}
         </div>}
     {num ? <NearList view={view} q={q} /> : <Dist view={view} me={me} />}
-    {(() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
+    {!q.practice && (() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
     {q.note && <div className="panel note"><MessageCircle size={22} color="var(--beer)" /><span>{q.note}</span></div>}
     {!multi && <Reactions view={view} />}
     {tabs}
@@ -540,5 +542,20 @@ function NearList({ view, q }) {
     <b>가장 가까운 사람</b>
     {nr.top.map((t, i) => <div key={i} className="near-row num"><span>{i + 1}</span><span>{t.name}</span><span>{numLabel(q, t.v)}</span></div>)}
     <small className="num">{nr.n}명 평균 {numLabel(q, nr.avg)}</small>
+  </div>
+}
+
+function Bridge({ view }) {
+  useEffect(() => { fx.fanfare() }, [])
+  return <div className="bridge">
+    <div className="bridge-badge">연습 끝!</div>
+    <h1>이제 진짜<br />시작합니다</h1>
+    <p>지금부터 <b>점수가 들어가요</b>. 모두 0점에서 출발!</p>
+    <div className="bridge-rules">
+      <span><Zap size={18} />빨리 맞힐수록 최대 1,000점</span>
+      <span><Flame size={18} />3연속 정답부터 +200</span>
+      <span><Sparkles size={18} />찬스 카드 1장 (50:50 · 2배)</span>
+    </div>
+    <p className="lead num">{view.players}명 · 진행자가 첫 문제를 열면 바로 시작!</p>
   </div>
 }

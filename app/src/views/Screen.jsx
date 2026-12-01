@@ -79,7 +79,12 @@ function QBoard({ view }) {
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
   // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)
-  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : 1)
+  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : 6000)
+  if (revealed && view.practice_done && step === 1) return <div className="screen bridge-screen">
+    <div className="bridge-badge">연습 끝!</div>
+    <h1>이제 진짜 시작합니다</h1>
+    <p>지금부터 점수가 들어가요 · 모두 0점에서 출발 · 빨리 맞힐수록 최대 1,000점</p>
+  </div>
   return <div className="screen">
     <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? '몸풀기' : `${q.idx + 1} / ${view.total_q}`} />
     <h1>{q.q}</h1>

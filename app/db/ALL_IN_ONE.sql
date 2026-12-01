@@ -341,6 +341,8 @@ begin
     'phase', s.phase, 'qi', s.qi, 'q_started_at', s.q_started_at,
     'total_q', (select count(*) from hq_questions),
     'next_is_bet', coalesce(nq.is_bet, false),
+    -- 연습 문제가 끝나고 다음이 본게임이면 true (브릿지 화면)
+    'practice_done', coalesce(q.practice, false) and not coalesce(nq.practice, false) and nq.idx is not null,
     'players', (select count(*) from hq_players),
     'humans', (select count(*) from hq_players where not is_bot),
     -- 전체 참가자 명단(순위 포함): 들어온 순서가 아니라 점수 순, 같은 점수는 먼저 들어온 사람이 위

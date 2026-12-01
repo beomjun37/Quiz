@@ -95,7 +95,7 @@ export default function Admin() {
   const last = view.qi + 1 >= view.total_q
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : '1번 문제 열기',
-    answer: last ? '최종 순위 공개' : view.next_is_bet ? '마지막 베팅 열기' : `${view.qi + 2}번 문제 열기`,
+    answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : `${view.qi + 2}번 문제 열기`,
     bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: '행운상 추첨으로', draw: '마무리 화면으로', end: null,
   }[view.phase]
   const phaseKo = { lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
@@ -316,6 +316,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = q.practice ? `연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요. ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `${q.idx + 1}번 문제! ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
       break
     case 'answer':
+      if (view.practice_done) { say = '연습 끝! 다들 감 잡으셨죠? 지금부터는 진짜 점수가 들어갑니다. 모두 0점에서 시작! 빨리 맞힐수록 고득점, 3연속이면 보너스! 갑니다!'; break }
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
