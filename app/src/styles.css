@@ -659,3 +659,4 @@ html:has(.phone), html:has(.phone) body { height: 100%; overflow: hidden; oversc
 .big-board .row { padding: 10px 26px; font-size: clamp(22px, 2.2vw, 36px); }
 .rs-row .mini-row { grid-template-columns: 30px minmax(0, 1fr) 0 auto; }
 .rs-row.rs-up .mini-row, .rs-row.rs-up .row { outline: none; background: rgb(61 220 151 / 0.16); }
+.step-dots { display: flex; gap: 8px; justify-content: center; margin-top: auto; padding-top: 8px; } .step-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); } .step-dots i.on { background: var(--beer); width: 22px; border-radius: 4px; transition: width 0.3s; }
