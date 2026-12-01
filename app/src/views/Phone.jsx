@@ -341,12 +341,12 @@ function Result({ view, me }) {
 
   // 정답 공개 뒤 3장면(스크롤 없이 한 화면씩): 정답 → 이번 문제 TOP 5 → 누적 순위
   const multi = !poll && !q.practice
-  const [step, setStep] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : undefined)
+  const [step] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : undefined)
   // 연습 마지막 문제 뒤: 본게임 시작 브릿지
   useEffect(() => { scrollToTop() }, [step])
   if (view.practice_done && step === 1) return <Bridge view={view} />
-  const tabs = multi && <div className="step-tabs">{['정답', '이번 문제 TOP 5', '누적 순위'].map((l, i) => (
-    <button key={l} className={step === i ? 'on' : ''} onClick={() => setStep(i)}>{l}</button>))}</div>
+  // 장면은 시간에 따라 자동으로 넘어간다(아래 탭 없음). 지금 몇 번째 장면인지만 점으로
+  const tabs = multi && <div className="step-dots">{[0, 1, 2].map((i) => <i key={i} className={step === i ? 'on' : ''} />)}</div>
   if (multi && step === 1) return <>
     <RoundTop view={view} />
     <div className="stat-row"><div className="stat"><small>이번 문제 내 점수</small><b className="num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</b></div>
