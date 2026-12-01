@@ -282,14 +282,28 @@ function Dist({ view, me }) {
   </div>
 }
 
-function Top5({ view, title = '지금 TOP 5' }) {
+// 누적 순위 TOP 5 (순위가 몇 계단 오르내렸는지 화살표로)
+function Top5({ view, title = '누적 순위 TOP 5' }) {
   return <div className="panel top5">
     <h3><Crown size={18} />{title}</h3>
-    {view.ranking.slice(0, 5).map((p) => (
-      <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
-        <b className="num">{p.rank}</b><span>{p.name}</span>
+    {view.ranking.slice(0, 5).map((p) => {
+      const d = p.prev_rank ? p.prev_rank - p.rank : 0
+      return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
+        <b className="num">{p.rank}</b><span>{p.name} {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
         <small className="num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</small><b className="num">{fmt(p.score)}</b>
-      </div>))}
+      </div>
+    })}
+  </div>
+}
+
+// 이번 문제 TOP 5: 이번 한 문제에서 점수를 가장 많이 얻은 사람
+function RoundTop({ view }) {
+  const r = view.round_top ?? []
+  if (!r.length) return null
+  return <div className="panel top5 round-top">
+    <h3><Zap size={18} />이번 문제 TOP 5</h3>
+    {r.map((p, i) => <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
+      <b className="num">{i + 1}</b><span>{p.name}</span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
   </div>
 }
 
@@ -334,7 +348,8 @@ function Result({ view, me }) {
     {(() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
     <Reactions view={view} />
     {q.note && <div className="panel note"><MessageCircle size={22} color="var(--beer)" /><span>{q.note}</span></div>}
-    {!poll && <Top5 view={view} />}
+    {!poll && !q.practice && <RoundTop view={view} />}
+    {!poll && !q.practice && <Top5 view={view} />}
   </>
 }
 

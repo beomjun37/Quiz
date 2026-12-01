@@ -45,13 +45,25 @@ function Lobby({ view }) {
 }
 
 function Board({ rows, limit = 10 }) {
-  return <div className="board">{rows.slice(0, limit).map((p, i) => (
-    <div key={p.name} className={`row ${p.rank === 1 ? 'first' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
+  return <div className="board">{rows.slice(0, limit).map((p, i) => {
+    const d = p.prev_rank ? p.prev_rank - p.rank : 0
+    return <div key={p.name} className={`row ${p.rank === 1 ? 'first' : ''}`} style={{ animationDelay: `${i * 40}ms` }}>
       <span className="rk num">{p.rank}</span>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
       <span className="gain num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</span>
       <span className="sc num">{fmt(p.score)}</span>
-    </div>))}</div>
+    </div>
+  })}</div>
+}
+
+// 정답 공개 뒤: 먼저 '이번 문제 TOP 5'를 5초 보여 주고 '누적 순위'로 넘어간다
+function RoundThenTotal({ view }) {
+  const [total, setTotal] = useState(false)
+  useEffect(() => { setTotal(false); const t = setTimeout(() => setTotal(true), 5000); return () => clearTimeout(t) }, [view.qi])
+  const r = view.round_top ?? []
+  if (!total && r.length) return <div><p className="board-title">⚡ 이번 문제 TOP 5</p>
+    <Board rows={r.map((p, i) => ({ ...p, rank: i + 1, score: p.gain, gain: 0, prev_rank: null }))} limit={5} /></div>
+  return <div><p className="board-title">👑 누적 순위</p><Board rows={view.ranking} limit={5} /></div>
 }
 
 function BetBoard({ view }) {
@@ -86,6 +98,7 @@ function QBoard({ view }) {
     {!revealed && <div className={`screen-timer ${left <= 5 ? 'hurry' : ''}`}>
       <span className="sec num">{Math.ceil(left)}</span>
       <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
+    <div className={revealed && !q.practice ? 'reveal-split' : ''}><div>
     {q.type === 'num' ? <div className="screen-num">{revealed
         ? <><div className="big num">정답 {numLabel(q, q.answer)}</div>
             <div className="near-top">{(view.near?.top ?? []).map((t, i) => <span key={i} className="num">{['🥇', '🥈', '🥉'][i]} {t.name} · {numLabel(q, t.v)}</span>)}</div>
@@ -106,8 +119,10 @@ function QBoard({ view }) {
       {q.practice && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />연습이라 점수는 그대로예요. 이제 진짜 시작!</div>}
       {q.note && <div className="screen-note"><MessageCircle size={36} color="var(--beer)" />{q.note}</div>}
       {view.reactions && <div className="screen-react">{['clap', 'lol', 'beer', 'fire'].map((r) => <span key={r}>{REACT_EMOJI[r]} <b className="num">{view.reactions[r] ?? 0}</b></span>)}</div>}
-      {!q.practice && <Board rows={view.ranking} limit={5} />}
     </>}
+    </div>
+    {revealed && !q.practice && <div className="split-board"><RoundThenTotal view={view} /></div>}
+    </div>
   </div>
 }
 
