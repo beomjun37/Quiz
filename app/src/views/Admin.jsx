@@ -123,7 +123,7 @@ export default function Admin() {
       <div className="live-actions">
         {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
-        {view.phase === 'end' && <EndControl view={view} run={run} busy={busy} />}
+        {view.phase === 'end' && <EndControl view={view} run={run} busy={busy} admin={admin} />}
       </div>
       {view.phase === 'lobby' && <div className="group">
         <button className="row-btn" onClick={() => setQr(true)}><QrCode size={20} /><span>입장 QR 크게 보기</span><ChevronRight size={18} /></button>
@@ -173,7 +173,8 @@ export default function Admin() {
       </>}
       <details className="group rank-fold" open={view.phase === 'lobby' || ['final', 'draw', 'end'].includes(view.phase)}>
         <summary><Users size={18} />참가자 {view.players}명{view.humans != null && view.humans !== view.players ? ` (실제 ${view.humans} · 가상 ${view.players - view.humans})` : ''} · {view.phase === 'lobby' ? '명단' : '순위'}</summary>
-        {(view.roster ?? []).map((p, i) => <div key={p.name} className="mini num"><b>{view.phase === 'lobby' ? i + 1 : p.rank}</b><span>{p.name}{p.bot && <em className="bot">가상</em>}</span><span>{view.phase === 'lobby' ? '' : fmt(p.score)}</span></div>)}
+        {(view.roster ?? []).map((p, i) => <div key={p.name} className="mini num"><b>{view.phase === 'lobby' ? i + 1 : p.rank}</b><span>{p.name}{p.bot && <em className="bot">가상</em>}</span><span>{view.phase === 'lobby' ? '' : fmt(p.score)}</span>
+          {!p.bot && <button className="kick" aria-label={`${p.name} 내보내기`} onClick={async () => (await ask(`'${p.name}' 님을 내보낼까요?\n점수와 답이 지워지고, 그 폰은 입장 화면으로 돌아가요.`, { ok: '내보내기', danger: true })) && run('kick', { name: p.name })}><Close size={14} /></button>}</div>)}
         {!view.players && <p className="lead" style={{ padding: '0 16px 14px', margin: 0 }}>아직 아무도 안 들어왔어요</p>}
       </details>
     </main>}
@@ -370,14 +371,29 @@ function DrawControl({ view, run, busy }) {
 }
 
 // 마무리 화면의 인사말은 진행자가 바꿀 수 있다.
-function EndControl({ view, run, busy }) {
+function EndControl({ view, run, busy, admin }) {
   const [msg, setMsgText] = useState(view.end_msg ?? '')
   return <div style={{ display: 'grid', gap: 8 }}>
     <p className="lead" style={{ margin: 0 }}>참가자 폰에 마무리 화면(수상자 + 개인 기록)이 떠 있어요.</p>
     <label style={{ fontSize: 14, color: 'var(--mute)' }}>마무리 인사말</label>
     <input value={msg} maxLength={120} onChange={(e) => setMsgText(e.target.value)} style={{ margin: 0 }} />
     <button className="ghost" disabled={busy} onClick={() => run('end_msg', { msg })}><Save size={15} style={{ verticalAlign: -2 }} /> 인사말 바꾸기</button>
+    <button className="go" disabled={busy} onClick={() => saveResults(admin)}><Download size={18} />결과 저장 (엑셀로 열리는 CSV)</button>
   </div>
+}
+
+// 최종 순위 + 문제별 정답률을 CSV 로. 엑셀에서 한글이 안 깨지게 BOM 을 붙인다.
+async function saveResults(admin) {
+  let r; try { r = await admin('results') } catch { return }
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const rows = [['순위', '닉네임', '점수', '맞힌 문제', '최고 연속 정답'], ...r.players.filter((p) => !p.bot).map((p) => [p.rank, p.name, p.score, p.correct, p.max_streak]),
+    [], ['번호', '회차', '문제', '응답 수', '정답 수', '정답률'],
+    ...r.questions.map((q) => [q.idx + 1, q.round, q.q, q.answered, q.type === 'poll' ? '-' : q.correct, q.answered && q.type !== 'poll' ? `${Math.round((q.correct / q.answered) * 100)}%` : '-'])]
+  const csv = '\ufeff' + rows.map((row) => row.map(esc).join(',')).join('\r\n')
+  const d = new Date(), name = `한잔퀴즈_결과_${d.getMonth() + 1}월${d.getDate()}일.csv`
+  const file = new File([csv], name, { type: 'text/csv' })
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '한잔 퀴즈 결과' }); return } } catch { return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
 const trapText = (q, dist) => { const t = trap(q, dist); return t ? `'${t.label}'에 ${t.n}명이 속았네요! ` : '' }

@@ -393,6 +393,23 @@ begin
     end if;
     return jsonb_build_object('ok', true, 'practice', (select count(*) from hq_questions where practice));
 
+  elsif p_action = 'kick' then                      -- 참가자 내보내기(장난 닉네임 등). 그 사람 답안도 같이 지워진다
+    delete from hq_players where name = p_arg->>'name' and true;
+    return jsonb_build_object('ok', true, 'players', (select count(*) from hq_players));
+
+  elsif p_action = 'results' then                   -- 결과 저장용: 최종 순위 + 문제별 정답률(연습 문제 제외)
+    return jsonb_build_object(
+      'players', (select coalesce(jsonb_agg(x order by x.rank, x.name), '[]') from (
+        select rank() over (order by p.score desc)::int rank, p.name, p.score, p.max_streak, p.is_bot bot,
+               (select count(*) from hq_answers a join hq_questions q on q.idx = a.qi
+                 where a.player_id = p.id and not q.practice and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
+        from hq_players p) x),
+      'questions', (select coalesce(jsonb_agg(y order by y.idx), '[]') from (
+        select q.idx, q.round, q.q, q.type,
+               (select count(*) from hq_answers a where a.qi = q.idx)::int answered,
+               (select count(*) from hq_answers a where a.qi = q.idx and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
+        from hq_questions q where not q.practice and q.idx <= s.qi) y));
+
   elsif p_action = 'goto' then                      -- 연습용: 원하는 문제로 바로 이동(그 문제부터 답안·카드를 지우고 새로 연다)
     n := least(greatest((p_arg->>'qi')::int, 0), (select count(*) from hq_questions) - 1);
     delete from hq_answers where qi >= n;
