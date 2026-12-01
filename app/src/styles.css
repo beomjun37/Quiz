@@ -600,3 +600,4 @@ html[data-skin] .big-icon { display: none; }
 .big-board { display: grid; gap: 10px; }
 .q-main { width: 100%; }
 @media (max-height: 820px) { .pod.p1 { min-height: 180px; } .pod.p2 { min-height: 140px; } .pod.p3 { min-height: 110px; } .phone { gap: 14px; } }
+.bank-cat span { white-space: normal; display: flex; flex-direction: column; line-height: 1.2; word-break: keep-all; } .bank-cat small { font-size: 11px; }
