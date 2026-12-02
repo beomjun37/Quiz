@@ -342,6 +342,8 @@ begin
     'total_q', (select count(*) from hq_questions),
     'next_is_bet', coalesce(nq.is_bet, false),
     'practice_n', (select count(*) from hq_questions where practice),
+    -- 지금 단계가 시작된 서버 시각: 정답 뒤 장면 전환을 모든 폰·빔이 같은 순간에 넘기려고
+    'phase_at', s.updated_at,
     -- 연습 문제가 끝나고 다음이 본게임이면 true (브릿지 화면)
     'practice_done', coalesce(q.practice, false) and not coalesce(nq.practice, false) and nq.idx is not null,
     'players', (select count(*) from hq_players),
@@ -582,7 +584,8 @@ begin
       insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice)
         select (row_number() over (order by k) - 1)::int, '연습 문제', type, q, opts, answer, note, false, 15, host, '', false, '', true from (
           (select 1 k, * from hq_bank where cat = '연습' and type = 'ox' order by random() limit 1)
-          union all (select 2, * from hq_bank where cat = '연습' and type = 'mc' order by random() limit 1)) z;
+          union all (select 2, * from hq_bank where cat = '연습' and type = 'mc' order by random() limit 1)
+          union all (select 3, * from hq_bank where cat = '연습' and type in ('survey', 'minority') order by random() limit 1)) z;
       n := (select count(*) from hq_questions where practice);
       update hq_questions set idx = idx - 1000 + n where idx >= 1000;
       update hq_images set idx = idx - 1000 + n where true;
@@ -758,13 +761,14 @@ begin
         order by used, random() limit 1;
     end if;
     if not exists (select 1 from _pick) then raise exception 'EMPTY_SET'; end if;
-    -- 시작 전 연습 2문제(O/X 1, 4지선다 1): 맨 앞, 점수 없음
+    -- 시작 전 연습 3문제(O/X 1, 4지선다 1, 다수결·소수결 1): 맨 앞, 점수 없음
     alter table _pick add column practice boolean not null default false;
     if coalesce((p_arg->>'practice')::boolean, false) then
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, practice)
         select '연습 문제', type, q, opts, answer, note, host, false, 15, '', false, id, true from (
           (select * from hq_bank where cat = '연습' and type = 'ox' order by random() limit 1)
-          union all (select * from hq_bank where cat = '연습' and type = 'mc' order by random() limit 1)) z;
+          union all (select * from hq_bank where cat = '연습' and type = 'mc' order by random() limit 1)
+          union all (select * from hq_bank where cat = '연습' and type in ('survey', 'minority') order by random() limit 1)) z;
     end if;
     -- 고정 문항의 사진은 새 번호로 옮기고 나머지 사진은 정리
     -- 최종 순서: 사진 문제는 은행 문제 사이에 고르게 흩고(첫 문제는 사진으로 시작), 그 밖의 고정 문제는 뒤로, 베팅은 맨 끝.

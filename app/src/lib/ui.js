@@ -1,3 +1,4 @@
+import { serverNow } from './clock'
 export const OPT_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)']
 const DARK = [false, false, true, true] // 앰버·초록 위엔 어두운 글자(대비 확보)
 
@@ -96,13 +97,24 @@ export const numLabel = (q, v) => (v == null ? '-' : `${Number(v).toLocaleString
 // 정답 공개 뒤 장면 넘기기: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩, 같은 문제면 유지)
 import { useEffect as _ue, useState as _us } from 'react'
 export const REVEAL_MS = 5000   // 정답 · 이번 문제 TOP 5 장면을 각각 5초씩
-export function useRevealStep(key, steps = 3, each = REVEAL_MS) {
-  const [step, setStep] = _us(0)
+// startIso(서버의 단계 시작 시각)가 있으면 서버 시계 기준으로 계산해 모든 폰·빔이 같은 순간에 넘어간다
+export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null) {
+  const calc = () => {
+    if (!startIso) return null
+    const el = serverNow() - Date.parse(startIso)
+    return Math.max(0, Math.min(steps - 1, Math.floor(el / each)))
+  }
+  const [step, setStep] = _us(() => calc() ?? 0)
   _ue(() => {
+    if (startIso) {
+      setStep(calc())
+      const t = setInterval(() => setStep(calc()), 250)
+      return () => clearInterval(t)
+    }
     setStep(0)
     const ts = Array.from({ length: steps - 1 }, (_, i) => setTimeout(() => setStep(i + 1), each * (i + 1)))
     return () => ts.forEach(clearTimeout)
-  }, [key]) // eslint-disable-line
+  }, [key, startIso, steps, each]) // eslint-disable-line
   return [step, setStep]
 }
 

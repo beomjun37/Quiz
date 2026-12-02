@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
-import { QImage, useWakeLock } from './Phone'
+import { QImage, useWakeLock, NetBanner } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
@@ -23,7 +23,7 @@ export default function Admin() {
   // 나도 참여 모드: 진행자 화면에서 정답·다음 문제·문제 목록을 가린다(진행자도 다른 폰으로 같이 풀 수 있게)
   const [blind, setBlindState] = useState(() => { try { return localStorage.getItem('hq-blind') === '1' } catch { return false } })
   const setBlind = (b) => { setBlindState(b); try { localStorage.setItem('hq-blind', b ? '1' : '0') } catch { /* noop */ } }
-  const { view, refetch } = useView(null, 2000)
+  const { view, refetch, error: netErr } = useView(null, 2000)
   useWakeLock()
   const [qr, setQr] = useState(false)
   const [editorKey, setEditorKey] = useState(0)
@@ -109,7 +109,7 @@ export default function Admin() {
 
   // iOS 앱처럼 하단 탭 3개: 진행(지금 할 일만) / 문제 / 설정
   return <div className="host-app">
-    <ConfirmHost />
+    <ConfirmHost />{netErr && <NetBanner />}
     {tab !== 'live' && view.phase !== 'lobby' && <MiniBar view={view} next={next} phaseKo={phaseKo} busy={busy} run={run} onOpen={() => setTab('live')} />}
 
     {tab === 'live' && <main className="tab-page">
@@ -218,8 +218,8 @@ export default function Admin() {
             <button className="row-btn" onClick={async () => {
               const on = !questions.some((q) => q.practice)
               if (view.phase !== 'lobby') return setMsg('게임 시작 전(대기 화면)에만 바꿀 수 있어요. 연습 모드는 끝내기를 먼저 눌러 주세요')
-              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 2문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
-            }}><Dumbbell size={20} /><span>{questions.some((q) => q.practice) ? '연습 2문제 빼기' : '지금 세트 앞에 연습 2문제 넣기'}<small>나머지 문제는 그대로</small></span><ChevronRight size={18} /></button>
+              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
+            }}><Dumbbell size={20} /><span>{questions.some((q) => q.practice) ? '연습 3문제 빼기' : '지금 세트 앞에 연습 3문제 넣기'}<small>나머지 문제는 그대로</small></span><ChevronRight size={18} /></button>
             <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
           </div>}
           {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
@@ -494,7 +494,7 @@ function BankPanel({ admin, phase, setMsg, onDone }) {
   useEffect(() => { setStats(null); setCounts(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss); admin('bank_stats', { pack }).then(setStats).catch(() => {}) }, [pack]) // eslint-disable-line
   const avail = (c) => stats?.[c] ? [1, 2, 3].filter((d) => d >= minDiff).reduce((a, d) => a + (stats[c][d] ?? 0), 0) : 0
   const cats = CATS.filter((c) => stats?.[c])
-  const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 2 : 0)
+  const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 3 : 0)
   return <div className="bank">
     <div className="bank-head"><b>문제 은행에서 랜덤으로 뽑기</b><small>자주 나온 문제는 뒤로 밀려서 매번 다르게 나와요</small></div>
     <PackPicker pack={pack} setPack={setPack} />
@@ -510,7 +510,7 @@ function BankPanel({ admin, phase, setMsg, onDone }) {
     </div>
     <div className="seg" style={{ margin: '8px 0' }}>{[[1, '쉬움 포함'], [2, '보통 이상'], [3, '어려움만']].map(([d, l]) => (
       <button type="button" key={d} className={minDiff === d ? 'on' : ''} onClick={() => setMinDiff(d)}>{l}</button>))}</div>
-    <label style={{ fontSize: 14, color: 'var(--mute)', display: 'block' }}><input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} /> 시작 전 연습 2문제 넣기 (점수 없음)</label>
+    <label style={{ fontSize: 14, color: 'var(--mute)', display: 'block' }}><input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} /> 시작 전 연습 3문제 넣기 (점수 없음)</label>
     <label style={{ fontSize: 14, color: 'var(--mute)' }}><input type="checkbox" checked={bet} onChange={(e) => setBet(e.target.checked)} /> 마지막에 올인 베팅 문제 넣기</label>
     <button className="go" style={{ marginTop: 10 }} disabled={phase !== 'lobby'} onClick={async () => {
       if (!(await ask(`은행에서 ${total}문제를 새로 뽑을까요?\n'고정'한 문제는 그대로 남고, 나머지 문제는 바뀌어요.`, { ok: '새로 뽑기' }))) return
@@ -700,7 +700,7 @@ function LiveSong({ view, questions, audios, admin, onSaved }) {
   if (idx == null) return null
   const media = questions[idx].media
   return <div className={idx === nxt ? 'song-next' : ''}>
-    {idx === nxt && <p className="lead" style={{ fontSize: 15, margin: '0 0 6px' }}>다음 {idx + 1}번은 노래 문제예요. <b>광고 먼저 넘기기</b>를 눌러 두면 문제를 열 때 바로 노래가 나와요.</p>}
+    {idx === nxt && <p className="lead" style={{ fontSize: 15, margin: '0 0 6px' }}>다음 {idx + 1}번은 노래 문제예요. <b>광고 먼저 넘기기</b>를 눌러 두면 문제를 열 때 바로 노래가 나와요. <b>빔 화면에서 '빔에서 노래 틀기'를 켰다면</b> 여기선 안 눌러도 돼요(빔이 알아서 틀어요).</p>}
     <YTPlayer key={`yt${idx}`} media={media} title={questions[idx].note} onSaveStart={async (sec) => { await admin('set_media', { idx, media: withStart(media, sec) }); onSaved() }} />
   </div>
 }

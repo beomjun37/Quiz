@@ -703,3 +703,9 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 .screen h1.h-small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; } .board-title { margin: 2px 0; }
 .phone.fit1 .pod.p1 { min-height: 150px; } .phone.fit1 .pod.p2 { min-height: 120px; } .phone.fit1 .pod.p3 { min-height: 96px; }
 .phone.fit1 .my-final { padding: 12px; } .phone.fit2 .pod .pl { font-size: 24px; } .phone.fit2 .pod.p1 { min-height: 130px; } .phone.fit2 .pod.p2 { min-height: 104px; } .phone.fit2 .pod.p3 { min-height: 84px; }
+.net-banner { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px; background: #3a2a10; color: #ffd28a; border: 1px solid var(--beer); font-size: 15px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); }
+.net-banner .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.screen-song { position: fixed; right: 14px; bottom: 14px; z-index: 30; display: grid; justify-items: end; gap: 6px; }
+.ss-player { width: 240px; height: 135px; border-radius: 10px; overflow: hidden; opacity: 0.85; }
+.ss-chip { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--ink-3); color: var(--mute); font-size: 14px; font-weight: 700; border: 1px solid var(--line); }

@@ -1,0 +1,111 @@
+import { useEffect, useRef, useState } from 'react'
+import { Volume2, VolumeX } from 'lucide-react'
+import { rpc } from '../lib/supabase'
+import { parseYouTube } from '../lib/ui'
+import { loadYT } from '../lib/ytplayer'
+
+const KEY = 'hq-screen-pin'
+const PLAY_SEC = 20   // 문제가 열리면 시작 지점부터 20초
+
+/**
+ * 빔(노트북)에서 노래 틀기.
+ * - 처음 한 번 '빔에서 노래 틀기'를 누르고 진행자 PIN 입력(이 클릭이 브라우저의 소리 재생 허락이 된다)
+ * - 다음 문제가 노래면 소리 끈 채 미리 틀어 광고를 넘기고 시작 지점에 멈춰 둔다
+ * - 그 문제가 열리는 순간 소리를 켜고 시작 지점부터 재생 → 20초 뒤 또는 정답 공개 때 정지
+ * - 진행자가 올린 음원 클립(WAV)도 같은 방식으로 재생
+ */
+export default function ScreenSong({ view }) {
+  const [pin, setPin] = useState(() => { try { return sessionStorage.getItem(KEY) } catch { return null } })
+  const [state, setState] = useState('')       // '' | 준비 중 | 준비 완료 | 재생 중
+  const box = useRef(null), yt = useRef(null), ytId = useRef(null), clip = useRef(null), stopT = useRef(null)
+  const target = useRef(null)                  // { idx, kind: 'yt'|'clip', id, start, data }
+
+  async function enable() {
+    const p = prompt('진행자 PIN을 입력하면 이 화면에서 노래가 나와요')
+    if (!p) return
+    const r = await rpc('hq_admin', { p_pin: p, p_action: 'check', p_arg: {} }).catch(() => null)
+    if (!r?.ok) return alert('PIN이 맞지 않아요')
+    try { sessionStorage.setItem(KEY, p) } catch { /* noop */ }
+    new Audio().play().catch(() => {})       // 이 클릭으로 소리 재생 허락 받기
+    setPin(p)
+  }
+
+  // 지금/다음 노래 문제 정보(정답이 드러나는 노래 링크는 진행자 PIN 으로만 받는다)
+  useEffect(() => {
+    if (!pin) return
+    let dead = false
+    ;(async () => {
+      const cur = await rpc('hq_admin', { p_pin: pin, p_action: 'current', p_arg: {} }).catch(() => null)
+      const clips = await rpc('hq_admin', { p_pin: pin, p_action: 'audio_list', p_arg: {} }).catch(() => [])
+      if (dead || !cur) return
+      const want = view.phase === 'q' ? cur.now : ['lobby', 'answer', 'bet'].includes(view.phase) ? cur.next : null
+      if (!want) { target.current = null; return }
+      const idx = want.idx
+      if ((clips ?? []).includes(idx)) {
+        if (target.current?.idx !== idx) {
+          const d = await rpc('hq_admin', { p_pin: pin, p_action: 'audio_get', p_arg: { idx } }).catch(() => null)
+          target.current = { idx, kind: 'clip', data: d?.data ?? d }
+          clip.current = new Audio(target.current.data); setState('준비 완료')
+        }
+      } else {
+        const y = parseYouTube(want.media)
+        if (!y) { target.current = null; return }
+        if (target.current?.idx !== idx || target.current?.id !== y.id) {
+          target.current = { idx, kind: 'yt', id: y.id, start: y.start ?? 0 }
+          await prepareYT()
+        }
+      }
+      if (view.phase === 'q' && target.current?.idx === view.qi) play()
+    })()
+    return () => { dead = true }
+  }, [pin, view.phase, view.qi]) // eslint-disable-line
+
+  // 정답 공개 등으로 문제가 끝나면 정지
+  useEffect(() => { if (view.phase !== 'q') stop() }, [view.phase]) // eslint-disable-line
+
+  async function prepareYT() {
+    const t = target.current
+    const YT = await loadYT()
+    setState('준비 중')
+    const onState = (e) => {
+      // 광고가 끝나고 본 영상이 나오기 시작하면 시작 지점으로 옮겨 1.5초 뒤 멈춰 둔다(검은 화면 방지)
+      if (e.data === 1 && stateRef.current === '준비 중') {
+        stateRef.current = '정리'; e.target.seekTo(t.start, true)
+        setTimeout(() => { if (stateRef.current !== '정리') return; e.target.pauseVideo(); e.target.seekTo(t.start, true); setState('준비 완료') }, 1500)
+      }
+    }
+    if (yt.current && ytId.current !== t.id) { try { yt.current.destroy() } catch { /* noop */ } yt.current = null }
+    if (!yt.current) {
+      const el = document.createElement('div'); box.current.innerHTML = ''; box.current.appendChild(el)
+      yt.current = await new Promise((resolve) => new YT.Player(el, { videoId: t.id, width: 240, height: 135,
+        playerVars: { playsinline: 1, rel: 0, start: t.start }, events: { onReady: (e) => resolve(e.target), onStateChange: onState } }))
+      ytId.current = t.id
+    }
+    stateRef.current = '준비 중'
+    yt.current.mute(); yt.current.seekTo(t.start, true); yt.current.playVideo()
+  }
+
+  function play() {
+    const t = target.current
+    clearTimeout(stopT.current)
+    if (t?.kind === 'clip' && clip.current) { clip.current.currentTime = 0; clip.current.play().catch(() => {}) }
+    else if (t?.kind === 'yt' && yt.current) { stateRef.current = '재생 중'; yt.current.unMute(); yt.current.setVolume(100); yt.current.seekTo(t.start, true); yt.current.playVideo() }
+    else return
+    setState('재생 중')
+    stopT.current = setTimeout(stop, PLAY_SEC * 1000)
+  }
+  function stop() {
+    clearTimeout(stopT.current)
+    try { yt.current?.pauseVideo() } catch { /* noop */ }
+    clip.current?.pause()
+    if (stateRef.current === '재생 중') { stateRef.current = ''; setState(target.current ? '준비 완료' : '') }
+  }
+  const stateRef = useRef(state); if (state !== '재생 중' && state !== '준비 중') stateRef.current = stateRef.current === '정리' ? '정리' : state
+
+  return <div className="screen-song">
+    <div ref={box} className="ss-player" style={{ display: pin && target.current?.kind === 'yt' ? 'block' : 'none' }} />
+    {pin
+      ? <span className="ss-chip"><Volume2 size={16} />빔에서 노래 재생{state ? ` · ${state}` : ''}</span>
+      : <button className="ss-chip" onClick={enable}><VolumeX size={16} />빔에서 노래 틀기</button>}
+  </div>
+}

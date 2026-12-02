@@ -74,6 +74,7 @@ export default function Phone() {
 
   return (
     <div className="phone">
+      {error && <NetBanner />}
       <div className="statusbar">
         <div className="me-chip"><UserRound size={20} color="var(--mute)" /><span>{me.name}</span>
           {me.streak >= 2 && <span className="streak"><Flame size={15} />{me.streak}</span>}</div>
@@ -128,7 +129,7 @@ function Join({ view, act, msg, busy, onJoined }) {
         <span className="lead" style={{ fontSize: 15 }}>고민되면 주사위를 눌러 보세요</span>
       </label>
       {view.phase !== 'lobby' && view.phase !== 'end' && <div className="panel late">
-        <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{view.phase === 'q' ? `${view.qi + 1}번` : `${view.qi + 2}번`} 문제부터</b> 참여해요. 점수는 0점에서 시작하지만, 하위권 역전 보너스가 있어요!</span>
+        <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{(() => { const n = (view.phase === 'q' ? view.qi : view.qi + 1) - (view.practice_n ?? 0); return n < 0 ? '연습 문제' : `Q${n + 1}` })()}부터</b> 참여해요. 점수는 0점에서 시작하지만, 하위권 역전 보너스가 있어요!</span>
       </div>}
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
       <button className="primary" style={{ marginTop: 'auto' }} disabled={busy}><LogIn size={24} />{busy ? '들어가는 중…' : '입장하기'}</button>
@@ -344,7 +345,7 @@ function Result({ view, me }) {
 
   // 정답 공개 뒤 3장면(스크롤 없이 한 화면씩): 정답 → 이번 문제 TOP 5 → 누적 순위
   const multi = !poll && !q.practice
-  const [step] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : undefined)
+  const [step] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : undefined, view.phase_at)
   // 연습 마지막 문제 뒤: 본게임 시작 브릿지
   useEffect(() => { scrollToTop() }, [step])
   if (view.practice_done && step === 1) return <Bridge view={view} />
@@ -569,4 +570,11 @@ function Bridge({ view }) {
     </div>
     <p className="lead num">{view.players}명 · 진행자가 첫 문제를 열면 바로 시작!</p>
   </div>
+}
+
+// 연결이 끊겼을 때: 화면이 멈춘 게 아니라는 걸 알려 준다(자동으로 다시 붙으면 사라짐)
+export function NetBanner() {
+  const [show, setShow] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setShow(true), 2500); return () => clearTimeout(t) }, [])   // 순간 끊김엔 안 띄운다
+  return show ? <div className="net-banner" role="status"><span className="spin" />연결이 불안정해요 · 다시 연결하는 중…</div> : null
 }
