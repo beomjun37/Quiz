@@ -8,7 +8,7 @@ import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
 import { startAutoFit } from '../lib/fit'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio } from '../lib/fx'
 
@@ -225,7 +225,7 @@ function Question({ view, me, act, busy }) {
 
   const progress = <div className="sub-live num"><Check size={16} />{view.submitted} / {view.players}명 제출</div>
   if (me.answer != null) {
-    const label = q.type === 'num' ? numLabel(q, me.answer) : options(q)[me.answer][0]
+    const label = isNear(q) ? numLabel(q, me.answer) : options(q)[me.answer][0]
     return <Waiting icon={<Check size={40} />} title="제출 완료" text={`'${label}'(으)로 냈어요.${me.double_now ? ' 2배 카드 적용 중!' : ''}`}>{progress}</Waiting>
   }
   if (left <= 0) return <Waiting icon={<Clock size={38} />} title="시간 종료" text="정답 공개를 기다려 주세요">{progress}</Waiting>
@@ -255,7 +255,9 @@ function Question({ view, me, act, busy }) {
       <button disabled={busy} onClick={() => act(() => rpc('hq_card', { p_player: me.id, p_kind: 'double' }))}><Zap size={18} />점수 2배</button>
       {q.idx <= 1 && !q.has_image && <small>찬스 카드는 게임 전체에서 딱 1장! 50:50은 오답 2개 지우기, 2배는 맞히면 점수 두 배.</small>}
     </div>}
-    {q.type === 'num' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
+    {(q.hints ?? []).length > 0 && <Hints q={q} left={left} />}
+    {q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
+    q.type === 'num' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     (late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
     <div className={`choices ${ox ? 'ox' : ''} ${!ox && options(q).every(([l]) => String(l).length <= 7) ? 'two' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => hide.includes(i)
@@ -326,7 +328,7 @@ function RoundTop({ view }) {
 function Result({ view, me }) {
   const q = view.question
   const poll = q.type === 'poll'
-  const num = q.type === 'num'
+  const num = isNear(q)
   const none = me.answer == null, ok = !none && (num ? (me.bonus ?? {}).streak != null : isCorrect(q, me.answer))
   const played = useRef(null)
   useEffect(() => {
@@ -369,7 +371,7 @@ function Result({ view, me }) {
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
           {q.answer != null && <div className="answer-pill"><Check size={20} /><span className="ap-label">정답</span> <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
           {q.practice && <p className="verdict-sub">연습이라 점수는 그대로예요. 진짜 게임은 곧 시작!</p>}
-          {num && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
+          {num && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({q.type === 'stop' ? `${(Math.abs(me.answer - q.answer) / 1000).toFixed(2)}초` : Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
           {!num && !ok && !none && q.answer != null && <p className="verdict-sub">내 답: {options(q)[me.answer][0]}</p>}
           <div className="gain num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</div>
           {chips.length > 0 && <div className="chips">{chips.map(([icon, t], i) => <span key={i}>{icon}{t}</span>)}</div>}
@@ -577,4 +579,26 @@ export function NetBanner() {
   const [show, setShow] = useState(false)
   useEffect(() => { const t = setTimeout(() => setShow(true), 2500); return () => clearTimeout(t) }, [])   // 순간 끊김엔 안 띄운다
   return show ? <div className="net-banner" role="status"><span className="spin" />연결이 불안정해요 · 다시 연결하는 중…</div> : null
+}
+
+// 스톱워치: 내 폰에서 '시작'이 뜬 순간부터 STOP 누를 때까지(네트워크와 무관). 숫자는 3초만 보이고 사라진다
+function StopWatch({ q, busy, onSubmit }) {
+  const t0 = useRef(performance.now())
+  const [ms, setMs] = useState(0)
+  const [done, setDone] = useState(false)
+  useEffect(() => { const t = setInterval(() => setMs(performance.now() - t0.current), 30); return () => clearInterval(t) }, [])
+  const shown = ms < 3000
+  return <div className="stopwatch">
+    <p className="rule-hint">목표 {(q.answer ?? 10000) / 1000}초! 숫자는 3초 뒤 사라져요. 감으로 STOP!</p>
+    <div className={`sw-time num ${shown ? '' : 'hidden'}`}>{shown ? (ms / 1000).toFixed(2) : '?.??'}<small>초</small></div>
+    <button className="sw-stop" disabled={busy || done} onClick={() => { setDone(true); onSubmit(Math.round(performance.now() - t0.current)) }}>STOP</button>
+  </div>
+}
+
+// 연상 퀴즈 힌트: 제한 시간 동안 하나씩 열린다(일찍 맞힐수록 고득점)
+function Hints({ q, left }) {
+  const hs = q.hints ?? []
+  const each = Math.max(2, (q.limit_sec - 4) / hs.length)
+  const n = Math.min(hs.length, 1 + Math.floor((q.limit_sec - left) / each))
+  return <div className="hints">{hs.map((h, i) => <span key={i} className={i < n ? 'on' : ''}>{i < n ? h : '?'}</span>)}</div>
 }
