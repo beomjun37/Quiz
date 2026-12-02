@@ -751,3 +751,5 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 .hints span.on { background: var(--beer); color: var(--beer-ink); animation: podIn 0.5s var(--ease) both; }
 .screen-hints span { font-size: clamp(22px, 2.4vw, 40px); padding: 12px 22px; }
 .qe-hints { display: grid; gap: 4px; font-size: 13px; color: var(--mute); } .qe-hints textarea { margin: 0; }
+input, textarea, select { font-family: inherit; letter-spacing: inherit; }
+html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
