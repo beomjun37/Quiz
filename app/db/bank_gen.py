@@ -204,9 +204,12 @@ B = [
 ('베팅',3,'mc','KTX가 처음 개통한 해는?',['2004년','2000년','2002년','2007년'],0,'2004년 4월 경부선·호남선 개통','마지막 문제! 걸 만큼 걸어 보세요.',''),
 ('베팅',3,'mc','한국 프로야구 원년(1982년) 우승팀은?',['OB 베어스','삼성 라이온즈','MBC 청룡','해태 타이거즈'],0,'한국시리즈에서 삼성을 꺾었어요','마지막 문제! 야구팬의 역전 찬스!','baseball'),
 ]
-exec(open('/var/tmp/peer.py').read())
+exec(open('peer_questions.py').read())
 B=[tuple(list(r)+['']*(10-len(r)))+('boss',) for r in B]+[tuple(list(r)+[''])+('peer',) for r in PEER]+[tuple(list(r)+[''])+('all',) for r in PRACTICE]+[tuple(list(r)+[''])+('all',) for r in ALL]+[tuple(list(r[:9])+[''])+('all',)+(r[9],) for r in BRAIN]
 B=[r[:10]+(('all',) if r[9] and any(x in r[9] for x in SHARED_SONGS) else r[10:11])+(r[11:12] or ([],)) for r in B]
+exec(open('easy_tuning.py').read())
+B=[r for r in B if r[3] not in DROP]
+B=[(r[0],2)+tuple(r[2:]) if r[3] in UP and r[1]==1 else r for r in B]
 import random
 random.seed(7)
 def sq(x):return "'"+x.replace("'","''")+"'"
