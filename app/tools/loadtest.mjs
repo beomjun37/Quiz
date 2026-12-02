@@ -7,7 +7,7 @@ const { createClient } = require('@supabase/supabase-js')
 import { readFileSync } from 'fs'
 import { execSync } from 'child_process'
 const env = Object.fromEntries(readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n').filter(l => l.includes('=')).map(l => l.split(/=(.*)/s).slice(0, 2)))
-const URL = env.VITE_SUPABASE_URL, KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY
+const SB_URL = env.VITE_SUPABASE_URL, KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY
 const N = +(process.argv[2] || 70), QN = +(process.argv[3] || 4)
 const sql = (q) => JSON.parse(execSync(`curl -s https://api.supabase.com/v1/projects/utcuijyyjmwfuvrczocx/database/query -H "Authorization: Bearer x" -H "Content-Type: application/json" --data-binary @-`, { input: JSON.stringify({ query: q }) }).toString())
 const lat = {}, errs = {}, seen = []
@@ -27,7 +27,7 @@ const players = []
 console.log(`참가자 ${N}명 입장 시작 (5초 안에 몰려 들어옴)`)
 await Promise.all(Array.from({ length: N }, async (_, i) => {
   await new Promise(r => setTimeout(r, Math.random() * 5000))
-  const c = createClient(URL, KEY, { auth: { persistSession: false } })
+  const c = createClient(SB_URL, KEY, { auth: { persistSession: false } })
   const j = await call(c, 'hq_join', { p_name: `부하${i + 1}` })
   const id = j?.id ?? j?.player?.id ?? (typeof j === 'string' ? j : null)
   const p = { c, id, answered: new Set(), lastKey: '' }
