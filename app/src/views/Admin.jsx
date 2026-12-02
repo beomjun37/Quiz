@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
-import { QImage, useWakeLock, NetBanner } from './Phone'
+import { QImage, useWakeLock, NetBanner, Hints } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
@@ -338,6 +338,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
+        : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}! ${(view.near?.top ?? [])[0]?.name ?? ''}님 승리! 지금 1등은 ${top[0]?.name ?? '-'}님!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
         : isNear(q) ? `정답은 ${numLabel(q, q.answer)}! 가장 가까운 사람은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
         : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${q.note || ''} 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`
       break
@@ -652,6 +653,11 @@ function PreviewModal({ list, start, admin, images, audios = [], bank = false, o
         {q.is_bet && <p className="rule-hint">마지막 올인 베팅 문제예요 (실전에선 이 앞에 베팅 화면)</p>}
         {hasImage && (img === undefined ? <div className="qimg"><span className="lead">사진 불러오는 중…</span></div>
           : img ? <QImage q={pq} left={reveal ? null : left} src={img} /> : null)}
+        {(q.hints ?? []).length > 0 && <Hints q={{ ...q, limit_sec: limit }} left={reveal ? 0 : left} />}
+        {q.type === 'stop' && <div className="stopwatch"><p className="rule-hint">목표 {(q.answer ?? 10000) / 1000}초! 숫자는 3초 뒤 사라져요. 감으로 STOP!</p>
+          <div className="sw-time num">{reveal ? numLabel(q, q.answer) : '0.00초'}</div>{!reveal && <div className="sw-stop" style={{ display: 'grid', placeItems: 'center' }}>STOP</div>}</div>}
+        {q.type === 'num' && <div className="num-input"><p className="rule-hint">숫자 맞히기! 가장 가까운 사람이 정답</p>
+          <div className="num-row"><input disabled placeholder={reveal ? `정답 ${numLabel(q, q.answer)}` : '숫자 입력'} /><span>{q.opts?.[0] ?? ''}</span></div></div>}
         <div className={`choices ${ox ? 'ox' : ''}`}>
           {opts.map(([lbl, k, bg, dark], i) => {
             const dim = reveal && q.answer != null && i !== q.answer
@@ -764,7 +770,7 @@ function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen
   const total = (c) => stats?.[c] ? (stats[c]['1'] ?? 0) + (stats[c]['2'] ?? 0) + (stats[c]['3'] ?? 0) : 0
   const all = stats ? Object.keys(stats).reduce((a, c) => a + total(c), 0) : 0
   const roundOf = (c) => BANK_CATS.find(([x]) => x === c)?.[1] ?? c
-  const asQ = (b) => ({ ...b, round: roundOf(b.cat), limit_sec: b.media ? 25 : 15, is_bet: b.cat === '베팅', reveal: '' })
+  const asQ = (b) => ({ ...b, round: roundOf(b.cat), limit_sec: b.type === 'stop' ? b.answer / 1000 + 8 : (b.hints ?? []).length ? 22 : b.media ? 25 : 15, is_bet: b.cat === '베팅', reveal: '' })
   function openCat(c) { setCat(c); setSel(new Set()) }
   async function cycleDiff(b) {
     const d = b.diff % 3 + 1
@@ -831,7 +837,7 @@ function NewBankQuestion({ admin, pack, onDone, edit = null }) {
     if (['mc', 'survey', 'minority'].includes(f.type) && opts.some((o) => !o)) return alert('보기 4개를 모두 채워 주세요')
     if (f.type === 'num' && !Number.isInteger(f.answer)) return alert('정답 숫자를 적어 주세요')
     if (f.type === 'stop' && !(f.answer > 0)) return alert('목표 초를 적어 주세요')
-    const body = { cat: f.cat, pack: f.pack, type: f.type, q: f.q, opts, answer: ['survey', 'minority'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff, hints: f.type === 'mc' ? (f.hints ?? []).map((x) => x.trim()).filter(Boolean) : [] }
+    const body = { cat: f.cat, pack: f.pack, type: f.type, q: f.q, opts, answer: ['survey', 'minority', 'unique'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff, hints: f.type === 'mc' ? (f.hints ?? []).map((x) => x.trim()).filter(Boolean) : [] }
     try { await admin(edit ? 'bank_update' : 'bank_new', edit ? { ...body, id: edit.id } : body); onDone(f.cat) } catch { /* 메시지 표시됨 */ }
   }
   return <div className="new-bank">
@@ -839,7 +845,7 @@ function NewBankQuestion({ admin, pack, onDone, edit = null }) {
     <div className="nb-row"><label>카테고리<select value={f.cat} onChange={(e) => set({ cat: e.target.value })}>{BANK_CATS.map(([c]) => <option key={c}>{c}</option>)}</select></label>
       <label>묶음<select value={f.pack} onChange={(e) => set({ pack: e.target.value })}><option value="boss">회식용</option><option value="peer">동기용</option><option value="all">둘 다</option></select></label>
       <label>난이도<select value={f.diff} onChange={(e) => set({ diff: +e.target.value })}><option value={1}>쉬움</option><option value={2}>보통</option><option value={3}>어려움</option></select></label></div>
-    <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
+    <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['unique', '눈치 숫자'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
       <button type="button" key={v} className={f.type === v ? 'on' : ''} onClick={() => set({ type: v, answer: v === 'num' ? null : v === 'stop' ? 10000 : 0 })}>{l}</button>)}</div>
     <textarea rows={2} placeholder="문제" value={f.q} onChange={(e) => set({ q: e.target.value })} />
     {f.type === 'ox' && <div className="seg">{['O', 'X'].map((l, k) => <button type="button" key={l} className={f.answer === k ? 'on' : ''} onClick={() => set({ answer: k })}>{l}{f.answer === k ? ' · 정답' : ''}</button>)}</div>}

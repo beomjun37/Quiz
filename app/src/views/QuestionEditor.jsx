@@ -9,8 +9,8 @@ const ROUND_CAT = { '추억 소환': '추억', '학창 시절 소환': '학창�
   '노래 퀴즈': '노래', '요즘 말 테스트': '요즘 말', '예능·드라마 소환': '예능', '예능·드라마': '예능', '이모지 퀴즈': '이모지', '회사 생활': '회사', '상식 퀴즈': '상식',
   '100명에게 물었습니다': '다수결', '소수가 이긴다': '소수결', '올인 베팅': '베팅', '숫자 맞히기': '숫자', '우리 부서 퀴즈': '우리 부서', '두뇌 게임': '두뇌' }
 
-const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표']]
-const NO_ANSWER = ['poll', 'survey', 'minority']
+const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['unique', '눈치 숫자'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표']]
+const NO_ANSWER = ['poll', 'survey', 'minority', 'unique']
 const LIMITS = [10, 15, 20, 30]
 
 const blank = () => ({ round: '', type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', host: '', is_bet: false, limit_sec: 15, reveal: '', pinned: true, media: '' })
@@ -24,7 +24,7 @@ const fromServer = (r) => ({
 const toServer = (e) => ({
   round: e.round.trim(), type: e.type, q: e.q.trim(), note: e.note.trim(), host: e.host.trim(),
   hints: e.hints ?? [],
-  opts: e.type === 'ox' || e.type === 'stop' ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
+  opts: ['ox', 'stop', 'unique'].includes(e.type) ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
   answer: NO_ANSWER.includes(e.type) ? null : e.answer, is_bet: e.type !== 'poll' && e.is_bet, limit_sec: e.limit_sec, reveal: e.reveal, pinned: e.pinned, media: e.media.trim(), practice: !!e.practice,
 })
 
@@ -33,7 +33,7 @@ function problems(list) {
   list.forEach((e, i) => {
     const n = `${i + 1}번`
     if (!e.q.trim()) out.push(`${n}: 문제를 적어 주세요`)
-    if (!['ox', 'num', 'stop'].includes(e.type) && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
+    if (!['ox', 'num', 'stop', 'unique'].includes(e.type) && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
     if (e.type === 'num' && !Number.isInteger(e.answer)) out.push(`${n}: 정답 숫자를 적어 주세요`)
     if (e.type === 'stop' && !(e.answer > 0)) out.push(`${n}: 목표 초를 적어 주세요`)
     if (!NO_ANSWER.includes(e.type) && (e.answer == null || e.answer < 0)) out.push(`${n}: 정답을 골라 주세요`)
@@ -139,7 +139,8 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
           <p className="lead" style={{ fontSize: 13, margin: 0 }}>각자 폰에서 시간을 재요. 숫자는 3초 뒤 사라지고, 가장 가까운 사람이 정답</p></div>}
         {e.type === 'mc' && <label className="qe-hints">연상 퀴즈 힌트 (선택 · 한 줄에 하나, 시간에 따라 하나씩 공개)
           <textarea rows={3} value={(e.hints ?? []).join('\n')} placeholder={'빨간색\n뉴턴\n백설공주'} onChange={(ev) => edit(i, { hints: ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6), limit_sec: ev.target.value.trim() ? Math.max(e.limit_sec, 20) : e.limit_sec })} /></label>}
-        {e.type === 'stop' ? null : e.type === 'num'
+        {e.type === 'unique' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>눈치 숫자: 1~100 중 하나를 내고, 아무도 안 겹친 숫자 중 가장 작은 숫자를 낸 사람이 승리(정답은 공개할 때 정해져요)</p>}
+        {e.type === 'stop' || e.type === 'unique' ? null : e.type === 'num'
           ? <div className="qe-num"><label>정답 숫자<input inputMode="numeric" value={e.answer ?? ''} onChange={(ev) => { const t = ev.target.value.replace(/[^0-9-]/g, ''); edit(i, { answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
               <label>단위(선택)<input placeholder="예: 층, 원, 년" value={e.opts[0]} onChange={(ev) => edit(i, { opts: [ev.target.value, '', '', ''] })} /></label>
               <p className="lead" style={{ fontSize: 13, margin: 0 }}>가장 가까운 숫자를 쓴 사람이 정답, 가까울수록 점수가 높아요(빠르기 무관)</p></div>

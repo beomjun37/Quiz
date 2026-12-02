@@ -257,7 +257,7 @@ function Question({ view, me, act, busy }) {
     </div>}
     {(q.hints ?? []).length > 0 && <Hints q={q} left={left} />}
     {q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
-    q.type === 'num' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
+    q.type === 'num' || q.type === 'unique' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     (late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
     <div className={`choices ${ox ? 'ox' : ''} ${!ox && options(q).every(([l]) => String(l).length <= 7) ? 'two' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => hide.includes(i)
@@ -369,9 +369,10 @@ function Result({ view, me }) {
       ? <div className="verdict none"><h2>투표 결과</h2></div>
       : <div className={`verdict compact ${none ? 'none' : ok ? 'ok' : 'no'}`}>
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
-          {q.answer != null && <div className="answer-pill"><Check size={20} /><span className="ap-label">정답</span> <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
+          {q.answer != null && <div className="answer-pill"><Check size={20} /><span className="ap-label">{q.type === 'unique' ? '승리 숫자' : '정답'}</span> <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
           {q.practice && <p className="verdict-sub">연습이라 점수는 그대로예요. 진짜 게임은 곧 시작!</p>}
-          {num && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({q.type === 'stop' ? `${(Math.abs(me.answer - q.answer) / 1000).toFixed(2)}초` : Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
+          {q.type === 'unique' && !none && <p className="verdict-sub">내 숫자: {me.answer}{ok ? ' · 혼자 고른 가장 작은 숫자!' : (view.near?.dup ?? []).some((d) => d.v === me.answer) ? ' · 다른 사람과 겹쳤어요' : ''}</p>}
+          {num && q.type !== 'unique' && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({q.type === 'stop' ? `${(Math.abs(me.answer - q.answer) / 1000).toFixed(2)}초` : Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
           {!num && !ok && !none && q.answer != null && <p className="verdict-sub">내 답: {options(q)[me.answer][0]}</p>}
           <div className="gain num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</div>
           {chips.length > 0 && <div className="chips">{chips.map(([icon, t], i) => <span key={i}>{icon}{t}</span>)}</div>}
@@ -542,7 +543,7 @@ function NumInput({ q, busy, onSubmit }) {
   const [v, setV] = useState('')
   const n = Number(v.replace(/[^0-9-]/g, ''))
   return <form className="num-input" onSubmit={(e) => { e.preventDefault(); if (v !== '' && Number.isFinite(n)) onSubmit(Math.round(n)) }}>
-    <p className="rule-hint">숫자 맞히기! 가장 가까운 사람이 정답, 가까울수록 점수가 높아요</p>
+    <p className="rule-hint">{q.type === 'unique' ? '눈치 숫자! 1~100 중 하나. 아무도 안 겹친 숫자 중 가장 작은 숫자를 낸 사람이 승리' : '숫자 맞히기! 가장 가까운 사람이 정답, 가까울수록 점수가 높아요'}</p>
     <div className="num-row"><input inputMode="numeric" pattern="-?[0-9,]*" placeholder="숫자 입력" value={v} autoFocus
       onChange={(e) => setV(e.target.value.replace(/[^0-9,-]/g, ''))} /><span>{q.opts?.[0] ?? ''}</span></div>
     <button className="go big" disabled={busy || v === ''}>이 숫자로 제출</button>
@@ -553,9 +554,10 @@ function NearList({ view, q }) {
   const nr = view.near
   if (!nr) return null
   return <div className="panel near">
-    <b>가장 가까운 사람</b>
+    <b>{q.type === 'unique' ? '혼자 고른 숫자 (작은 순)' : '가장 가까운 사람'}</b>
     {nr.top.map((t, i) => <div key={i} className="near-row num"><span>{i + 1}</span><span>{t.name}</span><span>{numLabel(q, t.v)}</span></div>)}
-    <small className="num">{nr.n}명 평균 {numLabel(q, nr.avg)}</small>
+    {q.type === 'unique' ? (nr.dup ?? []).length > 0 && <small className="num">겹쳐서 탈락: {nr.dup.map((d) => `${d.v}(${d.n}명)`).join(', ')}</small>
+      : <small className="num">{nr.n}명 평균 {numLabel(q, nr.avg)}</small>}
   </div>
 }
 
@@ -596,7 +598,7 @@ function StopWatch({ q, busy, onSubmit }) {
 }
 
 // 연상 퀴즈 힌트: 제한 시간 동안 하나씩 열린다(일찍 맞힐수록 고득점)
-function Hints({ q, left }) {
+export function Hints({ q, left }) {
   const hs = q.hints ?? []
   const each = Math.max(2, (q.limit_sec - 4) / hs.length)
   const n = Math.min(hs.length, 1 + Math.floor((q.limit_sec - left) / each))
