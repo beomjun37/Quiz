@@ -492,17 +492,15 @@ const PACKS = [['mixed', '전 직급'], ['boss', '회식용 (부장님)'], ['pee
 const numOf = (view, qi) => (qi < 0 ? 0 : qi < (view.practice_n ?? 0) ? `연습 ${qi + 1}` : qi + 1 - (view.practice_n ?? 0))
 // 상황별 추천 구성(프리셋). 고정 사진 4문제 + 베팅 1 + 연습 3 은 따로 붙는다
 const PRESETS = [
-  { key: 'all70', title: '전 직급 회식 70명', sub: '임원·부장·사원 함께 · 연습 3 + 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
-    counts: { '우리 부서': 1, 숫자: 1, 두뇌: 2, 추억: 2, 노래: 2, '요즘 말': 1, 다수결: 1, 소수결: 1 } },
-  { key: 'quick', title: '10분 빠른 버전', sub: '연습 3 + 본게임 10 · 약 12분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
-    counts: { 두뇌: 1, 추억: 1, 노래: 1, 다수결: 1, 소수결: 1 } },
-  { key: 'boss', title: '부장님 회식', sub: '40~50대 중심 · 본게임 15', pack: 'boss', minDiff: 2, bet: true, practice: true,
-    counts: { '우리 부서': 1, 두뇌: 1, 숫자: 1, 추억: 2, 가요: 1, 노래: 2, 이모지: 1, 다수결: 1 } },
-  { key: 'peer', title: '동기 송년회', sub: '9X년생 · 본게임 15', pack: 'peer', minDiff: 2, bet: true, practice: true,
-    counts: { 두뇌: 2, 트렌드: 2, 인물: 2, '요즘 말': 1, 학창시절: 1, 노래: 2, 다수결: 1, 소수결: 1, 예능: 1 } },
+  { key: 'balance', title: '① 균형형 (추천)', sub: '모든 직급이 고르게 · 지식+감+노래 · 연습 3 + 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+    counts: { '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 } },
+  { key: 'together', title: '② 다 같이 참여형', sub: '지식 차이 최소 · 다수결·눈치·두뇌 위주 · 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+    counts: { '우리 부서': 1, 다수결: 2, 소수결: 2, 두뇌: 3, 숫자: 2, 노래: 1 } },
+  { key: 'versus', title: '③ 세대 대결형', sub: '그때 vs 지금 · 부장님 추억과 사원 트렌드를 번갈아 · 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+    counts: { '우리 부서': 1, 추억: 2, 가요: 1, 노래: 2, 트렌드: 2, '요즘 말': 1, 인물: 1, 다수결: 1 } },
 ]
 const DEFAULT_COUNTS = {
-  mixed: { '우리 부서': 1, 숫자: 1, 두뇌: 2, 추억: 2, 노래: 2, '요즘 말': 1, 다수결: 1, 소수결: 1 },
+  mixed: { '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 },
   boss: { '우리 부서': 1, 두뇌: 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
   peer: { 두뇌: 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
 }
@@ -529,7 +527,7 @@ function BankPanel({ admin, phase, setMsg, onDone }) {
   const cats = CATS.filter((c) => stats?.[c])
   const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 3 : 0)
   return <div className="bank">
-    <div className="bank-head"><b>추천 구성으로 뽑기</b><small>상황을 고르면 개수가 자동으로 맞춰져요</small></div>
+    <div className="bank-head"><b>부서 송년회 추천 구성</b><small>전체 문제 은행에서 뽑아요 · 고르면 개수가 자동으로 맞춰져요</small></div>
     <div className="presets">{PRESETS.map((p) => <button key={p.key} type="button" className={`preset ${preset === p.key ? 'on' : ''}`} onClick={() => {
       setPreset(p.key); setMinDiff(p.minDiff); setBet(p.bet); setPractice(p.practice)
       if (p.pack !== pack) { presetCounts.current = p.counts; setPack(p.pack) } else setCounts(p.counts)
