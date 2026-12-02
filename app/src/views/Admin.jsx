@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, X as Close } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -473,7 +473,7 @@ const PACKS = [['boss', '회식용 (부장님)'], ['peer', '동기 송년회용 
 const numOf = (view, qi) => (qi < 0 ? 0 : qi < (view.practice_n ?? 0) ? `연습 ${qi + 1}` : qi + 1 - (view.practice_n ?? 0))
 const DEFAULT_COUNTS = {
   boss: { '우리 부서': 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
-  peer: { '우리 부서': 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
+  peer: { 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
 }
 function usePack() {
   const [pack, setPackState] = useState(() => { try { return localStorage.getItem('hq-pack') || 'boss' } catch { return 'boss' } })
@@ -736,33 +736,92 @@ function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen
   const [stats, setStats] = useState(null)
   const [cat, setCat] = useState(null)
   const [items, setItems] = useState([])
-  useEffect(() => { setCat(null); setItems([]); admin('bank_stats', { pack }).then(setStats).catch(() => {}) }, [pack]) // eslint-disable-line
+  const [sel, setSel] = useState(() => new Set())   // 고른 문제 id
+  const [making, setMaking] = useState(false)
+  const loadStats = () => admin('bank_stats', { pack }).then(setStats).catch(() => {})
+  useEffect(() => { setCat(null); setItems([]); setSel(new Set()); loadStats() }, [pack]) // eslint-disable-line
   const total = (c) => stats?.[c] ? (stats[c]['1'] ?? 0) + (stats[c]['2'] ?? 0) + (stats[c]['3'] ?? 0) : 0
   const all = stats ? Object.keys(stats).reduce((a, c) => a + total(c), 0) : 0
-  const asQ = (b, round) => ({ ...b, round, limit_sec: b.media ? 25 : 15, is_bet: b.cat === '베팅', reveal: '' })
+  const roundOf = (c) => BANK_CATS.find(([x]) => x === c)?.[1] ?? c
+  const asQ = (b) => ({ ...b, round: roundOf(b.cat), limit_sec: b.media ? 25 : 15, is_bet: b.cat === '베팅', reveal: '' })
   async function openCat(c) {
-    setCat(c)
+    setCat(c); setSel(new Set())
     try { setItems(await admin('bank_list', { cat: c, pack })) } catch { /* 메시지 표시됨 */ }
   }
   const add = async (q) => {
     if (phase !== 'lobby') return setMsg('문제는 게임 시작 전(대기 단계)에만 넣을 수 있어요')
     try { await admin('bank_add', { id: q.id }); setMsg(`"${q.q.slice(0, 18)}…"을(를) 지금 세트에 넣었어요 (베팅 문제 앞, 고정)`); onAdded() } catch { /* 메시지 표시됨 */ }
   }
-  const round = BANK_CATS.find(([c]) => c === cat)?.[1]
+  const toggle = (id) => setSel((v) => { const n = new Set(v); n.has(id) ? n.delete(id) : n.add(id); return n })
+  async function addSelected() {
+    if (phase !== 'lobby') return setMsg('문제는 게임 시작 전(대기 단계)에만 넣을 수 있어요')
+    let ok = 0
+    for (const id of sel) { try { await admin('bank_add', { id }); ok++ } catch { /* 이미 세트에 있으면 건너뜀 */ } }
+    setMsg(`${ok}문제를 지금 세트에 넣었어요 (베팅 문제 앞, 고정)`); setSel(new Set()); onAdded()
+  }
+  async function deleteSelected() {
+    if (!(await ask(`고른 ${sel.size}문제를 문제 은행에서 지울까요?\n지금 세트에 이미 들어간 문제는 그대로 남아요.`, { ok: '지우기', danger: true }))) return
+    try { await admin('bank_delete', { ids: [...sel] }); setMsg(`${sel.size}문제를 은행에서 지웠어요`); setSel(new Set()); loadStats(); openCat(cat) } catch { /* 메시지 표시됨 */ }
+  }
+  const list = items
   return <details className="group fold bank-browse" open={forceOpen || undefined}>
     <summary><Library size={18} />문제 은행 둘러보기 <small className="num" style={{ color: 'var(--mute)', fontWeight: 500 }}>· {all}문제</small></summary>
     <PackPicker pack={pack} setPack={setPack} />
-    <div className="cat-chips">{BANK_CATS.filter(([c]) => stats?.[c]).map(([c]) => <button key={c} type="button" className={cat === c ? 'on' : ''} onClick={() => openCat(c)}>{c} <b className="num">{total(c)}</b></button>)}</div>
+    <div className="cat-chips">
+      <button type="button" className={cat === '전체' ? 'on' : ''} onClick={() => openCat('전체')}>전체 <b className="num">{all}</b></button>
+      {BANK_CATS.filter(([c]) => stats?.[c]).map(([c]) => <button key={c} type="button" className={cat === c ? 'on' : ''} onClick={() => openCat(c)}>{c} <b className="num">{total(c)}</b></button>)}
+    </div>
+    <button className="row-btn" onClick={() => setMaking((v) => !v)}><Plus size={20} /><span>새 문제 만들기<small>은행에 저장 · 랜덤 뽑기에 나와요</small></span><ChevronRight size={18} /></button>
+    {making && <NewBankQuestion admin={admin} pack={pack} onDone={(c) => { setMaking(false); loadStats(); openCat(c) }} />}
     {cat && <div className="bank-items">
-      <button className="row-btn" onClick={() => onPreview(items.map((b) => asQ(b, round)), 0, { bank: true, onAdd: add })}>
-        <Smartphone size={20} /><span>{cat} {items.length}문제 처음부터 넘겨 보기<small>참가자·진행자 화면으로 확인</small></span><ChevronRight size={18} /></button>
-      {items.map((b, i) => <button key={b.id} className="bank-item" onClick={() => onPreview(items.map((x) => asQ(x, round)), i, { bank: true, onAdd: add })}>
-        <span className={`diff d${b.diff}`}>{['', '쉬움', '보통', '어려움'][b.diff]}</span>
-        <span className="bq">{b.q}</span>
-        <small className="num">{b.used ? `${b.used}회` : '새 문제'}</small>
-      </button>)}
+      <div className="bank-tools">
+        <button className="ghost" onClick={() => setSel(sel.size === list.length ? new Set() : new Set(list.map((b) => b.id)))}>{sel.size === list.length && list.length ? '선택 해제' : '모두 선택'}</button>
+        <button className="ghost" onClick={() => onPreview(list.map(asQ), 0, { bank: true, onAdd: add })}><Smartphone size={15} style={{ verticalAlign: -2 }} /> 넘겨 보기</button>
+      </div>
+      {list.map((b, i) => <div key={b.id} className={`bank-item ${sel.has(b.id) ? 'picked' : ''}`}>
+        <button className="pick" aria-label="고르기" onClick={() => toggle(b.id)}>{sel.has(b.id) ? <CheckCircle2 size={22} /> : <span className="ring" />}</button>
+        <button className="bank-main" onClick={() => onPreview(list.map(asQ), i, { bank: true, onAdd: add })}>
+          <span className={`diff d${b.diff}`}>{cat === '전체' ? b.cat : ['', '쉬움', '보통', '어려움'][b.diff]}</span>
+          <span className="bq">{b.q}</span>
+          <small className="num">{b.used ? `${b.used}회` : '새 문제'}</small>
+        </button>
+      </div>)}
+    </div>}
+    {sel.size > 0 && <div className="bank-actionbar">
+      <b className="num">{sel.size}개 선택</b>
+      <button className="go" onClick={addSelected}><Plus size={16} />세트에 넣기</button>
+      <button className="danger-btn" onClick={deleteSelected}><Trash2 size={16} />삭제</button>
     </div>}
   </details>
+}
+
+// 은행에 새 문제 만들기: 카테고리·묶음·유형·문제·보기·정답·해설
+function NewBankQuestion({ admin, pack, onDone }) {
+  const [f, setF] = useState({ cat: '추억', pack: pack, type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', diff: 2, unit: '' })
+  const set = (p) => setF((v) => ({ ...v, ...p }))
+  async function save() {
+    const opts = f.type === 'ox' ? [] : f.type === 'num' ? [f.unit.trim()] : f.opts.map((o) => o.trim())
+    if (!f.q.trim()) return alert('문제를 적어 주세요')
+    if (['mc', 'survey', 'minority'].includes(f.type) && opts.some((o) => !o)) return alert('보기 4개를 모두 채워 주세요')
+    if (f.type === 'num' && !Number.isInteger(f.answer)) return alert('정답 숫자를 적어 주세요')
+    try { await admin('bank_new', { cat: f.cat, pack: f.pack, type: f.type, q: f.q, opts, answer: ['survey', 'minority'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff }); onDone(f.cat) } catch { /* 메시지 표시됨 */ }
+  }
+  return <div className="new-bank">
+    <div className="nb-row"><label>카테고리<select value={f.cat} onChange={(e) => set({ cat: e.target.value })}>{BANK_CATS.map(([c]) => <option key={c}>{c}</option>)}</select></label>
+      <label>묶음<select value={f.pack} onChange={(e) => set({ pack: e.target.value })}><option value="boss">회식용</option><option value="peer">동기용</option><option value="all">둘 다</option></select></label>
+      <label>난이도<select value={f.diff} onChange={(e) => set({ diff: +e.target.value })}><option value={1}>쉬움</option><option value={2}>보통</option><option value={3}>어려움</option></select></label></div>
+    <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
+      <button type="button" key={v} className={f.type === v ? 'on' : ''} onClick={() => set({ type: v, answer: v === 'num' ? null : 0 })}>{l}</button>)}</div>
+    <textarea rows={2} placeholder="문제" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+    {f.type === 'ox' && <div className="seg">{['O', 'X'].map((l, k) => <button type="button" key={l} className={f.answer === k ? 'on' : ''} onClick={() => set({ answer: k })}>{l}{f.answer === k ? ' · 정답' : ''}</button>)}</div>}
+    {f.type === 'num' && <div className="nb-row"><label>정답 숫자<input inputMode="numeric" value={f.answer ?? ''} onChange={(e) => { const t = e.target.value.replace(/[^0-9-]/g, ''); set({ answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
+      <label>단위<input value={f.unit} placeholder="층, 원, 년" onChange={(e) => set({ unit: e.target.value })} /></label></div>}
+    {['mc', 'survey', 'minority'].includes(f.type) && f.opts.map((o, k) => <div key={k} className="nb-opt">
+      {f.type === 'mc' ? <button type="button" className={f.answer === k ? 'on' : ''} onClick={() => set({ answer: k })}>{f.answer === k ? '정답' : 'ABCD'[k]}</button> : <span>{'ABCD'[k]}</span>}
+      <input value={o} placeholder={`보기 ${'ABCD'[k]}`} onChange={(e) => set({ opts: f.opts.map((x, i) => (i === k ? e.target.value : x)) })} /></div>)}
+    <input value={f.note} placeholder="해설 한 줄 (선택)" onChange={(e) => set({ note: e.target.value })} />
+    <button className="go" onClick={save}><Save size={16} />은행에 저장</button>
+  </div>
 }
 
 // 안내·오류 한 줄. 통신 같은 일시적 오류면 "다시 시도" 버튼(iOS 알림처럼 짧게)

@@ -427,6 +427,22 @@ begin
                (select count(*) from hq_answers a where a.qi = q.idx and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
         from hq_questions q where not q.practice and q.idx <= s.qi) y));
 
+  elsif p_action = 'bank_delete' then               -- 은행에서 여러 문제 지우기({"ids":[..]}). 지운 문제는 기억해서 파일을 다시 적용해도 안 살아난다
+    insert into hq_bank_deleted (q, media) select q, media from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int) on conflict do nothing;
+    delete from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int);
+    return jsonb_build_object('ok', true, 'left', (select count(*) from hq_bank));
+
+  elsif p_action = 'bank_new' then                  -- 진행자가 은행에 새 문제 만들기
+    if coalesce(trim(p_arg->>'q'), '') = '' then raise exception 'BAD_QUESTION'; end if;
+    if p_arg->>'type' not in ('ox', 'mc', 'num', 'survey', 'minority') then raise exception 'BAD_QUESTION'; end if;
+    delete from hq_bank_deleted where q = trim(p_arg->>'q') and media = '';
+    insert into hq_bank (cat, diff, type, q, opts, answer, note, host, topic, media, pack)
+    values (coalesce(nullif(p_arg->>'cat', ''), '상식'), least(greatest(coalesce((p_arg->>'diff')::int, 2), 1), 3), p_arg->>'type', trim(p_arg->>'q'),
+            coalesce(p_arg->'opts', '[]'), (p_arg->>'answer')::int, coalesce(p_arg->>'note', ''), coalesce(p_arg->>'host', ''), '', '',
+            case when p_arg->>'pack' in ('boss', 'peer', 'all') then p_arg->>'pack' else 'all' end)
+    on conflict (q, media) do update set cat = excluded.cat, diff = excluded.diff, type = excluded.type, opts = excluded.opts, answer = excluded.answer, note = excluded.note, pack = excluded.pack;
+    return jsonb_build_object('ok', true);
+
   elsif p_action = 'goto' then                      -- 연습용: 원하는 문제로 바로 이동(그 문제부터 답안·카드를 지우고 새로 연다)
     n := least(greatest((p_arg->>'qi')::int, 0), (select count(*) from hq_questions) - 1);
     delete from hq_answers where qi >= n;
@@ -526,8 +542,8 @@ begin
 
   elsif p_action = 'bank_list' then                 -- 문제 은행 둘러보기: 카테고리별 전체 문제
     return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'cat', cat, 'diff', diff, 'type', type, 'q', q, 'opts', opts,
-              'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used) order by diff, id), '[]')
-            from hq_bank where cat = p_arg->>'cat' and (coalesce(p_arg->>'pack', '') = '' or pack in (p_arg->>'pack', 'all')));
+              'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used, 'pack', pack) order by cat, diff, id), '[]')
+            from hq_bank where (coalesce(p_arg->>'cat', '') in ('', '전체') or cat = p_arg->>'cat') and (coalesce(p_arg->>'pack', '') = '' or pack in (p_arg->>'pack', 'all')));
 
   elsif p_action = 'bank_add' then                  -- 은행 문제를 지금 세트에 넣기(베팅 문제 앞, 고정). 대기 단계에서만
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
