@@ -113,7 +113,7 @@ alter table hq_bank add column if not exists topic text not null default '';  --
 -- 다수결(survey)·소수결(minority): 정답이 참가자 응답으로 정해져서 은행에는 정답이 없다
 alter table hq_bank alter column answer drop not null;
 alter table hq_bank drop constraint if exists hq_bank_type_check;
-alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority'));
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num'));
 
 -- 마무리 화면 맨 아래 작은 글씨(사진 출처 등)
 alter table hq_state add column if not exists end_credits text not null default '';
@@ -142,7 +142,7 @@ alter table hq_reactions enable row level security;
 -- 투표형(정답 없음) 문항 허용
 alter table hq_questions alter column answer drop not null;
 alter table hq_questions drop constraint if exists hq_questions_type_check;
-alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority'));
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num'));
 
 -- 문항 이미지(어린 시절 사진 등). 폰에서 줄인 JPEG data URL. 현재 문제일 때만 RPC 로 꺼낼 수 있다.
 create table if not exists hq_images (idx int primary key, data text not null);
@@ -167,6 +167,10 @@ alter table hq_questions drop constraint if exists hq_questions_type_check;
 alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num'));
 alter table hq_bank drop constraint if exists hq_bank_type_check;
 alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num'));
+
+-- 진행자가 은행에서 지운 문제: 문제 은행 파일(04_bank.sql)을 다시 적용해도 되살아나지 않게 기억해 둔다
+create table if not exists hq_bank_deleted (q text not null, media text not null default '', primary key (q, media));
+alter table hq_bank_deleted enable row level security;
 
 -- Realtime: hq_state 한 행만 구독하면 된다.
 do $$ begin

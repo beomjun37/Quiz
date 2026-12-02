@@ -221,6 +221,8 @@ for row in B:
     ans=o[a]; o=o[:]; random.shuffle(o); a=o.index(ans)
   if a is None: a='null'
   out.append(f"insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ({sq(c)},{d},{sq(t)},{sq(q)},{sq(json.dumps(o,ensure_ascii=False))}::jsonb,{a},{sq(n)},{sq(h)},{sq(tp)},{sq(media)},{sq(pack)}) on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;")
+out.append("-- 진행자가 앱에서 지운 문제는 다시 넣지 않는다")
+out.append("delete from hq_bank b using hq_bank_deleted d where b.q = d.q and b.media = d.media;")
 open('04_bank.sql','w').write("\n".join(out)+"\n")
 from collections import Counter
 print(len(B), Counter(b[10] for b in B), Counter((b[10],b[0]) for b in B if b[10]!='boss'))
