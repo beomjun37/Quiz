@@ -108,10 +108,10 @@ function QBoard({ view }) {
     <div className="q-main" style={{ display: revealed && step > 0 ? 'none' : undefined }}><div>
     {(q.hints ?? []).length > 0 && <ScreenHints q={q} left={left} revealed={revealed} />}
     {isNear(q) ? <div className="screen-num">{revealed
-        ? <><div className="big num">정답 {numLabel(q, q.answer)}</div>
+        ? <><div className="big num">{q.type === 'unique' ? (q.answer != null ? `승리 숫자 ${q.answer}` : '모두 겹쳤어요! 승자 없음') : `정답 ${numLabel(q, q.answer)}`}</div>
             <div className="near-top">{(view.near?.top ?? []).map((t, i) => <span key={i} className="num">{['🥇', '🥈', '🥉'][i]} {t.name} · {numLabel(q, t.v)}</span>)}</div>
-            {view.near && <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>}</>
-        : <div className="big">{q.type === 'stop' ? `폰에서 ${(q.answer ?? 10000) / 1000}초에 STOP! 가장 가까운 사람이 정답` : '숫자로 맞혀요! 가장 가까운 사람이 정답'}</div>}</div> :
+            {view.near && (q.type === 'unique' ? (view.near.dup ?? []).length > 0 && <small className="num">겹쳐서 탈락: {view.near.dup.map((d) => `${d.v}(${d.n}명)`).join(', ')}</small> : <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>)}</>
+        : <div className="big">{q.type === 'stop' ? `폰에서 ${(q.answer ?? 10000) / 1000}초에 STOP! 가장 가까운 사람이 정답` : q.type === 'unique' ? '1~100 중 하나! 아무도 안 겹친 가장 작은 숫자가 승리' : '숫자로 맞혀요! 가장 가까운 사람이 정답'}</div>}</div> :
         (late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
     : <div className="screen-choices">
       {options(q).map(([label, k, bg, dark], i) => {
