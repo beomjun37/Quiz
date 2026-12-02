@@ -754,3 +754,7 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 input, textarea, select { font-family: inherit; letter-spacing: inherit; }
 html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
 .phone.fit3 .dist-label { font-size: 13px; } .phone.fit3 .verdict.compact h2 { font-size: 26px; }
+.presets { display: grid; gap: 8px; margin: 6px 0 4px; }
+.preset { display: grid; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 14px; background: var(--ink-3); border: 2px solid transparent; }
+.preset b { font-size: 16px; } .preset small { color: var(--mute); font-size: 13px; }
+.preset.on { border-color: var(--beer); background: rgb(255 181 71 / 0.12); }

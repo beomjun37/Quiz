@@ -563,7 +563,7 @@ begin
     -- 같은 영역 → (없으면) 아무 영역. 이미 세트에 있는 문제·주제, 교체된 문제는 뺀다. 사진 없이 돌아가는 문제만.
     select b.id, b.cat into n, c_round from hq_bank b
       where not b.flagged and (b.cat = '베팅') = nq.is_bet
-        and b.pack in (s.pack, 'all')
+        and (s.pack = 'mixed' or b.pack in (s.pack, 'all'))
         and not exists (select 1 from hq_questions x where x.q = b.q and x.media = b.media)
       order by (b.cat = coalesce(c_cat, '')) desc, b.used, random() limit 1;
     if n is null then raise exception 'NO_SPARE'; end if;
@@ -746,12 +746,12 @@ begin
   elsif p_action = 'bank_stats' then                -- 문제 은행 현황: 카테고리 × 난이도 개수
     return (select coalesce(jsonb_object_agg(cat, x), '{}') from (
       select cat, jsonb_build_object('1', count(*) filter (where diff = 1), '2', count(*) filter (where diff = 2),
-                                     '3', count(*) filter (where diff = 3)) x from hq_bank where (coalesce(p_arg->>'pack', '') = '' or pack in (p_arg->>'pack', 'all')) group by cat) z);
+                                     '3', count(*) filter (where diff = 3)) x from hq_bank where (coalesce(p_arg->>'pack', '') in ('', 'mixed') or pack in (p_arg->>'pack', 'all')) group by cat) z);
 
   elsif p_action = 'bank_list' then                 -- 문제 은행 둘러보기: 카테고리별 전체 문제
     return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'cat', cat, 'diff', diff, 'type', type, 'q', q, 'opts', opts,
               'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used, 'pack', pack, 'hints', hints) order by cat, diff, id), '[]')
-            from hq_bank where (coalesce(p_arg->>'cat', '') in ('', '전체') or cat = p_arg->>'cat') and (coalesce(p_arg->>'pack', '') = '' or pack in (p_arg->>'pack', 'all')));
+            from hq_bank where (coalesce(p_arg->>'cat', '') in ('', '전체') or cat = p_arg->>'cat') and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or pack in (p_arg->>'pack', 'all')));
 
   elsif p_action = 'bank_add' then                  -- 은행 문제를 지금 세트에 넣기(베팅 문제 앞, 고정). 대기 단계에서만
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
@@ -786,7 +786,7 @@ begin
       select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.type = 'stop' then u.answer / 1000 + 8 when u.type = 'unique' then 20 when jsonb_array_length(u.hints) > 0 then 22 when u.media <> '' then 25 else 15 end, '', false, u.id, nullif(u.topic, ''), u.media, u.hints
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
             from hq_bank b0
-            where b0.cat = c_cat and not b0.flagged and (coalesce(p_arg->>'pack', '') = '' or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
+            where b0.cat = c_cat and not b0.flagged and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
               and (b0.topic = '' or b0.topic not in (select topic from _pick where topic is not null))
             order by case when b0.topic = '' then b0.id::text else b0.topic end, b0.used, random()) u
       order by u.used, random()
@@ -798,7 +798,7 @@ begin
     if coalesce((p_arg->>'bet')::boolean, true) then
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id)
         select '올인 베팅', type, q, opts, answer, note, host, true, 15, '', false, id
-        from hq_bank where cat = '베팅' and not flagged and (coalesce(p_arg->>'pack', '') = '' or pack in (p_arg->>'pack', 'all')) and (topic = '' or topic not in (select topic from _pick where topic is not null))
+        from hq_bank where cat = '베팅' and not flagged and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or pack in (p_arg->>'pack', 'all')) and (topic = '' or topic not in (select topic from _pick where topic is not null))
         order by used, random() limit 1;
     end if;
     if not exists (select 1 from _pick) then raise exception 'EMPTY_SET'; end if;
