@@ -487,15 +487,27 @@ function PinChange({ admin, busy, onChanged }) {
 // 문제 은행에서 랜덤 세트 만들기. '고정'한 문제(사진 문제 등)는 그대로 두고 나머지만 새로 뽑는다.
 const CATS = ['우리 부서', '두뇌', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
 // 문제 묶음: 부장님 회식용 / 94~00년생 동기 송년회용. 고른 묶음은 이 폰에 기억해 둔다.
-const PACKS = [['boss', '회식용 (부장님)'], ['peer', '동기 송년회용 (9X년생)']]
+const PACKS = [['mixed', '전 직급'], ['boss', '회식용 (부장님)'], ['peer', '동기용 (9X년생)']]
 // 문제 번호: 연습 문제는 '연습 n', 본게임은 연습을 뺀 번호
 const numOf = (view, qi) => (qi < 0 ? 0 : qi < (view.practice_n ?? 0) ? `연습 ${qi + 1}` : qi + 1 - (view.practice_n ?? 0))
+// 상황별 추천 구성(프리셋). 고정 사진 4문제 + 베팅 1 + 연습 3 은 따로 붙는다
+const PRESETS = [
+  { key: 'all70', title: '전 직급 회식 70명', sub: '임원·부장·사원 함께 · 연습 3 + 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+    counts: { '우리 부서': 1, 숫자: 1, 두뇌: 2, 추억: 2, 노래: 2, '요즘 말': 1, 다수결: 1, 소수결: 1 } },
+  { key: 'quick', title: '10분 빠른 버전', sub: '연습 3 + 본게임 10 · 약 12분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+    counts: { 두뇌: 1, 추억: 1, 노래: 1, 다수결: 1, 소수결: 1 } },
+  { key: 'boss', title: '부장님 회식', sub: '40~50대 중심 · 본게임 15', pack: 'boss', minDiff: 2, bet: true, practice: true,
+    counts: { '우리 부서': 1, 두뇌: 1, 숫자: 1, 추억: 2, 가요: 1, 노래: 2, 이모지: 1, 다수결: 1 } },
+  { key: 'peer', title: '동기 송년회', sub: '9X년생 · 본게임 15', pack: 'peer', minDiff: 2, bet: true, practice: true,
+    counts: { 두뇌: 2, 트렌드: 2, 인물: 2, '요즘 말': 1, 학창시절: 1, 노래: 2, 다수결: 1, 소수결: 1, 예능: 1 } },
+]
 const DEFAULT_COUNTS = {
+  mixed: { '우리 부서': 1, 숫자: 1, 두뇌: 2, 추억: 2, 노래: 2, '요즘 말': 1, 다수결: 1, 소수결: 1 },
   boss: { '우리 부서': 1, 두뇌: 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
   peer: { 두뇌: 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
 }
 function usePack() {
-  const [pack, setPackState] = useState(() => { try { return localStorage.getItem('hq-pack') || 'boss' } catch { return 'boss' } })
+  const [pack, setPackState] = useState(() => { try { return localStorage.getItem('hq-pack') || 'mixed' } catch { return 'mixed' } })
   const setPack = (p) => { setPackState(p); try { localStorage.setItem('hq-pack', p) } catch { /* noop */ } }
   return [pack, setPack]
 }
@@ -510,13 +522,20 @@ function BankPanel({ admin, phase, setMsg, onDone }) {
   const [minDiff, setMinDiff] = useState(2)
   const [bet, setBet] = useState(true)
   const [practice, setPractice] = useState(true)
-  useEffect(() => { setStats(null); setCounts(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss); admin('bank_stats', { pack }).then(setStats).catch(() => {}) }, [pack]) // eslint-disable-line
+  const [preset, setPreset] = useState(null)
+  const presetCounts = useRef(null)   // 프리셋이 묶음을 바꿀 때 기본 개수로 덮어쓰지 않게
+  useEffect(() => { setStats(null); setCounts(presetCounts.current ?? DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss); presetCounts.current = null; admin('bank_stats', { pack }).then(setStats).catch(() => {}) }, [pack]) // eslint-disable-line
   const avail = (c) => stats?.[c] ? [1, 2, 3].filter((d) => d >= minDiff).reduce((a, d) => a + (stats[c][d] ?? 0), 0) : 0
   const cats = CATS.filter((c) => stats?.[c])
   const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 3 : 0)
   return <div className="bank">
-    <div className="bank-head"><b>문제 은행에서 랜덤으로 뽑기</b><small>자주 나온 문제는 뒤로 밀려서 매번 다르게 나와요</small></div>
-    <PackPicker pack={pack} setPack={setPack} />
+    <div className="bank-head"><b>추천 구성으로 뽑기</b><small>상황을 고르면 개수가 자동으로 맞춰져요</small></div>
+    <div className="presets">{PRESETS.map((p) => <button key={p.key} type="button" className={`preset ${preset === p.key ? 'on' : ''}`} onClick={() => {
+      setPreset(p.key); setMinDiff(p.minDiff); setBet(p.bet); setPractice(p.practice)
+      if (p.pack !== pack) { presetCounts.current = p.counts; setPack(p.pack) } else setCounts(p.counts)
+    }}><b>{p.title}</b><small>{p.sub}</small></button>)}</div>
+    <div className="bank-head" style={{ marginTop: 12 }}><b>직접 고르기</b><small>자주 나온 문제는 뒤로 밀려서 매번 다르게 나와요</small></div>
+    <PackPicker pack={pack} setPack={(v) => { setPreset(null); setPack(v) }} />
     <div className="bank-grid">{cats.map((c) => (
       <div key={c} className="bank-cat">
         <span>{c} <small className="num">{avail(c)}개</small></span>
