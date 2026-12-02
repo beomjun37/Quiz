@@ -61,12 +61,14 @@ description: 회식·워크숍·행사용 실시간 폰 퀴즈/게임 웹앱(참
 - 관리자 PIN 기본값(1234)은 배포 직후 바꾸라고 꼭 안내.
 
 ## 문제 은행 / UX / 테스트 / 배포
-- 문제 구성, 카테고리, 청중별 묶음, 난이도·성별 균형: references/question-bank.md
+- 문제 구성, 카테고리, 청중별 묶음: references/question-bank.md
+- **문제를 재밌게 만드는 법(난이도·보기·연상 퀴즈 힌트 설계·사실 확인)**: references/question-design.md
+- **배포 전 점검 체크리스트(유형별 기능·미리보기·잘림·글꼴·부하)**: references/checklist.md
 - iOS식 진행자 UX 패턴: references/ux.md
 - 로컬 Postgres + Playwright로 실제 RPC를 돌리는 테스트, 배포 흐름: references/testing-deploy.md
 
 ## 작업 순서
 1. 스키마 → RPC → 시드 SQL을 파일로(01_schema, 02_rpc, 03_seed, 04_bank) 쓰고 합본 ALL_IN_ONE.sql도 만든다(사용자가 SQL 에디터에 한 번에 붙일 수 있게).
 2. 로컬 PG에 적용해 RPC를 봇 참가자로 한 판 끝까지 돌린다.
-3. Playwright 폰 크기(390×844) 스크린샷으로 참가자·진행자 화면 확인 후 PR → 머지 → Pages 배포.
+3. references/checklist.md 대로 점검(유형별 실제 답하기, 미리보기, 잘림, 글꼴) 후 PR → 머지 → Pages 배포.
 4. 실기기 확인이 필요한 것(유튜브 재생, 화면 꺼짐 방지)은 사용자에게 폰으로 테스트해 달라고 명확히 말한다.
