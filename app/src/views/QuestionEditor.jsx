@@ -44,7 +44,7 @@ function problems(list) {
  * 진행자용 문항 편집기. 폰에서도 고칠 수 있게 칸 채우기 방식.
  * 저장은 대기 단계에서만 된다(게임 중 문항이 바뀌면 점수가 꼬이므로 서버가 막는다).
  */
-export default function QuestionEditor({ admin, phase, setMsg, images, onImage, onPreview, onSaved, audios = [], onAudio }) {
+export default function QuestionEditor({ admin, phase, setMsg, images, onImage, onPreview, onSaved, audios = [], onAudio, addSignal = 0 }) {
   const [list, setList] = useState(null)
   const [dirty, setDirty] = useState(false)
   const [json, setJson] = useState(null)
@@ -53,6 +53,8 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
 
   const load = () => admin('questions_get').then((r) => { setList(r.map(fromServer)); setDirty(false) }).catch(() => {})
   useEffect(() => { load() }, []) // eslint-disable-line
+  // 위쪽 '+' 버튼에서 '직접 만들기'를 누르면 빈 문제를 만들고 바로 편집 화면으로
+  useEffect(() => { if (addSignal && list) { setList((l) => [...l, blank()]); setDirty(true); setOpen(list.length) } }, [addSignal]) // eslint-disable-line
 
   const edit = (i, patch) => { setList((l) => l.map((e, k) => (k === i ? { ...e, ...patch } : e))); setDirty(true) }
   const move = (i, d) => { setList((l) => { const c = [...l]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c }); setDirty(true); setOpen((o) => (o === i ? i + d : o)) }
