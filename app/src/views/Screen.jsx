@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
-import { QImage } from './Phone'
+import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
+import ScreenSong from './ScreenSong'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
@@ -12,8 +13,9 @@ import { serverNow } from '../lib/clock'
 export default function Screen() {
   const { view, error } = useView(null, 1500)
   useEffect(() => startScreenFit(), [])
+  const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  switch (view.phase) {
+  return <>{banner}<ScreenSong view={view} />{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -21,7 +23,7 @@ export default function Screen() {
     case 'draw': return <Draw view={view} />
     case 'end': return <End view={view} />
     default: return null
-  }
+  } })()}</>
 }
 
 function Head({ left, right }) {
@@ -83,7 +85,7 @@ function QBoard({ view }) {
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
   // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)
-  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : undefined)
+  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : undefined, revealed ? view.phase_at : null)
   if (revealed && view.practice_done && step === 1) return <div className="screen bridge-screen">
     <div className="bridge-badge">연습 끝!</div>
     <h1>이제 진짜 시작합니다</h1>

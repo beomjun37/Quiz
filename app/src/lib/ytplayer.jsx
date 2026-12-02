@@ -4,7 +4,7 @@ import { parseYouTube } from './ui'
 
 // 유튜브 IFrame API 를 한 번만 불러온다
 let apiPromise = null
-function loadYT() {
+export function loadYT() {
   if (window.YT?.Player) return Promise.resolve(window.YT)
   apiPromise ??= new Promise((resolve) => {
     const prev = window.onYouTubeIframeAPIReady
