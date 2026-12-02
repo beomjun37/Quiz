@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
-import { QImage, useWakeLock, NetBanner, Hints } from './Phone'
+import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
@@ -615,6 +615,8 @@ function PreviewModal({ list, start, admin, images, audios = [], bank = false, o
   const doneCount = list.filter((x) => checked.includes(sig(x))).length
   const [idx, setIdx] = useState(start)
   const q = list[idx] ?? {}
+  const [pvStop, setPvStop] = useState(null)   // 미리보기에서 스톱워치를 눌러 본 기록
+  useEffect(() => { setPvStop(null) }, [idx])
   const hasImage = images.includes(idx)
   const limit = q.limit_sec ?? 15
   const [img, setImg] = useState(undefined)
@@ -654,8 +656,11 @@ function PreviewModal({ list, start, admin, images, audios = [], bank = false, o
         {hasImage && (img === undefined ? <div className="qimg"><span className="lead">사진 불러오는 중…</span></div>
           : img ? <QImage q={pq} left={reveal ? null : left} src={img} /> : null)}
         {(q.hints ?? []).length > 0 && <Hints q={{ ...q, limit_sec: limit }} left={reveal ? 0 : left} />}
-        {q.type === 'stop' && <div className="stopwatch"><p className="rule-hint">목표 {(q.answer ?? 10000) / 1000}초! 숫자는 3초 뒤 사라져요. 감으로 STOP!</p>
-          <div className="sw-time num">{reveal ? numLabel(q, q.answer) : '0.00초'}</div>{!reveal && <div className="sw-stop" style={{ display: 'grid', placeItems: 'center' }}>STOP</div>}</div>}
+        {q.type === 'stop' && (pvStop != null || reveal
+          ? <div className="stopwatch"><div className="sw-time num">{pvStop != null ? `${(pvStop / 1000).toFixed(2)}초` : numLabel(q, q.answer)}</div>
+              {pvStop != null && <p className="rule-hint">목표 {(q.answer ?? 10000) / 1000}초와 {(Math.abs(pvStop - (q.answer ?? 10000)) / 1000).toFixed(2)}초 차이</p>}
+              <button className="ghost" onClick={() => setPvStop(null)}>다시 해 보기</button></div>
+          : <StopWatch key={`sw${idx}-${t0}`} q={q} busy={false} onSubmit={setPvStop} />)}
         {q.type === 'num' && <div className="num-input"><p className="rule-hint">숫자 맞히기! 가장 가까운 사람이 정답</p>
           <div className="num-row"><input disabled placeholder={reveal ? `정답 ${numLabel(q, q.answer)}` : '숫자 입력'} /><span>{q.opts?.[0] ?? ''}</span></div></div>}
         <div className={`choices ${ox ? 'ox' : ''}`}>

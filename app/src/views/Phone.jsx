@@ -584,7 +584,7 @@ export function NetBanner() {
 }
 
 // 스톱워치: 내 폰에서 '시작'이 뜬 순간부터 STOP 누를 때까지(네트워크와 무관). 숫자는 3초만 보이고 사라진다
-function StopWatch({ q, busy, onSubmit }) {
+export function StopWatch({ q, busy, onSubmit }) {
   const t0 = useRef(performance.now())
   const [ms, setMs] = useState(0)
   const [done, setDone] = useState(false)

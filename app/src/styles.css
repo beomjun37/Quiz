@@ -753,3 +753,4 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 .qe-hints { display: grid; gap: 4px; font-size: 13px; color: var(--mute); } .qe-hints textarea { margin: 0; }
 input, textarea, select { font-family: inherit; letter-spacing: inherit; }
 html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+.phone.fit3 .dist-label { font-size: 13px; } .phone.fit3 .verdict.compact h2 { font-size: 26px; }
