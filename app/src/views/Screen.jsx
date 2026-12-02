@@ -6,7 +6,7 @@ import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
@@ -106,11 +106,12 @@ function QBoard({ view }) {
       <span className="sec num">{Math.ceil(left)}</span>
       <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
     <div className="q-main" style={{ display: revealed && step > 0 ? 'none' : undefined }}><div>
-    {q.type === 'num' ? <div className="screen-num">{revealed
+    {(q.hints ?? []).length > 0 && <ScreenHints q={q} left={left} revealed={revealed} />}
+    {isNear(q) ? <div className="screen-num">{revealed
         ? <><div className="big num">정답 {numLabel(q, q.answer)}</div>
             <div className="near-top">{(view.near?.top ?? []).map((t, i) => <span key={i} className="num">{['🥇', '🥈', '🥉'][i]} {t.name} · {numLabel(q, t.v)}</span>)}</div>
             {view.near && <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>}</>
-        : <div className="big">숫자로 맞혀요! 가장 가까운 사람이 정답</div>}</div> :
+        : <div className="big">{q.type === 'stop' ? `폰에서 ${(q.answer ?? 10000) / 1000}초에 STOP! 가장 가까운 사람이 정답` : '숫자로 맞혀요! 가장 가까운 사람이 정답'}</div>}</div> :
         (late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
     : <div className="screen-choices">
       {options(q).map(([label, k, bg, dark], i) => {
@@ -193,4 +194,11 @@ function TotalSwap({ view }) {
         <span className="sc num">{r.score}</span>
       </div>} />
   </>
+}
+
+function ScreenHints({ q, left, revealed }) {
+  const hs = q.hints ?? []
+  const each = Math.max(2, (q.limit_sec - 4) / hs.length)
+  const n = revealed ? hs.length : Math.min(hs.length, 1 + Math.floor((q.limit_sec - left) / each))
+  return <div className="hints screen-hints">{hs.map((h, i) => <span key={i} className={i < n ? 'on' : ''}>{i < n ? h : '?'}</span>)}</div>
 }

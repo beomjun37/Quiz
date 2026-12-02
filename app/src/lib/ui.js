@@ -5,7 +5,7 @@ const DARK = [false, false, true, true] // 앰버·초록 위엔 어두운 글�
 /** 선택지 목록: [표시글, 키, 배경, 어두운글자여부] */
 export function options(q) {
   if (q.type === 'ox') return [['O', 'O', 'var(--o)', false], ['X', 'X', 'var(--x)', false]]
-  if (q.type === 'num') return []
+  if (q.type === 'num' || q.type === 'stop') return []
   // 보기 기호는 A·B·C·D (답이 숫자인 문제에서 1·2·3·4와 헷갈리지 않게)
   return q.opts.map((o, i) => [o, 'ABCD'[i] ?? String(i + 1), OPT_COLORS[i], DARK[i]])
 }
@@ -82,7 +82,7 @@ export function parseYouTube(media) {
 }
 
 // 정답 + 진행자가 추가로 인정한 보기
-export const isCorrect = (q, i) => q?.type !== 'num' && q?.answer != null && (i === q.answer || (q.alt ?? []).includes(i))
+export const isCorrect = (q, i) => !isNear(q) && q?.answer != null && (i === q.answer || (q.alt ?? []).includes(i))
 
 // 다음 단계(새 문제·정답 공개 등)로 넘어가면 맨 위로: 스크롤해 둔 위치 그대로면 문제와 보기가 한눈에 안 보인다
 export function scrollToTop() {
@@ -93,7 +93,9 @@ export function scrollToTop() {
 }
 
 // 숫자 맞히기 표시: 12,345 + 단위(opts[0])
-export const numLabel = (q, v) => (v == null ? '-' : `${Number(v).toLocaleString('ko-KR')}${q?.opts?.[0] ?? ''}`)
+export const numLabel = (q, v) => (v == null ? '-' : q?.type === 'stop' ? `${(v / 1000).toFixed(2)}초` : `${Number(v).toLocaleString('ko-KR')}${q?.opts?.[0] ?? ''}`)
+// 숫자 맞히기처럼 '가장 가까운 사람' 방식인 유형
+export const isNear = (q) => q?.type === 'num' || q?.type === 'stop'
 
 // 정답 공개 뒤 장면 넘기기: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩, 같은 문제면 유지)
 import { useEffect as _ue, useState as _us } from 'react'

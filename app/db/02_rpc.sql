@@ -11,7 +11,7 @@ $$;
 
 create or replace function hq_nopts(q hq_questions)
 returns int language sql immutable set search_path = public as $$
-  select case when q.type = 'ox' then 2 when q.type = 'num' then 0 else jsonb_array_length(q.opts) end
+  select case when q.type = 'ox' then 2 when q.type in ('num', 'stop') then 0 else jsonb_array_length(q.opts) end
 $$;
 
 -- 참가 ----------------------------------------------------------------
@@ -47,7 +47,7 @@ begin
   select * into q from hq_questions where idx = s.qi;
   select * into p from hq_players where id = p_player;
   if p.id is null then raise exception 'NO_PLAYER'; end if;
-  if q.type = 'num' then
+  if q.type in ('num', 'stop') then
     if p_choice < -1000000000 or p_choice > 1000000000 then raise exception 'BAD_CHOICE'; end if;
   elsif p_choice < 0 or p_choice >= hq_nopts(q) then raise exception 'BAD_CHOICE'; end if;
   if p.card = 'fifty' and p.card_qi = s.qi and p.card_hide ? p_choice::text then raise exception 'BAD_CHOICE'; end if;
@@ -74,7 +74,7 @@ begin
     raise exception 'CARD_USED';
   end if;
   if s.phase <> 'q' or q.type = 'poll' or q.is_bet or q.practice then raise exception 'CARD_NOT_NOW'; end if;
-  if p_kind = 'fifty' and q.type = 'num' then raise exception 'CARD_NOT_NOW'; end if;
+  if p_kind = 'fifty' and q.type in ('num', 'stop') then raise exception 'CARD_NOT_NOW'; end if;
   if exists (select 1 from hq_answers where player_id = p_player and qi = s.qi) then raise exception 'CARD_NOT_NOW'; end if;
   if p_kind = 'fifty' then
     if q.type <> 'mc' then raise exception 'CARD_NOT_NOW'; end if;
@@ -173,14 +173,14 @@ begin
         from hq_players) x) end,
     'me', me,
     'question', case when q.idx is null then null else jsonb_build_object(
-        'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet,
+        'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'hints', q.hints, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet,
         'has_image', exists (select 1 from hq_images where idx = q.idx), 'reveal', q.reveal, 'music', q.media <> '' or exists (select 1 from hq_audio where idx = q.idx),
         'answer', case when revealed then q.answer end,
         'alt', case when revealed then q.alt end,
         'note', case when revealed then q.note end) end,
     'submitted', (select count(*) from hq_answers a where a.qi = s.qi and a.at <= now()),
     -- 숫자 맞히기: 공개 때 가장 가까운 3명과 평균
-    'near', case when revealed and q.type = 'num' then (select jsonb_build_object(
+    'near', case when revealed and q.type in ('num', 'stop') then (select jsonb_build_object(
         'top', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'v', a.choice) order by abs(a.choice - q.answer), a.at), '[]') from (
                  select * from hq_answers a2 where a2.qi = s.qi and a2.at <= now() order by abs(a2.choice - q.answer), a2.at limit 3) a join hq_players p on p.id = a.player_id),
         'avg', (select round(avg(choice)) from hq_answers where qi = s.qi and at <= now()),
@@ -359,7 +359,7 @@ begin
     if c_cat is null then
       c_cat := case when nq.is_bet then '베팅' else (select v.cat from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
         ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈')) v(cat, r) where v.r = nq.round) end;
+        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임')) v(cat, r) where v.r = nq.round) end;
     end if;
     -- 같은 영역 → (없으면) 아무 영역. 이미 세트에 있는 문제·주제, 교체된 문제는 뺀다. 사진 없이 돌아가는 문제만.
     select b.id, b.cat into n, c_round from hq_bank b
@@ -370,8 +370,8 @@ begin
     if n is null then raise exception 'NO_SPARE'; end if;
     delete from hq_images where idx = s.qi;
     delete from hq_audio where idx = s.qi;
-    update hq_questions q set type = b.type, q = b.q, opts = b.opts, answer = b.answer, note = b.note, host = b.host, media = b.media,
-        alt = '[]', reveal = '', pinned = false, limit_sec = case when b.media <> '' then 25 else 15 end,
+    update hq_questions q set type = b.type, q = b.q, opts = b.opts, answer = b.answer, note = b.note, host = b.host, media = b.media, hints = b.hints,
+        alt = '[]', reveal = '', pinned = false, limit_sec = case when b.type = 'stop' then b.answer / 1000 + 8 when jsonb_array_length(b.hints) > 0 then 22 when b.media <> '' then 25 else 15 end,
         round = case when b.cat = coalesce(c_cat, '') then q.round else coalesce((select v.r from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
           ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
           ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
@@ -434,13 +434,13 @@ begin
 
   elsif p_action = 'bank_new' then                  -- 진행자가 은행에 새 문제 만들기
     if coalesce(trim(p_arg->>'q'), '') = '' then raise exception 'BAD_QUESTION'; end if;
-    if p_arg->>'type' not in ('ox', 'mc', 'num', 'survey', 'minority') then raise exception 'BAD_QUESTION'; end if;
+    if p_arg->>'type' not in ('ox', 'mc', 'num', 'survey', 'minority', 'stop') then raise exception 'BAD_QUESTION'; end if;
     delete from hq_bank_deleted where q = trim(p_arg->>'q') and media = '';
-    insert into hq_bank (cat, diff, type, q, opts, answer, note, host, topic, media, pack)
+    insert into hq_bank (cat, diff, type, q, opts, answer, note, host, topic, media, pack, hints)
     values (coalesce(nullif(p_arg->>'cat', ''), '상식'), least(greatest(coalesce((p_arg->>'diff')::int, 2), 1), 3), p_arg->>'type', trim(p_arg->>'q'),
             coalesce(p_arg->'opts', '[]'), (p_arg->>'answer')::int, coalesce(p_arg->>'note', ''), coalesce(p_arg->>'host', ''), '', '',
-            case when p_arg->>'pack' in ('boss', 'peer', 'all') then p_arg->>'pack' else 'all' end)
-    on conflict (q, media) do update set cat = excluded.cat, diff = excluded.diff, type = excluded.type, opts = excluded.opts, answer = excluded.answer, note = excluded.note, pack = excluded.pack;
+            case when p_arg->>'pack' in ('boss', 'peer', 'all') then p_arg->>'pack' else 'all' end, coalesce(p_arg->'hints', '[]'))
+    on conflict (q, media) do update set hints = excluded.hints, cat = excluded.cat, diff = excluded.diff, type = excluded.type, opts = excluded.opts, answer = excluded.answer, note = excluded.note, pack = excluded.pack;
     return jsonb_build_object('ok', true);
 
   elsif p_action = 'bank_update' then               -- 은행 문제 고치기(난이도만 바꿔도 됨). 주어진 칸만 바꾼다
@@ -448,7 +448,7 @@ begin
       cat = coalesce(nullif(p_arg->>'cat', ''), cat), diff = coalesce(least(greatest((p_arg->>'diff')::int, 1), 3), diff),
       type = coalesce(nullif(p_arg->>'type', ''), type), q = coalesce(nullif(trim(p_arg->>'q'), ''), q),
       opts = coalesce(p_arg->'opts', opts), answer = case when p_arg ? 'answer' then (p_arg->>'answer')::int else answer end,
-      note = coalesce(p_arg->>'note', note), pack = case when p_arg->>'pack' in ('boss', 'peer', 'all') then p_arg->>'pack' else pack end
+      note = coalesce(p_arg->>'note', note), hints = coalesce(p_arg->'hints', hints), pack = case when p_arg->>'pack' in ('boss', 'peer', 'all') then p_arg->>'pack' else pack end
     where id = (p_arg->>'id')::int;
     return jsonb_build_object('ok', true);
 
@@ -478,9 +478,9 @@ begin
   elsif p_action = 'questions' then                 -- 문항 통째로 교체
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     delete from hq_questions where true;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice)
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints)
     select (ord - 1)::int, coalesce(e->>'round', ''), e->>'type', e->>'q', coalesce(e->'opts', '[]'), (e->>'answer')::int,
-           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false)
+           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]')
     from jsonb_array_elements(p_arg->'list') with ordinality as t(e, ord);
     delete from hq_images where idx >= (select count(*) from hq_questions);
     delete from hq_audio where idx >= (select count(*) from hq_questions);
@@ -551,7 +551,7 @@ begin
 
   elsif p_action = 'bank_list' then                 -- 문제 은행 둘러보기: 카테고리별 전체 문제
     return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'cat', cat, 'diff', diff, 'type', type, 'q', q, 'opts', opts,
-              'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used, 'pack', pack) order by cat, diff, id), '[]')
+              'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used, 'pack', pack, 'hints', hints) order by cat, diff, id), '[]')
             from hq_bank where (coalesce(p_arg->>'cat', '') in ('', '전체') or cat = p_arg->>'cat') and (coalesce(p_arg->>'pack', '') = '' or pack in (p_arg->>'pack', 'all')));
 
   elsif p_action = 'bank_add' then                  -- 은행 문제를 지금 세트에 넣기(베팅 문제 앞, 고정). 대기 단계에서만
@@ -561,11 +561,11 @@ begin
     update hq_questions set idx = idx + 1000 where idx >= n;
     update hq_images set idx = idx + 1000 where idx >= n;
     update hq_audio set idx = idx + 1000 where idx >= n;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media)
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, hints)
       select n, (case cat when '추억' then '추억 소환' when '가요' then '추억의 가요' when '노래' then '노래 퀴즈' when '요즘 말' then '요즘 말 테스트'
                  when '예능' then '예능·드라마 소환' when '회사' then '회사 생활' when '상식' then '상식 퀴즈' when '다수결' then '100명에게 물었습니다'
-                 when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' when '숫자' then '숫자 맞히기' when '우리 부서' then '우리 부서 퀴즈' else '올인 베팅' end),
-             type, q, opts, answer, note, false, case when media <> '' then 25 else 15 end, host, '', true, media
+                 when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' when '숫자' then '숫자 맞히기' when '우리 부서' then '우리 부서 퀴즈' when '두뇌' then '두뇌 게임' else '올인 베팅' end),
+             type, q, opts, answer, note, false, case when type = 'stop' then answer / 1000 + 8 when jsonb_array_length(hints) > 0 then 22 when media <> '' then 25 else 15 end, host, '', true, media, hints
       from hq_bank where id = (p_arg->>'id')::int;
     update hq_questions set idx = idx - 999 where idx >= 1000;
     update hq_images set idx = idx - 999 where idx >= 1000;
@@ -577,14 +577,14 @@ begin
     -- p_arg: {"counts": {"추억": 3, ...}, "min_diff": 2, "bet": true}
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     create temp table _pick (ord serial, round text, type text, q text, opts jsonb, answer int, note text, host text,
-      is_bet boolean, limit_sec int, reveal text, pinned boolean, old_idx int, bank_id int, topic text, media text default '') on commit drop;
+      is_bet boolean, limit_sec int, reveal text, pinned boolean, old_idx int, bank_id int, topic text, media text default '', hints jsonb not null default '[]') on commit drop;
     -- 카테고리를 순서대로 하나씩 뽑는다. 같은 주제(topic)는 세트 전체에서 한 문제만(앞 카테고리에서 나온 주제는 제외).
     -- 순서도 흐름을 고려: 몸풀기(추억) → 다수결 → 요즘 말 → 가요 → 회사 → 소수결 → 예능 → 상식
     for c_cat, c_round in select * from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
                                                 ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'),
-                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈')) v(cat, r) loop
-      insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, topic, media)
-      select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.media <> '' then 25 else 15 end, '', false, u.id, nullif(u.topic, ''), u.media
+                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈')) v(cat, r) loop
+      insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, topic, media, hints)
+      select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.type = 'stop' then u.answer / 1000 + 8 when jsonb_array_length(u.hints) > 0 then 22 when u.media <> '' then 25 else 15 end, '', false, u.id, nullif(u.topic, ''), u.media, u.hints
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
             from hq_bank b0
             where b0.cat = c_cat and not b0.flagged and (coalesce(p_arg->>'pack', '') = '' or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
@@ -593,8 +593,8 @@ begin
       order by u.used, random()
       limit greatest(coalesce((p_arg->'counts'->>c_cat)::int, 0), 0);
     end loop;
-    insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, old_idx, media)
-      select round, type, q, opts, answer, note, host, false, limit_sec, reveal, true, idx, media
+    insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, old_idx, media, hints)
+      select round, type, q, opts, answer, note, host, false, limit_sec, reveal, true, idx, media, hints
       from hq_questions where pinned and not is_bet and not practice order by idx;
     if coalesce((p_arg->>'bet')::boolean, true) then
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id)
@@ -634,8 +634,8 @@ begin
     delete from hq_audio where true;
     insert into hq_audio (idx, data) select idx, data from _aud;
     delete from hq_questions where true;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice)
-      select o.idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice from _pick p join _ord o on o.ord = p.ord;
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints)
+      select o.idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints from _pick p join _ord o on o.ord = p.ord;
     update hq_bank set used = used + 1 where id in (select bank_id from _pick where bank_id is not null);
     update hq_state set pack = coalesce(nullif(p_arg->>'pack', ''), pack) where id = 1;
     return jsonb_build_object('ok', true, 'total', (select count(*) from _pick));
@@ -659,7 +659,7 @@ begin
   -- 봇은 1.5~12초 사이 미래 시각으로 미리 답을 넣는다(65% 정답). 조회는 at<=now() 만 센다.
   insert into hq_answers (player_id, qi, choice, at)
   select id, q.idx,
-         case when q.type = 'num' then q.answer + round((random() - 0.5) * greatest(abs(q.answer), 10) * 0.6)::int
+         case when q.type in ('num', 'stop') then q.answer + round((random() - 0.5) * greatest(abs(q.answer), 10) * 0.6)::int
               when q.answer is not null and random() < 0.65 then q.answer else floor(random() * n)::int end,
          now() + make_interval(secs => case when q.q like '초성%' then 5.5 else 1.5 end + random() * 10)
   from hq_players where is_bot
@@ -712,7 +712,7 @@ begin
   else
     select count(*) into total from hq_players;
     -- 숫자 맞히기: 가장 가까운 차이(이 차이로 맞힌 사람이 정답)
-    if q.type = 'num' then select min(abs(choice - q.answer)) into mind from hq_answers where qi = s.qi; end if;
+    if q.type in ('num', 'stop') then select min(abs(choice - q.answer)) into mind from hq_answers where qi = s.qi; end if;
     cut := ceil(total * 0.7);
     update hq_players p set
       score = p.score + c.base + c.dbl + c.under + c.combo + c.bet,
@@ -731,10 +731,10 @@ begin
       from (
         select p2.id, p2.card, p2.card_qi, p2.prev_rank, p2.streak,
                a.player_id is not null as answered,
-               case when q.type = 'num' then coalesce(abs(a.choice - q.answer) = mind, false)
+               case when q.type in ('num', 'stop') then coalesce(abs(a.choice - q.answer) = mind, false)
                     else coalesce(a.choice = q.answer or q.alt @> to_jsonb(a.choice), false) end as correct,
                -- 숫자 맞히기는 빠르기 대신 가까움: 정확히 맞히면 1000, 정답의 ±50% 밖이면 0 (가장 가까운 사람은 최소 500)
-               case when q.type = 'num' then case when a.choice is null then 0 else greatest(
+               case when q.type in ('num', 'stop') then case when a.choice is null then 0 else greatest(
                       round(1000 * greatest(0, 1 - abs(a.choice - q.answer)::numeric / greatest(abs(q.answer) * 0.5, 5)))::int,
                       case when abs(a.choice - q.answer) = mind then 500 else 0 end) end
                     else hq_points(a.choice = q.answer or q.alt @> to_jsonb(a.choice), s.q_started_at, a.at, q.limit_sec) end as base,

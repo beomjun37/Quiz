@@ -205,8 +205,8 @@ B = [
 ('베팅',3,'mc','한국 프로야구 원년(1982년) 우승팀은?',['OB 베어스','삼성 라이온즈','MBC 청룡','해태 타이거즈'],0,'한국시리즈에서 삼성을 꺾었어요','마지막 문제! 야구팬의 역전 찬스!','baseball'),
 ]
 exec(open('/var/tmp/peer.py').read())
-B=[tuple(list(r)+['']*(10-len(r)))+('boss',) for r in B]+[tuple(list(r)+[''])+('peer',) for r in PEER]+[tuple(list(r)+[''])+('all',) for r in PRACTICE]+[tuple(list(r)+[''])+('all',) for r in ALL]
-B=[r[:10]+(('all',) if r[9] and any(x in r[9] for x in SHARED_SONGS) else r[10:11]) for r in B]
+B=[tuple(list(r)+['']*(10-len(r)))+('boss',) for r in B]+[tuple(list(r)+[''])+('peer',) for r in PEER]+[tuple(list(r)+[''])+('all',) for r in PRACTICE]+[tuple(list(r)+[''])+('all',) for r in ALL]+[tuple(list(r[:9])+[''])+('all',)+(r[9],) for r in BRAIN]
+B=[r[:10]+(('all',) if r[9] and any(x in r[9] for x in SHARED_SONGS) else r[10:11])+(r[11:12] or ([],)) for r in B]
 import random
 random.seed(7)
 def sq(x):return "'"+x.replace("'","''")+"'"
@@ -215,12 +215,12 @@ out=["-- 문제 은행. 다시 실행해도 같은 문제는 중복으로 들어
      "delete from hq_bank where cat = '노래' and media not like 'https://%';",
      "-- 보기 순서는 여기서 한 번 섞어서 넣는다(정답이 늘 1번이 되지 않게)."]
 for row in B:
-  c,d,t,q,o,a,n,h,tp=row[:9]; media=row[9]; pack=row[10]
+  c,d,t,q,o,a,n,h,tp=row[:9]; media=row[9]; pack=row[10]; hints=row[11]
   if media: q=f'{q} ({media.split()[0]} 편)' if False else q
   if t=='mc':
     ans=o[a]; o=o[:]; random.shuffle(o); a=o.index(ans)
   if a is None: a='null'
-  out.append(f"insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack) values ({sq(c)},{d},{sq(t)},{sq(q)},{sq(json.dumps(o,ensure_ascii=False))}::jsonb,{a},{sq(n)},{sq(h)},{sq(tp)},{sq(media)},{sq(pack)}) on conflict (q, media) do update set pack=excluded.pack, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;")
+  out.append(f"insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ({sq(c)},{d},{sq(t)},{sq(q)},{sq(json.dumps(o,ensure_ascii=False))}::jsonb,{a},{sq(n)},{sq(h)},{sq(tp)},{sq(media)},{sq(pack)},{sq(json.dumps(hints,ensure_ascii=False))}::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;")
 out.append("-- 진행자가 앱에서 지운 문제는 다시 넣지 않는다")
 out.append("delete from hq_bank b using hq_bank_deleted d where b.q = d.q and b.media = d.media;")
 open('04_bank.sql','w').write("\n".join(out)+"\n")

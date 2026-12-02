@@ -7,7 +7,7 @@ import { ArrowDown, ArrowUp, Braces, ChevronLeft, ChevronRight, ImagePlus, Music
 // 회차 이름 ↔ 은행 카테고리 (이 문제만 다시 뽑기에 쓴다)
 const ROUND_CAT = { '추억 소환': '추억', '학창 시절 소환': '학창시절', '게임·인터넷 추억': '게임', '요즘 트렌드': '트렌드', '요즘 인물 퀴즈': '인물', '추억의 가요': '가요',
   '노래 퀴즈': '노래', '요즘 말 테스트': '요즘 말', '예능·드라마 소환': '예능', '예능·드라마': '예능', '이모지 퀴즈': '이모지', '회사 생활': '회사', '상식 퀴즈': '상식',
-  '100명에게 물었습니다': '다수결', '소수가 이긴다': '소수결', '올인 베팅': '베팅', '숫자 맞히기': '숫자', '우리 부서 퀴즈': '우리 부서' }
+  '100명에게 물었습니다': '다수결', '소수가 이긴다': '소수결', '올인 베팅': '베팅', '숫자 맞히기': '숫자', '우리 부서 퀴즈': '우리 부서', '두뇌 게임': '두뇌' }
 
 const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표']]
 const NO_ANSWER = ['poll', 'survey', 'minority']
@@ -19,11 +19,12 @@ const blank = () => ({ round: '', type: 'mc', q: '', opts: ['', '', '', ''], ans
 const fromServer = (r) => ({
   round: r.round ?? '', type: r.type, q: r.q ?? '', note: r.note ?? '', host: r.host ?? '',
   opts: r.type === 'ox' ? ['', '', '', ''] : [...(r.opts ?? []), '', '', '', ''].slice(0, 4),
-  answer: r.answer, is_bet: !!r.is_bet, limit_sec: r.limit_sec ?? 15, reveal: r.reveal ?? '', pinned: !!r.pinned, media: r.media ?? '', practice: !!r.practice,
+  hints: r.hints ?? [], answer: r.answer, is_bet: !!r.is_bet, limit_sec: r.limit_sec ?? 15, reveal: r.reveal ?? '', pinned: !!r.pinned, media: r.media ?? '', practice: !!r.practice,
 })
 const toServer = (e) => ({
   round: e.round.trim(), type: e.type, q: e.q.trim(), note: e.note.trim(), host: e.host.trim(),
-  opts: e.type === 'ox' ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
+  hints: e.hints ?? [],
+  opts: e.type === 'ox' || e.type === 'stop' ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
   answer: NO_ANSWER.includes(e.type) ? null : e.answer, is_bet: e.type !== 'poll' && e.is_bet, limit_sec: e.limit_sec, reveal: e.reveal, pinned: e.pinned, media: e.media.trim(), practice: !!e.practice,
 })
 
@@ -32,7 +33,7 @@ function problems(list) {
   list.forEach((e, i) => {
     const n = `${i + 1}번`
     if (!e.q.trim()) out.push(`${n}: 문제를 적어 주세요`)
-    if (e.type !== 'ox' && e.type !== 'num' && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
+    if (!['ox', 'num', 'stop'].includes(e.type) && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
     if (e.type === 'num' && !Number.isInteger(e.answer)) out.push(`${n}: 정답 숫자를 적어 주세요`)
     if (!NO_ANSWER.includes(e.type) && (e.answer == null || e.answer < 0)) out.push(`${n}: 정답을 골라 주세요`)
   })
