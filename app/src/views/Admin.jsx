@@ -822,15 +822,16 @@ function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen
 // 은행에 새 문제 만들기: 카테고리·묶음·유형·문제·보기·정답·해설
 function NewBankQuestion({ admin, pack, onDone, edit = null }) {
   const [f, setF] = useState(() => edit
-    ? { cat: edit.cat, pack: edit.pack ?? pack, type: edit.type, q: edit.q, opts: edit.type === 'num' ? ['', '', '', ''] : [...(edit.opts ?? []), '', '', '', ''].slice(0, 4), answer: edit.answer, note: edit.note ?? '', diff: edit.diff, unit: edit.type === 'num' ? (edit.opts?.[0] ?? '') : '' }
-    : { cat: '추억', pack: pack, type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', diff: 2, unit: '' })
+    ? { cat: edit.cat, pack: edit.pack ?? pack, type: edit.type, q: edit.q, opts: edit.type === 'num' ? ['', '', '', ''] : [...(edit.opts ?? []), '', '', '', ''].slice(0, 4), answer: edit.answer, note: edit.note ?? '', diff: edit.diff, unit: edit.type === 'num' ? (edit.opts?.[0] ?? '') : '', hints: edit.hints ?? [] }
+    : { cat: '추억', pack: pack, type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', diff: 2, unit: '', hints: [] })
   const set = (p) => setF((v) => ({ ...v, ...p }))
   async function save() {
-    const opts = f.type === 'ox' ? [] : f.type === 'num' ? [f.unit.trim()] : f.opts.map((o) => o.trim())
+    const opts = f.type === 'ox' || f.type === 'stop' ? [] : f.type === 'num' ? [f.unit.trim()] : f.opts.map((o) => o.trim())
     if (!f.q.trim()) return alert('문제를 적어 주세요')
     if (['mc', 'survey', 'minority'].includes(f.type) && opts.some((o) => !o)) return alert('보기 4개를 모두 채워 주세요')
     if (f.type === 'num' && !Number.isInteger(f.answer)) return alert('정답 숫자를 적어 주세요')
-    const body = { cat: f.cat, pack: f.pack, type: f.type, q: f.q, opts, answer: ['survey', 'minority'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff }
+    if (f.type === 'stop' && !(f.answer > 0)) return alert('목표 초를 적어 주세요')
+    const body = { cat: f.cat, pack: f.pack, type: f.type, q: f.q, opts, answer: ['survey', 'minority'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff, hints: f.type === 'mc' ? (f.hints ?? []).map((x) => x.trim()).filter(Boolean) : [] }
     try { await admin(edit ? 'bank_update' : 'bank_new', edit ? { ...body, id: edit.id } : body); onDone(f.cat) } catch { /* 메시지 표시됨 */ }
   }
   return <div className="new-bank">
@@ -838,10 +839,12 @@ function NewBankQuestion({ admin, pack, onDone, edit = null }) {
     <div className="nb-row"><label>카테고리<select value={f.cat} onChange={(e) => set({ cat: e.target.value })}>{BANK_CATS.map(([c]) => <option key={c}>{c}</option>)}</select></label>
       <label>묶음<select value={f.pack} onChange={(e) => set({ pack: e.target.value })}><option value="boss">회식용</option><option value="peer">동기용</option><option value="all">둘 다</option></select></label>
       <label>난이도<select value={f.diff} onChange={(e) => set({ diff: +e.target.value })}><option value={1}>쉬움</option><option value={2}>보통</option><option value={3}>어려움</option></select></label></div>
-    <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
-      <button type="button" key={v} className={f.type === v ? 'on' : ''} onClick={() => set({ type: v, answer: v === 'num' ? null : 0 })}>{l}</button>)}</div>
+    <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
+      <button type="button" key={v} className={f.type === v ? 'on' : ''} onClick={() => set({ type: v, answer: v === 'num' ? null : v === 'stop' ? 10000 : 0 })}>{l}</button>)}</div>
     <textarea rows={2} placeholder="문제" value={f.q} onChange={(e) => set({ q: e.target.value })} />
     {f.type === 'ox' && <div className="seg">{['O', 'X'].map((l, k) => <button type="button" key={l} className={f.answer === k ? 'on' : ''} onClick={() => set({ answer: k })}>{l}{f.answer === k ? ' · 정답' : ''}</button>)}</div>}
+    {f.type === 'stop' && <div className="nb-row"><label>목표 초<input inputMode="decimal" value={f.answer != null ? f.answer / 1000 : ''} onChange={(e) => { const t = parseFloat(e.target.value); set({ answer: Number.isFinite(t) ? Math.round(t * 1000) : null }) }} /></label></div>}
+    {f.type === 'mc' && <textarea rows={2} placeholder={'연상 퀴즈 힌트(선택) · 한 줄에 하나'} value={(f.hints ?? []).join('\n')} onChange={(e) => set({ hints: e.target.value.split('\n') })} />}
     {f.type === 'num' && <div className="nb-row"><label>정답 숫자<input inputMode="numeric" value={f.answer ?? ''} onChange={(e) => { const t = e.target.value.replace(/[^0-9-]/g, ''); set({ answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
       <label>단위<input value={f.unit} placeholder="층, 원, 년" onChange={(e) => set({ unit: e.target.value })} /></label></div>}
     {['mc', 'survey', 'minority'].includes(f.type) && f.opts.map((o, k) => <div key={k} className="nb-opt">
