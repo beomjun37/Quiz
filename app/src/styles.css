@@ -726,3 +726,15 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 .nb-opt { display: flex; gap: 6px; align-items: center; } .nb-opt button, .nb-opt span { width: 52px; flex-shrink: 0; text-align: center; padding: 10px 0; border-radius: 10px; background: var(--ink-3); font-weight: 800; font-size: 14px; }
 .nb-opt button.on { background: var(--soju); color: var(--soju-ink); }
 .new-bank textarea { height: 64px; min-height: 0; resize: vertical; } .new-bank select, .new-bank input { padding: 8px 10px; font-size: 15px; }
+.title-actions { display: inline-flex; gap: 8px; }
+.bank-item .bq { display: grid; gap: 2px; } .bank-item .bcat { color: var(--mute); font-size: 12px; }
+.bank-item .diff { flex-shrink: 0; border: 0; cursor: pointer; }
+.bank-item .edit-btn { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 10px; color: var(--mute); }
+.nb-title { font-size: 16px; }
+/* iOS 설정 스타일 */
+.ios-switch { margin-left: auto; flex-shrink: 0; width: 51px; height: 31px; border-radius: 999px; background: var(--ink-3); position: relative; transition: background 0.2s; }
+.ios-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgb(0 0 0 / 0.3); transition: transform 0.2s var(--ease); }
+.ios-switch.on { background: var(--soju); } .ios-switch.on::after { transform: translateX(20px); }
+.row-pad { padding: 10px 16px; border-top: 1px solid var(--line); }
+.danger-center { justify-content: center; color: var(--x); font-weight: 700; }
+.foot-note { margin: 6px 16px 0; font-size: 13px; color: var(--mute); }
