@@ -105,17 +105,60 @@ export const fx = {
     for (let s = 0; s < dur; s += 0.045) noise(start + s, 0.05, 0.03 + 0.12 * (s / dur), { freq: 2200, q: 0.9, attack: 0.002 })
     fx.crash(start + dur, 0.14); tone(98, start + dur, 0.5, 'sine', 0.4)
   },
-  rattle(dur = 3) {                                                                   // 추첨통 섞이는 소리
+  // 로또 추첨기: 바람에 날리는 플라스틱 공들이 서로 '딱딱' 부딪히는 소리 + 송풍기 바람
+  rattle(dur = 3) {
+    noise(0, dur + 0.3, 0.05, { type: 'lowpass', freq: 700, q: 0.5, attack: 0.25 })          // 송풍기
     let s = 0
-    while (s < dur) { noise(s, 0.035, 0.04 + Math.random() * 0.07, { freq: 1500 + Math.random() * 3000, q: 4, attack: 0.002 }); s += 0.025 + Math.random() * 0.05 }
+    while (s < dur) {
+      const f = 1800 + Math.random() * 2600, g = 0.05 + Math.random() * 0.09
+      tone(f, s, 0.018 + Math.random() * 0.02, 'triangle', g)                                 // 공끼리 딱
+      if (Math.random() < 0.5) noise(s, 0.015, g * 0.6, { freq: f * 1.4, q: 6, attack: 0.001 })
+      s += 0.018 + Math.random() * 0.045
+    }
   },
-  applause(dur = 3, start = 0) {                                                      // 박수(잡음 알갱이)
-    let s = 0
-    while (s < dur) { const k = 1 - s / dur; noise(start + s, 0.04, (0.03 + Math.random() * 0.05) * (0.4 + k), { freq: 1200 + Math.random() * 2200, q: 1.5, attack: 0.002 }); s += 0.008 + Math.random() * 0.02 }
+  // 공 하나가 관을 타고 '또르르르' 굴러 나와 '딱' 멈추고 '띵'
+  ballOut(start = 0) {
+    const n = 9
+    for (let i = 0; i < n; i++) { const t = start + 0.55 * (1 - Math.pow(1 - i / n, 1.6)); tone(2400 - i * 90, t, 0.02, 'triangle', 0.07 + i * 0.006) }
+    tone(1500, start + 0.6, 0.05, 'triangle', 0.16); noise(start + 0.6, 0.03, 0.08, { freq: 2500, q: 3 })
+    fx.ding(start + 0.68)
+  },
+  // 박수: 수십 명이 제각각 치는 손뼉을 미리 소리 조각으로 만들어 두고 틀어 준다(진짜 객석 느낌)
+  applause(dur = 4, start = 0, level = 1) {
+    const ctx = C(); if (!ctx) return
+    const a = audio()
+    if (!a.clap) {
+      const sr = ctx.sampleRate, len = Math.floor(sr * 7), b = ctx.createBuffer(2, len, sr)
+      for (let ch = 0; ch < 2; ch++) {
+        const d = b.getChannelData(ch)
+        for (let p = 0; p < 34; p++) {                       // 34명
+          const rate = 3.2 + Math.random() * 2.2, amp = 0.35 + Math.random() * 0.65, decay = sr * (0.004 + Math.random() * 0.004)
+          for (let t = Math.random() * 0.4; t < 7; t += (1 / rate) * (0.85 + Math.random() * 0.3)) {
+            const i0 = Math.floor(t * sr), L = Math.floor(decay * 6)
+            let lp = 0
+            for (let i = 0; i < L && i0 + i < len; i++) { const x = (Math.random() * 2 - 1) * Math.exp(-i / decay) * amp; lp += 0.55 * (x - lp); d[i0 + i] += x - lp * 0.6 }
+          }
+        }
+        let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]))
+        for (let i = 0; i < len; i++) d[i] /= peak * 1.1
+      }
+      a.clap = b
+    }
+    const t = ctx.currentTime + start, D = Math.min(dur, 6.8)
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
+    src.buffer = a.clap; f.type = 'peaking'; f.frequency.value = 1800; f.gain.value = 4
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.5 * level, t + 0.35)
+    g.gain.setValueAtTime(0.5 * level, t + D * 0.55)
+    g.gain.exponentialRampToValueAtTime(0.0001, t + D)
+    src.connect(f).connect(g).connect(out(ctx))
+    src.start(t, 0); src.stop(t + D + 0.05)
+    // 환호 '와~': 낮게 깔리는 사람 소리 느낌(모음처럼 걸러 낸 잡음)
+    noise(start + 0.1, D * 0.7, 0.05 * level, { freq: 650, q: 2.5, attack: 0.3 })
   },
   bigFanfare(start = 0) {                                                             // 1등·당첨: 금관 팡파르 + 심벌 + 박수
     const n = [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.9]]
     n.forEach(([f, s, d]) => { tone(f, start + s, d, 'sawtooth', 0.09, { filter: 2400 }); tone(f / 2, start + s, d, 'square', 0.04, { filter: 1200 }) })
-    fx.crash(start + 0.48, 0.14); fx.applause(3.5, start + 0.5)
+    fx.crash(start + 0.48, 0.14); fx.applause(5.5, start + 0.5, 1.2)
   },
 }

@@ -187,6 +187,9 @@ alter table hq_state add column if not exists roulette jsonb;
 alter table hq_state add column if not exists awards jsonb not null default '[]';
 -- 노래 문제: 올린 음원을 각자 폰에서 틀지(true) 빔에서만 틀지(false)
 alter table hq_state add column if not exists song_phone boolean not null default true;
+-- 게임 끝나고 할 것: 퀴즈 시상(선물 공개), 랜덤 경품 추첨
+alter table hq_state add column if not exists use_awards boolean not null default true;
+alter table hq_state add column if not exists use_prize boolean not null default true;
 alter table hq_state add column if not exists roulette_done uuid[] not null default '{}';   -- 지금 무대에 올린 경품
 
 -- Realtime: hq_state 한 행만 구독하면 된다.
@@ -463,7 +466,12 @@ begin
         'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
         'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
-    'awards', s.awards,
+    'awards', case when s.use_awards then s.awards else '[]'::jsonb end,
+    'awards_list', s.awards,
+    'use_awards', s.use_awards,
+    'use_prize', s.use_prize,
+    'prize_n', (select count(*) from hq_prizes),
+    'prize_people', (select coalesce(sum(cnt), 0) from hq_prizes),
     'song_phone_on', s.song_phone,
     'song_phone', s.song_phone and exists (select 1 from hq_audio where idx = s.qi),
     'roulette', case when s.roulette is not null then (s.roulette - 'wid') || jsonb_build_object('is_me', (s.roulette->>'wid')::uuid = p_player) end,
@@ -520,8 +528,14 @@ begin
     elsif s.phase = 'q' then
       perform hq_reveal();
     elsif s.phase = 'final' then
-      update hq_state set phase = 'draw', winner_ids = '{}', drawn_at = null, updated_at = now() where id = 1;
-      update hq_draw set winner_ids = '{}' where id = 1;
+      -- 랜덤 경품 추첨을 켰고 경품이 있으면 첫 경품을 무대에 올린다. 아니면 바로 마무리
+      if s.use_prize and exists (select 1 from hq_prizes) then
+        update hq_state set phase = 'prize', prize_id = (select id from hq_prizes order by drawn_at is not null, ord, id limit 1), updated_at = now() where id = 1;
+      else
+        update hq_state set phase = 'end', updated_at = now() where id = 1;
+      end if;
+    elsif s.phase = 'prize' then
+      update hq_state set phase = 'end', updated_at = now() where id = 1;
     elsif s.phase = 'draw' then
       update hq_state set phase = 'end', updated_at = now() where id = 1;
     end if;
@@ -572,8 +586,10 @@ begin
     elsif s.phase = 'draw' then
       update hq_state set phase = 'final', winner_ids = '{}', updated_at = now() where id = 1;
       update hq_draw set winner_ids = '{}' where id = 1;
+    elsif s.phase = 'prize' then
+      update hq_state set phase = 'final', updated_at = now() where id = 1;
     elsif s.phase = 'end' then
-      update hq_state set phase = 'draw', updated_at = now() where id = 1;
+      update hq_state set phase = case when s.use_prize and exists (select 1 from hq_prizes) then 'prize' else 'final' end, updated_at = now() where id = 1;
     end if;
 
   elsif p_action = 'skip' then                      -- 문제 건너뛰기: 이 문제 답안을 지우고 점수 없이 다음 단계로
@@ -744,6 +760,18 @@ begin
     insert into hq_prizes (ord, name, cnt) values (coalesce((select max(ord) + 1 from hq_prizes), 0), trim(p_arg->>'name'), least(greatest(coalesce((p_arg->>'cnt')::int, 1), 1), 20));
     return jsonb_build_object('ok', true);
 
+  elsif p_action = 'prize_update' then              -- {"id":1,"name":"5만원 경품","cnt":3} 아직 안 뽑은 경품만
+    update hq_prizes set name = coalesce(nullif(left(trim(p_arg->>'name'), 30), ''), name),
+                         cnt = least(greatest(coalesce((p_arg->>'cnt')::int, cnt), 1), 20)
+     where id = (p_arg->>'id')::int and drawn_at is null;
+    return jsonb_build_object('ok', true);
+
+  elsif p_action = 'prize_reset' then               -- 추첨 결과만 지우기(경품 목록은 그대로) → 다음 행사에 다시 쓴다
+    update hq_prizes set winners = '{}', drawn_at = null where true;
+    update hq_players set won = false where true;
+    if s.phase = 'prize' then update hq_state set updated_at = now() where id = 1; end if;
+    return jsonb_build_object('ok', true);
+
   elsif p_action = 'prize_remove' then
     delete from hq_prizes where id = (p_arg->>'id')::int;
     return jsonb_build_object('ok', true);
@@ -761,7 +789,8 @@ begin
         select id from (select id, won, is_bot, row_number() over (order by active desc, score desc, created_at) rk from hq_players) r
         where not r.won
           -- 퀴즈 시상자(1~N등, 시상 목록이 없으면 1~3등)는 랜덤 경품에서 뺀다
-          and (not coalesce((p_arg->>'exclude_top')::boolean, true) or r.rk > coalesce(nullif(jsonb_array_length(s.awards), 0), 3))
+          -- 퀴즈 시상을 받은 사람(시상 등수만큼, 선물 미정이면 시상대 1~3등)은 빼고. 시상을 안 하면 아무도 안 뺀다
+          and r.rk > case when not s.use_awards then 0 else coalesce(nullif(jsonb_array_length(s.awards), 0), 3) end
           and (not r.is_bot or not exists (select 1 from hq_players where not is_bot))   -- 실제 참가자가 있으면 가상 참가자는 빼고
         order by random() limit p.cnt) z), '{}')
     where p.id = (p_arg->>'id')::int;
@@ -842,6 +871,10 @@ begin
 
   elsif p_action = 'audio_get' then
     return to_jsonb((select data from hq_audio where idx = (p_arg->>'idx')::int));
+
+  elsif p_action = 'flow_set' then                 -- {"awards":true,"prize":true} 게임 끝나고 할 것
+    update hq_state set use_awards = coalesce((p_arg->>'awards')::boolean, use_awards),
+                        use_prize = coalesce((p_arg->>'prize')::boolean, use_prize), updated_at = now() where id = 1;
 
   elsif p_action = 'song_phone' then               -- {"on":true} 올린 음원을 각자 폰에서 재생
     update hq_state set song_phone = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
