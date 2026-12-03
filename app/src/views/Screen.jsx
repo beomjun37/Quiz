@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote, Volume2, VolumeX } from 'lucide-react'
+import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
@@ -19,7 +19,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} /><RouletteOverlay view={view} />{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{view.phase !== 'lobby' && <span className="people-chip num"><Users size={16} />{view.players}명 참여</span>}<RouletteOverlay view={view} />{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -55,7 +55,8 @@ export function ScreenSfx({ view }) {
     if (view.phase !== 'q') { lastSec.current = null; return }
     const s = Math.ceil(left)
     if (lastSec.current != null && s !== lastSec.current) {
-      if (s <= 5 && s > 0) fx.clock(s <= 3)
+      if (s <= 5 && s > 0) fx.urgent(s <= 2)
+      else if (s > 5) fx.tickTock(s % 2 === 0)
       else if (s === 0 && lastSec.current > 0) fx.timeUp()
     }
     lastSec.current = s
@@ -133,7 +134,12 @@ function QBoard({ view }) {
   const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : undefined, revealed ? view.phase_at : null)
   const lastStep = useRef(step)
   useEffect(() => {
-    if (revealed && step > lastStep.current) { fx.swoosh(); if (step === 2) fx.swoosh(1.8) }
+    // 1: 이번 문제 TOP 5 → 한 줄씩 톡톡 / 2: 누적 순위 → 자리 바뀔 때 휙 + 점수 올라가는 동안 카운트
+    if (revealed && step > lastStep.current) {
+      fx.swoosh()
+      if (step === 1) fx.rankPops(Math.min(5, (view.round_top ?? []).length), 0.15)
+      if (step === 2) { fx.swoosh(1.8); fx.countUp(1.85, 1.4) }
+    }
     lastStep.current = step
   }, [step, revealed])
   if (revealed && view.practice_done && step === 1) return <div className="screen bridge-screen">

@@ -38,6 +38,17 @@ begin
   return to_jsonb(r);
 end $$;
 
+-- 이어서 하기: 다른 브라우저로 열었거나 기록이 지워진 폰에서 같은 닉네임으로 다시 들어온다(점수·순위 그대로)
+create or replace function hq_resume(p_name text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r hq_players;
+begin
+  select * into r from hq_players
+   where lower(replace(name, ' ', '')) = lower(replace(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'), ' ', '')) and not is_bot;
+  if not found then raise exception 'NO_PLAYER'; end if;
+  return to_jsonb(r);
+end $$;
+
 create or replace function hq_answer(p_player uuid, p_choice int)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; p hq_players;
@@ -872,7 +883,7 @@ do $$ begin
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
     revoke all on function hq_roulette(text, boolean) from anon, authenticated;
-    grant execute on function hq_join(text, uuid), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
+    grant execute on function hq_join(text, uuid), hq_resume(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;
