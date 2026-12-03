@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Scale, Swords, UsersRound, Check, Coins, Target, ImagePlus, X as Close } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, Target, ImagePlus, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -97,7 +97,7 @@ export default function Admin() {
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : 'Q1 문제 열기',
     answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
-    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: '행운상 추첨으로', draw: '마무리 화면으로', end: null, prize: null,
+    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: '추첨 끝 · 마무리 화면으로',
   }[view.phase]
   const phaseKo = { prize: '경품 추첨', lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
   const base = location.href.split('#')[0]
@@ -126,7 +126,8 @@ export default function Admin() {
         {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
         {view.phase === 'end' && <EndControl view={view} run={run} busy={busy} admin={admin} />}
-        {['final', 'draw', 'end', 'prize'].includes(view.phase) && <PrizePanel admin={admin} view={view} setMsg={setMsg} />}
+        {view.phase === 'prize' && <PrizePanel admin={admin} view={view} setMsg={setMsg} />}
+        {view.phase === 'final' && view.use_prize && !view.prize_n && <p className="lead" style={{ fontSize: 15 }}>랜덤 경품이 아직 없어요. 설정 → 게임 끝나고에서 경품을 넣으면 추첨할 수 있어요.</p>}
       </div>
       {view.phase === 'lobby' && <div className="group">
         <button className="row-btn" onClick={() => setQr(true)}><QrCode size={20} /><span>입장 QR 크게 보기</span><ChevronRight size={18} /></button>
@@ -236,7 +237,7 @@ export default function Admin() {
             }}><Dumbbell size={20} /><span>연습 3문제 (점수 없음)<small>맨 앞에 붙어요 · 켜고 끄면 바로 반영</small></span><i className={`ios-switch ${questions.some((q) => q.practice) ? 'on' : ''}`} /></button>
             <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
           </div>}
-          {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} practice={questions.some((q) => q.practice)} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
+          {qSheet === 'shuffle' && <BankPanel admin={admin} view={view} phase={view.phase} practice={questions.some((q) => q.practice)} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
           {qSheet === 'bank' && <BankBrowser admin={admin} phase={view.phase} setMsg={setMsg} onPreview={openPreview} open onAdded={() => { setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); refreshAudios() }} />}
           {qSheet === 'check' && <QuestionCheck admin={admin} images={images} auto />}
         </div>
@@ -263,14 +264,13 @@ export default function Admin() {
       </div>
       <p className="group-label">시상 · 경품</p>
       <div className="group">
-        <button className="row-btn" onClick={() => setQSheet('prizes')}><Trophy size={20} /><span>퀴즈 시상 · 랜덤 경품<small>{view.awards?.length ? `1~${view.awards.length}등 선물` : '시상 선물 미설정'} · 경품은 금액별 인원</small></span><ChevronRight size={18} /></button>
+        <button className="row-btn" onClick={() => setQSheet('prizes')}><Trophy size={20} /><span>게임 끝나고 · 시상과 경품<small>{flowSummary(view)}</small></span><ChevronRight size={18} /></button>
       </div>
       {qSheet === 'prizes' && <div className="sheet-bg" onClick={() => setQSheet(null)}>
         <div className="sheet page-sheet" onClick={(e) => e.stopPropagation()}>
-          <div className="sheet-head"><b>퀴즈 시상 · 랜덤 경품</b><button onClick={() => setQSheet(null)} aria-label="닫기"><Close size={20} /></button></div>
+          <div className="sheet-head"><b>게임 끝나고 · 시상과 경품</b><button onClick={() => setQSheet(null)} aria-label="닫기"><Close size={20} /></button></div>
           <div className="sheet-list host-app-inner">
-            <AwardsEditor admin={admin} view={view} />
-            <PrizePanel admin={admin} view={view} setMsg={setMsg} setup />
+            <FlowExtras admin={admin} view={view} setMsg={setMsg} open />
           </div>
         </div>
       </div>}
@@ -363,10 +363,13 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = '마지막 문제 전에 베팅 시간입니다! 지금 내 점수를 0%, 50%, 100% 중에 걸 수 있어요. 맞히면 건 만큼 더 받고, 틀리면 건 만큼 잃습니다. 하위권은 올인하면 역전도 가능합니다!'
       break
     case 'final':
-      say = `최종 결과! 1등 ${top[0]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 3등 ${top[2]?.name ?? '-'}님! 상품 받으러 나와 주세요. 아직 안 끝났습니다, 4등부터는 행운상 추첨이 남았어요!`
+      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! 선물부터 보시죠. ${view.awards.length}등부터 한 명씩 이름이 열립니다. 1등은 두구두구!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과! 1등 ${top[0]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 3등 ${top[2]?.name ?? '-'}님! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
       break
     case 'draw':
       say = '4등부터 꼴찌까지 모두 대상입니다. 폰 화면 보세요, 두근두근!'
+      break
+    case 'prize':
+      say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분은 앞으로 나와 주세요. 자리에 안 계시면 다시 뽑습니다!' : `다음은 ${view.prize?.name ?? '경품'} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
       say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`
@@ -530,7 +533,7 @@ function PackPicker({ pack, setPack }) {
   return <div className="seg" style={{ margin: '0 0 10px' }}>{PACKS.map(([k, l]) => (
     <button type="button" key={k} className={pack === k ? 'on' : ''} onClick={() => setPack(k)}>{l}</button>))}</div>
 }
-function BankPanel({ admin, phase, setMsg, onDone, practice }) {
+function BankPanel({ admin, view, phase, setMsg, onDone, practice }) {
   const [mode, setMode] = useState('preset')
   const [preset, setPreset] = useState('balance')
   const [pack, setPack] = usePack()
@@ -602,6 +605,7 @@ function BankPanel({ admin, phase, setMsg, onDone, practice }) {
     <div className="group">
       <button type="button" className="row-btn" onClick={() => setBet((v) => !v)}><Coins size={20} /><span>마지막 올인 베팅 문제<small>역전의 기회 · 1문제</small></span><i className={`ios-switch ${bet ? 'on' : ''}`} /></button>
     </div>
+    {view && <FlowExtras admin={admin} view={view} setMsg={setMsg} />}
 
     <div className="bank-cta">
       <p className="num">{practice ? '연습 3 + ' : ''}본게임 {main}문제 · 약 {Math.round((main + (practice ? 3 : 0)) * 1.1 + 2)}분</p>
@@ -1000,8 +1004,34 @@ function Notice({ msg, retry, onClose }) {
 }
 
 // 퀴즈 시상 선물: 1등부터 순서대로. 최종 순위 화면에서 N등부터 1등까지 선물과 함께 공개된다.
+// 게임 끝나고 할 것: 퀴즈 시상(선물 공개) · 랜덤 경품 추첨. 켜고 끄면 바로 저장되고, '선물·경품 정하기'로 펼쳐서 고친다.
+const flowSummary = (v) => [
+  v.use_awards ? (v.awards_list?.length ? `시상 1~${v.awards_list.length}등` : '시상 1~3등(선물 미정)') : '시상 안 함',
+  v.use_prize ? (v.prize_n ? `경품 ${v.prize_n}종 ${v.prize_people}명` : '경품 미등록') : '추첨 안 함',
+].join(' · ')
+function FlowExtras({ admin, view, setMsg, open: open0 = false }) {
+  const [open, setOpen] = useState(open0)
+  const set = (k, v) => admin('flow_set', { [k]: v }).catch(() => {})
+  return <>
+    <p className="group-label">게임 끝나고</p>
+    <div className="group">
+      <button type="button" className="row-btn" onClick={() => set('awards', !view.use_awards)}><Trophy size={20} />
+        <span>퀴즈 시상<small>{view.use_awards ? (view.awards_list?.length ? `1~${view.awards_list.length}등 선물을 보여 주고 5등부터 공개` : '선물을 안 적으면 1~3등 시상대만') : '최종 순위만 보여 줘요'}</small></span>
+        <i className={`ios-switch ${view.use_awards ? 'on' : ''}`} /></button>
+      <button type="button" className="row-btn" onClick={() => set('prize', !view.use_prize)}><Gift size={20} />
+        <span>랜덤 경품 추첨<small>{view.use_prize ? (view.prize_n ? `${view.prize_n}종 · 모두 ${view.prize_people}명 · 시상자 빼고 입장한 사람 중` : '경품을 아직 안 넣었어요') : '시상 뒤 바로 마무리'}</small></span>
+        <i className={`ios-switch ${view.use_prize ? 'on' : ''}`} /></button>
+      {(view.use_awards || view.use_prize) && <button type="button" className="row-btn" onClick={() => setOpen((o) => !o)}><SlidersHorizontal size={20} />
+        <span>선물 · 경품 정하기<small>등수별 선물, 경품 이름과 인원</small></span><ChevronRight size={18} style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }} /></button>}
+    </div>
+    {open && view.use_awards && <AwardsEditor admin={admin} view={view} />}
+    {open && view.use_prize && <PrizePanel admin={admin} view={view} setMsg={setMsg} setup />}
+  </>
+}
+
 function AwardsEditor({ admin, view }) {
-  const [list, setList] = useState(() => (view.awards?.length ? view.awards : ['', '', '', '', '']))
+  const src = view.awards_list ?? view.awards
+  const [list, setList] = useState(() => (src?.length ? src : ['', '', '', '', '']))
   const [saved, setSaved] = useState(true)
   const set = (i, v) => { setSaved(false); setList((l) => l.map((x, k) => (k === i ? v : x))) }
   async function save() { try { const r = await admin('awards_set', { list }); setList(r.length ? r : ['']); setSaved(true) } catch { /* 메시지 표시됨 */ } }
@@ -1053,6 +1083,5 @@ function PrizePanel({ admin, view, setMsg, setup = false }) {
       </div>
       <button className="row-btn" onClick={() => setExcludeTop((v) => !v)}><Trophy size={20} /><span>퀴즈 시상자(1~{view.awards?.length || 3}등) 제외<small>이미 당첨된 사람은 항상 제외 · 입장한 사람만</small></span><i className={`ios-switch ${excludeTop ? 'on' : ''}`} /></button>
     </div>
-    {!setup && view.phase === 'prize' && <button className="ghost" style={{ marginTop: 8 }} onClick={() => admin('prize_end').catch(() => {})}>추첨 끝 · 마무리 화면으로</button>}
   </div>
 }

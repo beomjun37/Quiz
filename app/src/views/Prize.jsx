@@ -49,8 +49,8 @@ export default function PrizeStage({ view, phone = false }) {
     if (shown > last.current) {
       const mine = meWon === shown - 1
       if (phone) { if (mine) { fx.fanfare(); navigator.vibrate?.([80, 60, 80, 60, 300]) } }
-      else if (winners.length === 1) fx.bigFanfare()
-      else { fx.pop(); fx.ding(0.1); if (shown === winners.length) fx.applause(3, 0.6) }
+      else if (winners.length === 1) { fx.ballOut(); fx.bigFanfare(0.75) }
+      else { fx.ballOut(); if (shown === winners.length) fx.applause(4.5, 0.8) }
     }
     last.current = shown
   }, [shown]) // eslint-disable-line
@@ -95,7 +95,7 @@ export function AwardStage({ view, phone = false }) {
       const i = awards.length - cnt, p = view.ranking?.[i]
       if (phone) { if (p?.is_me) fx.fanfare() }
       else if (i === 0) fx.bigFanfare()
-      else { fx.pop(); fx.ding(0.1); if (i === 1) fx.drumroll((AW_EACH + AW_LAST) / 1000 - 1.4, 1.2) }
+      else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7); if (i === 1) fx.drumroll((AW_EACH + AW_LAST) / 1000 - 1.4, 1.4) }
     }
     last.current = cnt
   }, [cnt]) // eslint-disable-line
