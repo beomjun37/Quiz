@@ -8,10 +8,11 @@ import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
 import RouletteOverlay from './Roulette'
-import PrizeStage from './Prize'
+import PrizeStage, { AwardStage } from './Prize'
 import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
+import { DEMO } from '../lib/demo'
 import { fx, unlockAudio } from '../lib/fx'
 
 const KEY = 'hq-player'
@@ -25,8 +26,8 @@ export function useWakeLock() {
     return () => { document.removeEventListener('visibilitychange', req); try { lock?.release() } catch { /* noop */ } }
   }, [])
 }
-const load = () => { try { return localStorage.getItem(KEY) } catch { return null } }
-const store = (v) => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch { /* 사생활 모드 */ } }
+const load = () => { if (DEMO) return 'demo'; try { return localStorage.getItem(KEY) } catch { return null } }
+const store = (v) => { if (DEMO) return; try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY) } catch { /* 사생활 모드 */ } }
 
 // 스크린 없이 폰만으로 진행한다: 문제·제출 현황·응답 분포·순위·시상·추첨이 전부 여기 나온다.
 export default function Phone() {
@@ -425,6 +426,9 @@ function Bet({ me, act, busy }) {
 }
 
 function Final({ view, me }) {
+  return view.awards?.length ? <AwardStage view={view} phone /> : <Podium view={view} me={me} />
+}
+function Podium({ view, me }) {
   const [a, b, c] = view.ranking
   const done = useRef(false)
   // 3등 → 2등 → 1등 순서로 하나씩 공개(빔·모든 폰 같은 타이밍: CSS 지연), 1등이 뜰 때 팡파르

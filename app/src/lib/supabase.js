@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { DEMO, demoRpc } from './demo'
 
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -17,6 +18,7 @@ const NETWORK = /fetch|network|load failed|timeout|aborted|connection/i
  * 다시 보내도 안전하도록 서버 쪽 동작은 전부 중복 실행에 안전하게 만들어 뒀다.
  */
 export async function rpc(fn, args, { retry = true } = {}) {
+  if (DEMO) return demoRpc(fn, args)
   let last
   for (let i = 0; i < (retry ? 4 : 1); i++) {
     if (i) await new Promise((r) => setTimeout(r, 400 * 2 ** (i - 1)))

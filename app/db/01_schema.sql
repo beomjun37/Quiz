@@ -183,6 +183,8 @@ alter table hq_prizes enable row level security;
 alter table hq_state add column if not exists prize_id int;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
+-- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
+alter table hq_state add column if not exists awards jsonb not null default '[]';
 alter table hq_state add column if not exists roulette_done uuid[] not null default '{}';   -- 지금 무대에 올린 경품
 
 -- Realtime: hq_state 한 행만 구독하면 된다.

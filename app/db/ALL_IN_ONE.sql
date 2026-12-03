@@ -183,6 +183,8 @@ alter table hq_prizes enable row level security;
 alter table hq_state add column if not exists prize_id int;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
+-- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
+alter table hq_state add column if not exists awards jsonb not null default '[]';
 alter table hq_state add column if not exists roulette_done uuid[] not null default '{}';   -- 지금 무대에 올린 경품
 
 -- Realtime: hq_state 한 행만 구독하면 된다.
@@ -433,6 +435,7 @@ begin
         'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
         'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
+    'awards', s.awards,
     'roulette', case when s.roulette is not null then (s.roulette - 'wid') || jsonb_build_object('is_me', (s.roulette->>'wid')::uuid = p_player) end,
     'end_msg', s.end_msg, 'end_credits', case when s.phase = 'end' then s.end_credits end,
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
@@ -710,15 +713,20 @@ begin
     end if;
     -- 다시 뽑기: 지난 당첨자는 won 그대로 두어 다시 안 뽑힌다(자리에 없던 사람 제외 효과)
     update hq_prizes p set drawn_at = now(), winners = coalesce((select array_agg(id) from (
-        select id from (select id, won, is_bot, row_number() over (order by score desc, created_at) rk from hq_players) r
+        select id from (select id, won, is_bot, row_number() over (order by active desc, score desc, created_at) rk from hq_players) r
         where not r.won
-          and (not coalesce((p_arg->>'exclude_top')::boolean, true) or r.rk > 3)
+          -- 퀴즈 시상자(1~N등, 시상 목록이 없으면 1~3등)는 랜덤 경품에서 뺀다
+          and (not coalesce((p_arg->>'exclude_top')::boolean, true) or r.rk > coalesce(nullif(jsonb_array_length(s.awards), 0), 3))
           and (not r.is_bot or not exists (select 1 from hq_players where not is_bot))   -- 실제 참가자가 있으면 가상 참가자는 빼고
         order by random() limit p.cnt) z), '{}')
     where p.id = (p_arg->>'id')::int;
     update hq_players set won = true where id = any(select unnest(winners) from hq_prizes where id = (p_arg->>'id')::int);
     update hq_state set phase = 'prize', prize_id = (p_arg->>'id')::int, updated_at = now() where id = 1;
     if (select cardinality(winners) from hq_prizes where id = (p_arg->>'id')::int) = 0 then raise exception 'NO_CANDIDATE'; end if;
+
+  elsif p_action = 'awards_set' then               -- {"list":["15만원 상품권", ...]} 1등부터 순서대로
+    update hq_state set awards = coalesce((select jsonb_agg(left(trim(x), 30) order by ord_n) from jsonb_array_elements_text(coalesce(p_arg->'list', '[]')) with ordinality t(x, ord_n) where ord_n <= 10 and trim(x) <> ''), '[]'), updated_at = now() where id = 1;
+    return (select awards from hq_state where id = 1);
 
   elsif p_action = 'roulette' then                  -- {"label":"건배사", "exclude_done":true}
     return hq_roulette(p_arg->>'label', coalesce((p_arg->>'exclude_done')::boolean, true));

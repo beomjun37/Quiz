@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { rpc, supabase } from './supabase'
 import { noteServerTime, serverNow } from './clock'
+import { DEMO, useDemoView } from './demo'
 
 /**
  * 모든 화면의 데이터 소스. 원본 워크샵 앱과 같은 3중 안전망:
@@ -9,6 +10,7 @@ import { noteServerTime, serverNow } from './clock'
  *  3) 화면 복귀·온라인 복귀 시 재조회 + 재구독
  */
 export function useView(playerId, pollMs = 3000) {
+  if (DEMO) return useDemoView(playerId) // eslint-disable-line react-hooks/rules-of-hooks -- 페이지마다 고정값
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const idRef = useRef(playerId)

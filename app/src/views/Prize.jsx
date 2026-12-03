@@ -69,3 +69,41 @@ export default function PrizeStage({ view, phone = false }) {
     {phone && pz.drawn_at && meWon < 0 && done && <p className="ps-next">아쉽지만 다음 경품을 노려 보세요!</p>}
   </div>
 }
+
+// 퀴즈 시상(1~N등 + 선물). 선물이 먼저 보이고, N등부터 1등까지 이름이 하나씩 공개된다.
+// 최종 순위 단계에 들어간 시각(phase_at) 기준이라 빔·모든 폰이 같은 박자로 움직인다.
+export const AW_INTRO = 1800, AW_EACH = 2600, AW_LAST = 1800   // 1등은 한 박자 더 뜸 들인다
+export const awardRevealAt = (n, i) => AW_INTRO + (n - 1 - i) * AW_EACH + (i === 0 ? AW_LAST : 0)   // i: 0=1등
+export function AwardStage({ view, phone = false }) {
+  const awards = view.awards ?? []
+  const start = Date.parse(view.phase_at)
+  const el = usePrizeClock(view.phase_at)
+  const last = useRef(-1)
+  const opened = Array.from({ length: awards.length }, (_, i) => el >= awardRevealAt(awards.length, i))
+  const cnt = opened.filter(Boolean).length
+  useEffect(() => {
+    if (last.current >= 0 && cnt > last.current) {
+      const i = awards.length - cnt, p = view.ranking?.[i]
+      if (i === 0 || (phone && p?.is_me)) fx.fanfare?.(); else fx.correct?.()
+    }
+    last.current = cnt
+  }, [cnt]) // eslint-disable-line
+  const mine = (view.ranking ?? []).findIndex((p, i) => i < awards.length && p.is_me)
+  const drum = !opened[0] && opened[1]   // 2등까지 나오고 1등 직전
+  if (!Number.isFinite(start)) return null
+  return <div className={`award-stage ${phone ? 'phone' : ''}`}>
+    <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
+    <div className="aw-list">{awards.map((gift, i) => {
+      const p = view.ranking?.[i], on = opened[i]
+      return <div key={i} className={`aw-row r${i + 1} ${on ? 'on' : ''} ${i === 0 && drum ? 'drum' : ''} ${on && p?.is_me ? 'me' : ''}`}>
+        <span className="aw-rank num">{i + 1}<small>등</small></span>
+        <span className="aw-gift"><Gift size={phone ? 15 : 22} />{gift}</span>
+        <span className="aw-name">{on ? (p?.name ?? '—') : i === 0 && drum ? '두구두구…' : '?'}</span>
+        {!phone && <span className="aw-score num">{on && p ? `${p.score.toLocaleString('ko-KR')}점` : ''}</span>}
+      </div>
+    })}</div>
+    {phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>선물: {awards[mine]} · 앞으로 나와 주세요</span></div>}
+    {phone && mine < 0 && cnt === awards.length && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
+    {!phone && cnt === awards.length && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
+  </div>
+}

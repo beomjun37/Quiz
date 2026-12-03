@@ -5,7 +5,8 @@ import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
 import RouletteOverlay from './Roulette'
-import PrizeStage from './Prize'
+import { DEMO } from '../lib/demo'
+import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
@@ -17,7 +18,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}<ScreenSong view={view} /><RouletteOverlay view={view} />{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}<RouletteOverlay view={view} />{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -139,6 +140,9 @@ function QBoard({ view }) {
 }
 
 function Final({ view }) {
+  return view.awards?.length ? <div className="screen"><AwardStage view={view} /></div> : <Podium view={view} />
+}
+function Podium({ view }) {
   const [a, b, c] = view.ranking
   const slot = (p, cls, place) => p
     ? <div className={cls}><span className="pl num">{place}</span><span className="nm">{p.name}</span><span className="pt num">{fmt(p.score)}점</span></div>
