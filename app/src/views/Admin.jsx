@@ -1017,7 +1017,7 @@ function FlowExtras({ admin, view, setMsg, open: open0 = false }) {
     <p className="group-label">게임 끝나고</p>
     <div className="group">
       <button type="button" className="row-btn" onClick={() => set('awards', !view.use_awards)}><Trophy size={20} />
-        <span>퀴즈 시상<small>{view.use_awards ? (view.awards_list?.length ? `1~${view.awards_list.length}등 선물을 보여 주고 5등부터 공개` : '선물을 안 적으면 1~3등 시상대만') : '최종 순위만 보여 줘요'}</small></span>
+        <span>퀴즈 시상<small>{view.use_awards ? `1~${view.awards_list?.length || 5}등 · 선물을 보여 주고 ${view.awards_list?.length || 5}등부터 공개` : '최종 순위만 보여 줘요'}</small></span>
         <i className={`ios-switch ${view.use_awards ? 'on' : ''}`} /></button>
       <button type="button" className="row-btn" onClick={() => set('prize', !view.use_prize)}><Gift size={20} />
         <span>랜덤 경품 추첨<small>{view.use_prize ? (view.prize_n ? `${view.prize_n}종 · 모두 ${view.prize_people}명 · 시상자 빼고 입장한 사람 중` : '경품을 아직 안 넣었어요') : '시상 뒤 바로 마무리'}</small></span>
@@ -1047,22 +1047,24 @@ function GiftPick({ admin, k, ver, onDone }) {
 }
 
 function AwardsEditor({ admin, view }) {
-  const src = view.awards_list ?? view.awards
-  const [list, setList] = useState(() => (src?.length ? src : ['', '', '', '', '']))
-  const [saved, setSaved] = useState(true)
-  const set = (i, v) => { setSaved(false); setList((l) => l.map((x, k) => (k === i ? v : x))) }
-  async function save() { try { const r = await admin('awards_set', { list }); setList(r.length ? r : ['']); setSaved(true) } catch { /* 메시지 표시됨 */ } }
+  // 시상 인원과 선물 이름은 바꾸는 즉시 저장(이름은 칸을 벗어날 때). 이름이 비어 있어도 인원은 그대로 센다.
+  const src = view.awards_list ?? []
+  const [list, setList] = useState(() => (src.length ? src : ['', '', '', '', '']))
+  const save = (l) => admin('awards_set', { list: l }).catch(() => {})
+  useEffect(() => { if (!src.length) save(list) }, []) // eslint-disable-line -- 처음이면 기본 5명을 저장
+  const resize = (n) => { const l = Array.from({ length: n }, (_, i) => list[i] ?? ''); setList(l); save(l) }
   return <div>
-    <p className="group-label">🏆 퀴즈 시상 선물 <small>이름과 사진 · 비우면 1~3등 시상대만</small></p>
+    <p className="group-label">🏆 퀴즈 시상 <small>{list.length}명 · 선물 이름과 사진 · 자동 저장</small></p>
     <div className="group aw-edit">
       {list.map((g, i) => <div key={i} className="aw-edit-row"><b className="num">{i + 1}등</b>
-        <input value={g} maxLength={30} placeholder="선물 이름 (예: 무선 이어폰)" aria-label={`${i + 1}등 선물`} onChange={(e) => set(i, e.target.value)} />
+        <input value={g} maxLength={30} placeholder="선물 이름 (비워도 돼요)" aria-label={`${i + 1}등 선물`}
+          onChange={(e) => setList((l) => l.map((x, k) => (k === i ? e.target.value : x)))} onBlur={() => save(list)} />
         <GiftPick admin={admin} k={`a:${i + 1}`} ver={view.awards_img?.[i]} /></div>)}
       <div className="aw-edit-foot">
-        <div className="stepper sm"><button type="button" aria-label="시상 인원 줄이기" onClick={() => { setSaved(false); setList((l) => l.slice(0, Math.max(1, l.length - 1))) }}>−</button>
+        <span className="lead" style={{ fontSize: 15, margin: 0 }}>시상 인원</span>
+        <div className="stepper sm"><button type="button" aria-label="시상 인원 줄이기" disabled={list.length <= 1} onClick={() => resize(list.length - 1)}>−</button>
           <b className="num">{list.length}명</b>
-          <button type="button" aria-label="시상 인원 늘리기" onClick={() => { setSaved(false); setList((l) => (l.length < 10 ? [...l, ''] : l)) }}>+</button></div>
-        <button className={saved ? 'ghost' : 'go'} disabled={saved} onClick={save}>{saved ? '저장됨' : '저장'}</button>
+          <button type="button" aria-label="시상 인원 늘리기" disabled={list.length >= 10} onClick={() => resize(list.length + 1)}>+</button></div>
       </div>
     </div>
   </div>
@@ -1077,7 +1079,7 @@ function PrizePanel({ admin, view, setup = false }) {
   const load = () => admin('prize_list').then(setList).catch(() => {})
   useEffect(() => { load() }, [view.prize?.drawn_at, view.phase]) // eslint-disable-line
   const cur = view.phase === 'prize' ? view.prize?.id : null
-  const excl = view.use_awards ? (view.awards_list?.length || 3) : 0
+  const excl = view.use_awards ? (view.awards_list?.length || 3) : 0   // 시상 인원(설정값) 그대로
   const people = list.reduce((n, p) => n + p.cnt, 0)
   const save = (p, patch) => { setList((l) => l.map((x) => (x.id === p.id ? { ...x, ...patch } : x))); admin('prize_update', { id: p.id, ...patch }).catch(() => {}) }
   async function draw(p, redraw = false) {

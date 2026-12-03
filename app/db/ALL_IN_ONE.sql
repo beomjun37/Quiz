@@ -821,7 +821,8 @@ begin
     if (select cardinality(winners) from hq_prizes where id = (p_arg->>'id')::int) = 0 then raise exception 'NO_CANDIDATE'; end if;
 
   elsif p_action = 'awards_set' then               -- {"list":["15만원 상품권", ...]} 1등부터 순서대로
-    update hq_state set awards = coalesce((select jsonb_agg(left(trim(x), 30) order by ord_n) from jsonb_array_elements_text(coalesce(p_arg->'list', '[]')) with ordinality t(x, ord_n) where ord_n <= 10 and trim(x) <> ''), '[]'), updated_at = now() where id = 1;
+    -- 시상 인원 = 목록 길이(선물 이름이 비어 있어도 인원은 그대로). updated_at 은 안 건드린다(시상 화면 박자 유지)
+    update hq_state set awards = coalesce((select jsonb_agg(left(trim(x), 30) order by ord_n) from jsonb_array_elements_text(coalesce(p_arg->'list', '[]')) with ordinality t(x, ord_n) where ord_n <= 10), '[]') where id = 1;
     return (select awards from hq_state where id = 1);
 
   elsif p_action = 'roulette' then                  -- {"label":"건배사", "exclude_done":true}
