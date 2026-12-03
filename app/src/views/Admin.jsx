@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, X as Close } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Scale, Swords, UsersRound, Check, Coins, Target, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -121,6 +121,7 @@ export default function Admin() {
       <HostCard view={view} admin={admin} audios={audios} blind={blind} onPreview={(q, idx) => openPreview(questions, idx)} />
       <LiveSong view={view} questions={questions} audios={audios} admin={admin} onSaved={refreshQuestions} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
+      <RouletteControl view={view} admin={admin} />
       <div className="live-actions">
         {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
@@ -232,10 +233,10 @@ export default function Admin() {
               const on = !questions.some((q) => q.practice)
               if (view.phase !== 'lobby') return setMsg('게임 시작 전(대기 화면)에만 바꿀 수 있어요. 연습 모드는 끝내기를 먼저 눌러 주세요')
               try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
-            }}><Dumbbell size={20} /><span>{questions.some((q) => q.practice) ? '연습 3문제 빼기' : '지금 세트 앞에 연습 3문제 넣기'}<small>나머지 문제는 그대로</small></span><ChevronRight size={18} /></button>
+            }}><Dumbbell size={20} /><span>연습 3문제 (점수 없음)<small>맨 앞에 붙어요 · 켜고 끄면 바로 반영</small></span><i className={`ios-switch ${questions.some((q) => q.practice) ? 'on' : ''}`} /></button>
             <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
           </div>}
-          {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
+          {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} practice={questions.some((q) => q.practice)} pinned={questions.filter((q) => q.pinned && !q.practice).length} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
           {qSheet === 'bank' && <BankBrowser admin={admin} phase={view.phase} setMsg={setMsg} onPreview={openPreview} open onAdded={() => { setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); refreshAudios() }} />}
           {qSheet === 'check' && <QuestionCheck admin={admin} images={images} auto />}
         </div>
@@ -491,13 +492,13 @@ const CATS = ['우리 부서', '두뇌', '숫자', '인물', '트렌드', '추�
 const PACKS = [['mixed', '전 직급'], ['boss', '회식용 (부장님)'], ['peer', '동기용 (9X년생)']]
 // 문제 번호: 연습 문제는 '연습 n', 본게임은 연습을 뺀 번호
 const numOf = (view, qi) => (qi < 0 ? 0 : qi < (view.practice_n ?? 0) ? `연습 ${qi + 1}` : qi + 1 - (view.practice_n ?? 0))
-// 상황별 추천 구성(프리셋). 고정 사진 4문제 + 베팅 1 + 연습 3 은 따로 붙는다
+// 상황별 추천 구성(프리셋). 전체 문제 은행(전 직급)에서 뽑는다. 고정 사진 문제 + 베팅 1 + 연습 3 은 따로 붙는다
 const PRESETS = [
-  { key: 'balance', title: '① 균형형 (추천)', sub: '모든 직급이 고르게 · 지식+감+노래 · 연습 3 + 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+  { key: 'balance', icon: Scale, title: '균형형', rec: true, sub: '모든 직급이 고르게 · 지식 + 감 + 노래', pack: 'mixed', minDiff: 2, bet: true,
     counts: { '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 } },
-  { key: 'together', title: '② 다 같이 참여형', sub: '지식 차이 최소 · 다수결·눈치·두뇌 위주 · 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+  { key: 'together', icon: UsersRound, title: '다 같이 참여형', sub: '지식 차이 최소 · 다수결·눈치·두뇌 위주', pack: 'mixed', minDiff: 2, bet: true,
     counts: { '우리 부서': 1, 다수결: 2, 소수결: 2, 두뇌: 3, 숫자: 2, 노래: 1 } },
-  { key: 'versus', title: '③ 세대 대결형', sub: '그때 vs 지금 · 부장님 추억과 사원 트렌드를 번갈아 · 본게임 16 · 약 20분', pack: 'mixed', minDiff: 2, bet: true, practice: true,
+  { key: 'versus', icon: Swords, title: '세대 대결형', sub: '부장님 추억 vs 사원 트렌드를 번갈아', pack: 'mixed', minDiff: 2, bet: true,
     counts: { '우리 부서': 1, 추억: 2, 가요: 1, 노래: 2, 트렌드: 2, '요즘 말': 1, 인물: 1, 다수결: 1 } },
 ]
 const DEFAULT_COUNTS = {
@@ -514,47 +515,116 @@ function PackPicker({ pack, setPack }) {
   return <div className="seg" style={{ margin: '0 0 10px' }}>{PACKS.map(([k, l]) => (
     <button type="button" key={k} className={pack === k ? 'on' : ''} onClick={() => setPack(k)}>{l}</button>))}</div>
 }
-function BankPanel({ admin, phase, setMsg, onDone }) {
+function BankPanel({ admin, phase, setMsg, onDone, practice, pinned = 0 }) {
+  const [mode, setMode] = useState('preset')
+  const [preset, setPreset] = useState('balance')
   const [pack, setPack] = usePack()
-  const [stats, setStats] = useState(null)
+  const [stats, setStats] = useState({})
   const [counts, setCounts] = useState(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss)
   const [minDiff, setMinDiff] = useState(2)
   const [bet, setBet] = useState(true)
-  const [practice, setPractice] = useState(true)
-  const [preset, setPreset] = useState(null)
-  const presetCounts = useRef(null)   // 프리셋이 묶음을 바꿀 때 기본 개수로 덮어쓰지 않게
-  useEffect(() => { setStats(null); setCounts(presetCounts.current ?? DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss); presetCounts.current = null; admin('bank_stats', { pack }).then(setStats).catch(() => {}) }, [pack]) // eslint-disable-line
-  const avail = (c) => stats?.[c] ? [1, 2, 3].filter((d) => d >= minDiff).reduce((a, d) => a + (stats[c][d] ?? 0), 0) : 0
-  const cats = CATS.filter((c) => stats?.[c])
-  const total = cats.reduce((a, c) => a + Math.min(counts[c] ?? 0, avail(c)), 0) + (bet ? 1 : 0) + (practice ? 3 : 0)
+  // 묶음별 문제 수(추천 구성은 늘 전 직급 기준)
+  const load = (k) => { if (!stats[k]) admin('bank_stats', { pack: k }).then((r) => setStats((v) => ({ ...v, [k]: r }))).catch(() => {}) }
+  useEffect(() => { load('mixed') }, []) // eslint-disable-line
+  useEffect(() => { if (mode === 'custom') { load(pack); setCounts(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss) } }, [pack, mode]) // eslint-disable-line
+  const P = PRESETS.find((p) => p.key === preset)
+  const usePack_ = mode === 'preset' ? 'mixed' : pack
+  const useCounts = mode === 'preset' ? P.counts : counts
+  const useDiff = mode === 'preset' ? P.minDiff : minDiff
+  const st = stats[usePack_]
+  const avail = (c) => st?.[c] ? [1, 2, 3].filter((d) => d >= useDiff).reduce((a, d) => a + (st[c][d] ?? 0), 0) : 0
+  const cats = CATS.filter((c) => st?.[c])
+  const main = Object.entries(useCounts).reduce((a, [c, n]) => a + (st ? Math.min(n, avail(c)) : n), 0) + (bet ? 1 : 0)
+  async function make() {
+    const label = mode === 'preset' ? `'${P.title}'으로` : '고른 구성으로'
+    if (!(await ask(`${label} ${main}문제를 새로 뽑을까요?\n'고정'한 문제는 그대로 남고, 나머지 문제는 바뀌어요.${practice ? '\n연습 3문제도 그대로 맨 앞에 붙어요.' : ''}`, { ok: '세트 만들기' }))) return
+    try {
+      const r = await admin('compose', { counts: useCounts, min_diff: useDiff, bet, pack: usePack_, practice })
+      setMsg(`${mode === 'preset' ? `'${P.title}' ` : ''}세트를 만들었어요 (고정 문제 포함 총 ${r.total}문제)`); onDone()
+    } catch { /* 메시지 표시됨 */ }
+  }
   return <div className="bank">
-    <div className="bank-head"><b>부서 송년회 추천 구성</b><small>전체 문제 은행에서 뽑아요 · 고르면 개수가 자동으로 맞춰져요</small></div>
-    <div className="presets">{PRESETS.map((p) => <button key={p.key} type="button" className={`preset ${preset === p.key ? 'on' : ''}`} onClick={() => {
-      setPreset(p.key); setMinDiff(p.minDiff); setBet(p.bet); setPractice(p.practice)
-      if (p.pack !== pack) { presetCounts.current = p.counts; setPack(p.pack) } else setCounts(p.counts)
-    }}><b>{p.title}</b><small>{p.sub}</small></button>)}</div>
-    <div className="bank-head" style={{ marginTop: 12 }}><b>직접 고르기</b><small>자주 나온 문제는 뒤로 밀려서 매번 다르게 나와요</small></div>
-    <PackPicker pack={pack} setPack={(v) => { setPreset(null); setPack(v) }} />
-    <div className="bank-grid">{cats.map((c) => (
-      <div key={c} className="bank-cat">
-        <span>{c} <small className="num">{avail(c)}개</small></span>
-        <div className="stepper sm">
-          <button type="button" aria-label={`${c} 줄이기`} onClick={() => setCounts((v) => ({ ...v, [c]: Math.max(0, (v[c] ?? 0) - 1) }))}>−</button>
-          <b className="num">{counts[c] ?? 0}</b>
-          <button type="button" aria-label={`${c} 늘리기`} onClick={() => setCounts((v) => ({ ...v, [c]: Math.min(avail(c), (v[c] ?? 0) + 1) }))}>+</button>
-        </div>
-      </div>))}
+    <div className="seg" style={{ margin: '4px 0 12px' }}>{[['preset', '추천 구성'], ['custom', '직접 고르기']].map(([k, l]) => (
+      <button type="button" key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>))}</div>
+
+    {mode === 'preset' && <>
+      <p className="group-label">부서 송년회 · 전 직급 문제 은행에서</p>
+      <div className="group preset-list" role="radiogroup">{PRESETS.map((p) => {
+        const Icon = p.icon, on = preset === p.key
+        return <button key={p.key} type="button" role="radio" aria-checked={on} className={`preset-row ${on ? 'on' : ''}`} onClick={() => setPreset(p.key)}>
+          <span className="pr-icon"><Icon size={22} /></span>
+          <span className="pr-text">
+            <b>{p.title}{p.rec && <em className="pr-badge">추천</em>}</b>
+            <small>{p.sub}</small>
+            {on && <span className="pr-chips">{Object.entries(p.counts).map(([c, n]) => <i key={c}>{c} <b className="num">{n}</b></i>)}</span>}
+          </span>
+          <span className="pr-check">{on && <Check size={20} />}</span>
+        </button>
+      })}</div>
+    </>}
+
+    {mode === 'custom' && <>
+      <p className="group-label">문제 묶음</p>
+      <PackPicker pack={pack} setPack={setPack} />
+      <p className="group-label">영역별 문제 수 <small>자주 나온 문제는 뒤로 밀려요</small></p>
+      <div className="bank-grid">{cats.map((c) => (
+        <div key={c} className="bank-cat">
+          <span>{c} <small className="num">{avail(c)}개</small></span>
+          <div className="stepper sm">
+            <button type="button" aria-label={`${c} 줄이기`} onClick={() => setCounts((v) => ({ ...v, [c]: Math.max(0, (v[c] ?? 0) - 1) }))}>−</button>
+            <b className="num">{counts[c] ?? 0}</b>
+            <button type="button" aria-label={`${c} 늘리기`} onClick={() => setCounts((v) => ({ ...v, [c]: Math.min(avail(c), (v[c] ?? 0) + 1) }))}>+</button>
+          </div>
+        </div>))}
+        {!st && <p className="lead" style={{ margin: 0, fontSize: 14 }}>불러오는 중…</p>}
+      </div>
+      <p className="group-label">난이도</p>
+      <div className="seg">{[[1, '쉬움 포함'], [2, '보통 이상'], [3, '어려움만']].map(([d, l]) => (
+        <button type="button" key={d} className={minDiff === d ? 'on' : ''} onClick={() => setMinDiff(d)}>{l}</button>))}</div>
+    </>}
+
+    <p className="group-label">옵션</p>
+    <div className="group">
+      <button type="button" className="row-btn" onClick={() => setBet((v) => !v)}><Coins size={20} /><span>마지막 올인 베팅 문제<small>역전의 기회 · 1문제</small></span><i className={`ios-switch ${bet ? 'on' : ''}`} /></button>
     </div>
-    <div className="seg" style={{ margin: '8px 0' }}>{[[1, '쉬움 포함'], [2, '보통 이상'], [3, '어려움만']].map(([d, l]) => (
-      <button type="button" key={d} className={minDiff === d ? 'on' : ''} onClick={() => setMinDiff(d)}>{l}</button>))}</div>
-    <label style={{ fontSize: 14, color: 'var(--mute)', display: 'block' }}><input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} /> 시작 전 연습 3문제 넣기 (점수 없음)</label>
-    <label style={{ fontSize: 14, color: 'var(--mute)' }}><input type="checkbox" checked={bet} onChange={(e) => setBet(e.target.checked)} /> 마지막에 올인 베팅 문제 넣기</label>
-    <button className="go" style={{ marginTop: 10 }} disabled={phase !== 'lobby'} onClick={async () => {
-      if (!(await ask(`은행에서 ${total}문제를 새로 뽑을까요?\n'고정'한 문제는 그대로 남고, 나머지 문제는 바뀌어요.`, { ok: '새로 뽑기' }))) return
-      try { const r = await admin('compose', { counts, min_diff: minDiff, bet, pack, practice }); setMsg(`랜덤 세트를 만들었어요 (고정 문제 포함 총 ${r.total}문제)`); onDone() } catch { /* 메시지 표시됨 */ }
-    }}><Shuffle size={18} />랜덤 세트 만들기</button>
-    <p className="lead num" style={{ fontSize: 13, margin: '6px 0 0' }}>은행에서 {total}문제 + 고정한 문제</p>
+
+    <div className="bank-cta">
+      <p className="num">{practice ? '연습 3 + ' : ''}본게임 {main + pinned}문제{pinned ? ` (고정 ${pinned} 포함)` : ''} · 약 {Math.round((main + pinned + (practice ? 3 : 0)) * 1.1 + 2)}분</p>
+      <button className="go" disabled={phase !== 'lobby'} onClick={make}><Shuffle size={18} />{mode === 'preset' ? `'${P.title}'으로 세트 만들기` : '이 구성으로 세트 만들기'}</button>
+      {phase !== 'lobby' && <small>게임 시작 전(대기 화면)에만 만들 수 있어요</small>}
+    </div>
   </div>
+}
+
+// 룰렛: 아무 때나 한 명 뽑기(건배사·벌칙·즉석 선물). 빔과 모든 폰 위에 겹쳐 뜬다.
+const RL_LABELS = ['건배사', '노래 한 소절', '즉석 선물', '한 마디']
+function RouletteControl({ view, admin }) {
+  const [sheet, setSheet] = useState(false)
+  const [label, setLabel] = useState('건배사')
+  const [excl, setExcl] = useState(true)
+  const spin = (l = label) => admin('roulette', { label: l, exclude_done: excl }).catch(() => {})
+  const rl = view.roulette
+  return <>
+    {rl ? <div className="rl-live">
+      <Target size={22} />
+      <span><small>룰렛{rl.label ? ` · ${rl.label}` : ''}</small><b>{rl.name}</b></span>
+      <button className="ghost" onClick={() => spin(rl.label ?? '')}>한 번 더</button>
+      <button className="go" onClick={() => admin('roulette_close').catch(() => {})}>닫기</button>
+    </div>
+    : <div className="group"><button className="row-btn" onClick={() => setSheet(true)}><Target size={20} /><span>룰렛 돌리기<small>건배사·벌칙·즉석 선물 · 아무 때나 한 명</small></span><ChevronRight size={18} /></button></div>}
+    {sheet && <div className="sheet-bg" onClick={() => setSheet(false)}>
+      <div className="action-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="as-group rl-sheet">
+          <p className="as-msg"><b>룰렛으로 한 명 뽑기</b><br />빔과 모든 폰에 룰렛이 돌아가요. 게임 점수엔 영향 없어요.</p>
+          <div className="rl-chips">{RL_LABELS.map((l) => <button key={l} className={label === l ? 'on' : ''} onClick={() => setLabel(l)}>{l}</button>)}</div>
+          <input value={label} maxLength={16} placeholder="무엇을 뽑나요? (비워도 돼요)" onChange={(e) => setLabel(e.target.value)} />
+          <button type="button" className="row-btn" onClick={() => setExcl((v) => !v)}><span>이미 룰렛에 뽑힌 사람 빼기</span><i className={`ios-switch ${excl ? 'on' : ''}`} /></button>
+        </div>
+        <button className="as-btn as-go" onClick={() => { setSheet(false); spin() }}>돌리기!</button>
+        <button className="as-btn as-cancel" onClick={() => setSheet(false)}>취소</button>
+      </div>
+    </div>}
+  </>
 }
 
 // 문항 점검: 회식 전에 한 번 눌러 보면 빠진 것을 한꺼번에 알려 준다.

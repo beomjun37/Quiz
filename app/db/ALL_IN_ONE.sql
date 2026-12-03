@@ -180,7 +180,10 @@ alter table hq_bank add column if not exists hints jsonb not null default '[]';
 create table if not exists hq_prizes (id serial primary key, ord int not null default 0, name text not null, cnt int not null default 1 check (cnt between 1 and 20),
   winners uuid[] not null default '{}', drawn_at timestamptz);
 alter table hq_prizes enable row level security;
-alter table hq_state add column if not exists prize_id int;   -- 지금 무대에 올린 경품
+alter table hq_state add column if not exists prize_id int;
+-- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
+alter table hq_state add column if not exists roulette jsonb;
+alter table hq_state add column if not exists roulette_done uuid[] not null default '{}';   -- 지금 무대에 올린 경품
 
 -- Realtime: hq_state 한 행만 구독하면 된다.
 do $$ begin
@@ -328,6 +331,26 @@ end $$;
 
 -- 조회 (모든 화면 공용) ----------------------------------------------------
 -- 정답·해설·분포는 phase='answer' 이후에만 실린다. 봇 응답은 at 이 미래일 수 있어 at<=now() 만 센다.
+-- 룰렛: 한 명을 뽑아 hq_state.roulette 에 기록. 화면은 at 기준으로 같은 박자에 돌다가 멈춘다.
+create or replace function hq_roulette(p_label text, p_excl boolean) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare w hq_players; pool jsonb; r jsonb;
+begin
+  select * into w from hq_players
+   where (not is_bot or not exists (select 1 from hq_players where not is_bot))
+     and (not p_excl or not (id = any(coalesce((select roulette_done from hq_state where id = 1), '{}'))))
+   order by random() limit 1;
+  if w.id is null then raise exception 'NO_CANDIDATE'; end if;
+  -- 판에 올릴 이름: 당첨자 + 다른 사람 최대 9명, 섞어서
+  select jsonb_agg(name order by random()) into pool from (
+    select w.name as name union all
+    (select name from hq_players where id <> w.id and (not is_bot or not exists (select 1 from hq_players where not is_bot)) order by random() limit 9)) z;
+  r := jsonb_build_object('at', now(), 'label', nullif(trim(coalesce(p_label, '')), ''), 'wid', w.id, 'name', w.name, 'pool', pool);
+  update hq_state set roulette = r, roulette_done = array_append(roulette_done, w.id), updated_at = now() where id = 1;
+  return jsonb_build_object('ok', true, 'name', w.name);
+end $$;
+revoke all on function hq_roulette(text, boolean) from public;
+
 create or replace function hq_view(p_player uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; nq hq_questions; revealed boolean; me jsonb;
@@ -410,6 +433,7 @@ begin
         'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
         'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
+    'roulette', case when s.roulette is not null then (s.roulette - 'wid') || jsonb_build_object('is_me', (s.roulette->>'wid')::uuid = p_player) end,
     'end_msg', s.end_msg, 'end_credits', case when s.phase = 'end' then s.end_credits end,
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
     'end_stats', case when s.phase = 'end' then jsonb_build_object(
@@ -696,6 +720,12 @@ begin
     update hq_state set phase = 'prize', prize_id = (p_arg->>'id')::int, updated_at = now() where id = 1;
     if (select cardinality(winners) from hq_prizes where id = (p_arg->>'id')::int) = 0 then raise exception 'NO_CANDIDATE'; end if;
 
+  elsif p_action = 'roulette' then                  -- {"label":"건배사", "exclude_done":true}
+    return hq_roulette(p_arg->>'label', coalesce((p_arg->>'exclude_done')::boolean, true));
+
+  elsif p_action = 'roulette_close' then
+    update hq_state set roulette = null, updated_at = now() where id = 1;
+
   elsif p_action = 'prize_end' then                 -- 추첨 무대 닫고 마무리 화면으로
     update hq_state set phase = 'end', updated_at = now() where id = 1;
 
@@ -770,7 +800,7 @@ begin
     delete from hq_answers where true; delete from hq_bets where true; delete from hq_reactions where true; delete from hq_players where is_bot;
     update hq_players set score = 0, active = false, won = false, prev_score = 0, prev_rank = null, last_gain = 0,
       streak = 0, max_streak = 0, last_bonus = '{}', card = null, card_qi = null, card_hide = null where true;
-    update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, updated_at = now() where id = 1;
+    update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, roulette = null, roulette_done = '{}', updated_at = now() where id = 1;
     update hq_draw set winner_ids = '{}' where id = 1;
     update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');  -- 지난 판에 정해진 다수결·소수결 정답 지우기
     update hq_prizes set winners = '{}', drawn_at = null where true;   -- 경품 목록은 남기고 당첨 기록만
@@ -778,7 +808,7 @@ begin
 
   elsif p_action = 'reset' then                     -- 새 게임 / 행사 후 개인정보 삭제
     delete from hq_answers where true; delete from hq_bets where true; delete from hq_reactions where true; delete from hq_players where true;
-    update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, updated_at = now() where id = 1;
+    update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, roulette = null, roulette_done = '{}', updated_at = now() where id = 1;
     update hq_draw set winner_ids = '{}' where id = 1;
     update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');  -- 지난 판에 정해진 다수결·소수결 정답 지우기
     update hq_prizes set winners = '{}', drawn_at = null where true;   -- 경품 목록은 남기고 당첨 기록만
@@ -1020,6 +1050,7 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
+    revoke all on function hq_roulette(text, boolean) from anon, authenticated;
     grant execute on function hq_join(text, uuid), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
