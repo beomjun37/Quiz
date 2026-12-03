@@ -951,3 +951,5 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
   .dm-stage.show-tv .dm-ph, .dm-stage.show-ph .dm-tv { display: none; }
   .dm-stage.show-ph .dm-ph { width: min(300px, 80vw); margin: 0 auto; }
 }
+.dm-cards { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.dm-rk { color: var(--beer); }
