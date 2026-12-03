@@ -180,7 +180,10 @@ alter table hq_bank add column if not exists hints jsonb not null default '[]';
 create table if not exists hq_prizes (id serial primary key, ord int not null default 0, name text not null, cnt int not null default 1 check (cnt between 1 and 20),
   winners uuid[] not null default '{}', drawn_at timestamptz);
 alter table hq_prizes enable row level security;
-alter table hq_state add column if not exists prize_id int;   -- 지금 무대에 올린 경품
+alter table hq_state add column if not exists prize_id int;
+-- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
+alter table hq_state add column if not exists roulette jsonb;
+alter table hq_state add column if not exists roulette_done uuid[] not null default '{}';   -- 지금 무대에 올린 경품
 
 -- Realtime: hq_state 한 행만 구독하면 된다.
 do $$ begin

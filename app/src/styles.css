@@ -793,3 +793,53 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
 .pz-main { flex: 1; min-width: 0; display: grid; } .pz-main small { color: var(--mute); } .pz-win { color: var(--soju) !important; }
 .pz-btns { display: flex; gap: 6px; } .pz-btns .go { width: auto; margin: 0; padding: 8px 14px; font-size: 15px; } .pz-btns .ghost { margin: 0; padding: 8px 10px; }
 .pz-add { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); } .pz-add input { flex: 1; margin: 0; } .pz-add select { width: 80px; margin: 0; } .pz-add .ghost { margin: 0; }
+
+/* ── 추천 구성(프리셋) — iOS 라디오 목록 ── */
+.bank .group-label small { font-weight: 500; color: var(--mute); margin-left: 6px; text-transform: none; }
+.preset-list { overflow: hidden; }
+.preset-row { width: 100%; display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px; text-align: left; background: transparent; color: var(--fg); }
+.preset-row + .preset-row { border-top: 1px solid var(--line); }
+.preset-row .pr-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0; background: var(--ink); color: var(--mute); transition: background 0.2s, color 0.2s; }
+.preset-row.on .pr-icon { background: var(--beer); color: #1a1200; }
+.preset-row .pr-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.preset-row .pr-text > b { font-size: 17px; display: flex; align-items: center; gap: 6px; }
+.preset-row .pr-text > small { color: var(--mute); font-size: 14px; }
+.pr-badge { font-style: normal; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgb(255 181 71 / 0.18); color: var(--beer); }
+.pr-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; animation: rise 0.2s var(--ease); }
+.pr-chips i { font-style: normal; font-size: 12.5px; padding: 3px 8px; border-radius: 8px; background: var(--ink); color: var(--mute); }
+.pr-chips i b { color: var(--fg); margin-left: 2px; }
+.pr-check { width: 22px; flex-shrink: 0; color: #6fb1ff; align-self: center; }
+.bank-cta { position: sticky; bottom: -20px; margin: 4px -14px -20px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--ink-2) 22%); display: grid; gap: 6px; text-align: center; }
+.bank-cta p { margin: 0; font-size: 13.5px; color: var(--mute); }
+.bank-cta small { color: var(--mute); font-size: 12.5px; }
+.bank .seg + .group-label, .bank .group + .group-label { margin-top: 14px; }
+
+/* ── 룰렛 ── */
+.rl-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 2.2vh; padding: 16px; background: rgb(6 8 12 / 0.86); backdrop-filter: blur(6px); animation: rise 0.3s var(--ease); }
+.rl-label { margin: 0; font-size: clamp(22px, 4.2vh, 44px); font-weight: 800; color: var(--beer); text-align: center; }
+.rl-wrap { width: min(62vh, 86vw); aspect-ratio: 1; filter: drop-shadow(0 12px 40px rgb(0 0 0 / 0.5)); }
+.rl-wrap.stop { animation: pop 0.5s var(--ease); }
+.rl-wheel { width: 100%; height: 100%; display: block; }
+.rl-wheel g { transform-origin: 0 0; }
+.rl-result { min-height: 10vh; display: grid; justify-items: center; gap: 4px; text-align: center; }
+.rl-result b { font-size: clamp(34px, 8vh, 92px); font-weight: 900; line-height: 1.05; }
+.rl-result.on b { animation: pop 0.5s var(--ease); color: #fff; text-shadow: 0 0 28px rgb(255 181 71 / 0.6); }
+.rl-result.me b { color: var(--soju); }
+.rl-result span { font-size: clamp(16px, 2.8vh, 30px); color: var(--mute); font-weight: 700; }
+.rl-spin { animation: blink 0.8s ease-in-out infinite; }
+.rl-overlay.phone .rl-wrap { width: min(78vw, 48vh); }
+.rl-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--ink-3); color: var(--fg); }
+.rl-live { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgb(255 181 71 / 0.12); border: 1px solid rgb(255 181 71 / 0.35); margin-bottom: 12px; }
+.rl-live > svg { color: var(--beer); flex-shrink: 0; }
+.rl-live > span { flex: 1; display: grid; min-width: 0; } .rl-live small { color: var(--mute); font-size: 13px; } .rl-live b { font-size: 19px; }
+.rl-live button { padding: 9px 14px; border-radius: 10px; font-weight: 800; font-size: 15px; width: auto; }
+.rl-sheet { display: grid; gap: 0; }
+.rl-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 4px; justify-content: center; }
+.rl-chips button { padding: 8px 12px; border-radius: 999px; background: var(--ink); color: var(--mute); font-weight: 700; font-size: 14px; }
+.rl-chips button.on { background: var(--beer); color: #1a1200; }
+.rl-sheet input { margin: 8px 14px 12px; }
+.rl-sheet .row-btn { border-top: 1px solid var(--line); }
+.as-go { border-radius: 14px; font-weight: 900; background: var(--beer); color: #1a1200; }
+.bank { border: 0; background: transparent; padding: 0; margin-bottom: 0; }
+.bank-cta { margin: 4px -14px -20px; }
+.rl-sheet input { background: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; color: var(--fg); font-size: 16px; text-align: center; width: auto; }

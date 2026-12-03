@@ -7,6 +7,7 @@ import {
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
+import RouletteOverlay from './Roulette'
 import PrizeStage from './Prize'
 import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
@@ -84,6 +85,7 @@ export default function Phone() {
       </div>
       {roster && <RosterSheet view={view} onClose={() => setRoster(false)} />}
       {body}
+      <RouletteOverlay view={view} phone />
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
     </div>
   )
