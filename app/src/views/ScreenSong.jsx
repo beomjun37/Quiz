@@ -43,6 +43,7 @@ export default function ScreenSong({ view }) {
       const want = view.phase === 'q' ? cur.now : ['lobby', 'answer', 'bet'].includes(view.phase) ? cur.next : null
       if (!want) { target.current = null; return }
       const idx = want.idx
+      if ((clips ?? []).includes(idx) && view.song_phone_on) { target.current = null; setState('폰에서 재생'); return }   // 음원은 각자 폰에서 나온다
       if ((clips ?? []).includes(idx)) {
         if (target.current?.idx !== idx) {
           const d = await rpc('hq_admin', { p_pin: pin, p_action: 'audio_get', p_arg: { idx } }).catch(() => null)

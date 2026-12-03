@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Users, X as CloseIcon,
   AlertCircle, ArrowDown, ArrowUp, Beer, Check, Clock, Crown, Dices, Flame, Gift, LogIn, Medal,
-  MessageCircle, Minus, Sparkles, Split, Trophy, UserRound, Vote, Zap,
+  MessageCircle, Minus, Volume2, VolumeX, Sparkles, Split, Trophy, UserRound, Vote, Zap,
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
@@ -236,6 +236,48 @@ export function QImage({ q, left, src: given }) {
   return <div className="qimg"><img src={src} alt="문제 사진" style={style} /></div>
 }
 
+// 노래 문제: 진행자가 올린 음원(약 20초)을 각자 폰에서 바로 튼다.
+// 모든 폰이 서버 시각 기준으로 문제가 열린 순간부터 같은 지점을 재생한다(늦게 받은 폰은 그만큼 건너뛰고 시작).
+function PhoneSong({ view }) {
+  const [st, setSt] = useState('load')          // load | play | tap | done | fail
+  const [vol, setVol] = useState(true)
+  const src = useRef(null), gain = useRef(null), buf = useRef(null)
+  const ctx = () => { unlockAudio(); return window.__hqAudio?.ctx ?? null }
+  function start() {
+    const c = ctx(); if (!c || !buf.current) return setSt('fail')
+    if (c.state !== 'running') { c.resume?.(); if (c.state !== 'running') return setSt('tap') }
+    const off = (serverNow() - Date.parse(view.q_started_at)) / 1000
+    if (off >= buf.current.duration - 0.3) return setSt('done')
+    try { src.current?.stop() } catch { /* noop */ }
+    const s = c.createBufferSource(), g = c.createGain()
+    s.buffer = buf.current; g.gain.value = vol ? 1 : 0
+    s.connect(g).connect(c.destination); s.start(0, Math.max(0, off))
+    s.onended = () => setSt((x) => (x === 'play' ? 'done' : x))
+    src.current = s; gain.current = g; setSt('play')
+  }
+  useEffect(() => {
+    let dead = false
+    ;(async () => {
+      try {
+        const d = await rpc('hq_song', {})
+        if (dead) return
+        if (!d) return setSt('fail')
+        const c = ctx(); if (!c) return setSt('fail')
+        const bytes = Uint8Array.from(atob(String(d).split(',')[1]), (ch) => ch.charCodeAt(0))
+        buf.current = await new Promise((ok, no) => c.decodeAudioData(bytes.buffer, ok, no))
+        if (!dead) start()
+      } catch { if (!dead) setSt('fail') }
+    })()
+    return () => { dead = true; try { src.current?.stop() } catch { /* noop */ } }
+  }, [view.qi]) // eslint-disable-line
+  useEffect(() => { if (gain.current) gain.current.gain.value = vol ? 1 : 0 }, [vol])
+  if (st === 'tap') return <button className="music tap" onClick={start}><Volume2 size={20} />눌러서 노래 듣기</button>
+  return <div className="music"><span className={`eq ${st === 'play' && vol ? '' : 'still'}`}><i /><i /><i /><i /></span>
+    {st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 소리를 키워 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}
+    {st === 'play' && <button className="music-mute" aria-label={vol ? '소리 끄기' : '소리 켜기'} onClick={() => setVol((v) => !v)}>{vol ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>}
+  </div>
+}
+
 function Question({ view, me, act, busy }) {
   const q = view.question
   const left = useCountdown(view.q_started_at, q.limit_sec)
@@ -265,7 +307,7 @@ function Question({ view, me, act, busy }) {
     {q.practice && <p className="practice-tag">연습 문제 · 점수 없음 · 방법만 익혀요</p>}
     <h1 className="title q-title">{q.q}</h1>
     {poll && <p className="lead" style={{ marginTop: -8 }}>정답 없는 투표예요. 점수엔 영향 없어요.</p>}
-    {q.music && <div className="music"><span className="eq"><i /><i /><i /><i /></span>진행자가 노래를 틀어요. 잘 들어 보세요!</div>}
+    {q.music && (view.song_phone ? <PhoneSong view={view} /> : <div className="music"><span className="eq"><i /><i /><i /><i /></span>빔에서 노래가 나와요. 잘 들어 보세요!</div>)}
     {q.type === 'survey' && <p className="rule-hint"><Vote size={16} />다수결! 가장 많은 사람이 고른 답이 정답이에요</p>}
     {q.type === 'minority' && <p className="rule-hint"><Vote size={16} />소수결! 가장 적은 사람이 고른 답이 정답이에요</p>}
     <div className="qimg-wrap"><QImage q={q} left={left} /></div>

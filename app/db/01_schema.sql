@@ -185,6 +185,8 @@ alter table hq_state add column if not exists prize_id int;
 alter table hq_state add column if not exists roulette jsonb;
 -- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
 alter table hq_state add column if not exists awards jsonb not null default '[]';
+-- 노래 문제: 올린 음원을 각자 폰에서 틀지(true) 빔에서만 틀지(false)
+alter table hq_state add column if not exists song_phone boolean not null default true;
 alter table hq_state add column if not exists roulette_done uuid[] not null default '{}';   -- 지금 무대에 올린 경품
 
 -- Realtime: hq_state 한 행만 구독하면 된다.
