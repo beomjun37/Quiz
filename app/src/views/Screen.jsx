@@ -45,9 +45,21 @@ function SfxChip() {
     {on ? <Volume2 size={16} /> : <VolumeX size={16} />}효과음 {on ? '켬' : '끔'}</button>
 }
 
-// 단계가 바뀔 때 빔에서 나는 효과음(문제 시작·정답 공개·베팅·마무리·입장)
-function ScreenSfx({ view }) {
+// 단계가 바뀔 때 빔에서 나는 효과음(문제 시작·마지막 5초 째깍·땡·정답 공개·베팅·마무리·입장)
+// 연습 모드(#/sim)에서도 같은 소리를 낸다.
+export function ScreenSfx({ view }) {
   const prev = useRef(null)
+  const left = useCountdown(view.phase === 'q' ? view.q_started_at : null, view.question?.limit_sec ?? 15)
+  const lastSec = useRef(null)
+  useEffect(() => {
+    if (view.phase !== 'q') { lastSec.current = null; return }
+    const s = Math.ceil(left)
+    if (lastSec.current != null && s !== lastSec.current) {
+      if (s <= 5 && s > 0) fx.clock(s <= 3)
+      else if (s === 0 && lastSec.current > 0) fx.timeUp()
+    }
+    lastSec.current = s
+  }, [Math.ceil(left), view.phase]) // eslint-disable-line
   useEffect(() => {
     const p = prev.current
     prev.current = { phase: view.phase, qi: view.qi, players: view.players }
@@ -115,16 +127,6 @@ function QBoard({ view }) {
   const left = useCountdown(view.q_started_at, q.limit_sec)
   const revealed = view.phase === 'answer'
   // 초성 퀴즈는 참가자 폰처럼 보기를 5초 늦게 보여 준다
-  const lastSec = useRef(null)
-  useEffect(() => {
-    if (revealed) { lastSec.current = null; return }
-    const s = Math.ceil(left)
-    if (lastSec.current != null && s !== lastSec.current) {
-      if (s <= 5 && s > 0) fx.clock(s <= 3)
-      else if (s === 0 && lastSec.current > 0) fx.timeUp()
-    }
-    lastSec.current = s
-  }, [Math.ceil(left), revealed]) // eslint-disable-line
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
   // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)

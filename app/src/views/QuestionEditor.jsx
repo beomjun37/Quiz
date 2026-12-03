@@ -163,7 +163,6 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
             {LIMITS.map((s) => <option key={s} value={s}>{s}초</option>)}</select></label>
           <label>사진 연출 <select value={e.reveal.split('@')[0]} onChange={(ev) => edit(i, { reveal: ev.target.value })}>
             <option value="">그대로</option><option value="zoom">확대 → 점점 작게</option><option value="blur">흐림 → 점점 선명</option><option value="pixel">모자이크 → 점점 선명</option><option value="silhouette">그림자 → 원본</option></select></label>
-          <label title="랜덤 세트를 다시 만들어도 이 문제는 남아요"><input type="checkbox" checked={e.pinned} onChange={(ev) => edit(i, { pinned: ev.target.checked })} /> 고정</label>
           {e.type !== 'poll' && <label><input type="checkbox" checked={e.is_bet} onChange={(ev) => edit(i, { is_bet: ev.target.checked })} /> 베팅 문제</label>}
           {!dirty && <label className="qe-img"><ImagePlus size={16} /> {images.includes(i) ? '사진 바꾸기' : '사진 붙이기'}
             <input type="file" accept="image/*" hidden onChange={(ev) => { onImage(i, ev.target.files?.[0]); ev.target.value = '' }} /></label>}

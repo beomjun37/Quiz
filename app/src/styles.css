@@ -958,3 +958,12 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
 .sfx-chip.off { opacity: 0.6; }
 .dm-ctrl .dm-sound { width: auto; padding: 0 14px; display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 14px; color: var(--mute); }
 .dm-ctrl .dm-sound.on { color: var(--soju); }
+/* 문제 바꾸기: 아래 고정 버튼이 목록 글자와 겹치지 않게 불투명 바탕 + 위 경계선 */
+.bank-cta { background: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; margin-top: 8px; }
+.bank { padding-bottom: 4px; }
+.nb-photo { display: grid; gap: 8px; }
+.nb-photo > label:not(.nb-pick) { display: grid; gap: 4px; font-size: 13px; color: var(--mute); }
+.nb-pick { display: grid; place-items: center; min-height: 140px; border-radius: 12px; border: 1.5px dashed var(--line); background: var(--ink-2); cursor: pointer; overflow: hidden; }
+.nb-pick span { display: inline-flex; gap: 8px; align-items: center; color: var(--beer); font-weight: 700; }
+.nb-pick img { width: 100%; max-height: 220px; object-fit: contain; display: block; }
+.new-bank textarea, .new-bank input { font-family: inherit; }

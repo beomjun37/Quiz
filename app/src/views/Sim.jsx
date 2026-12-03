@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Square } from 'lucide-react'
 import Phone from './Phone'
+import { useView } from '../lib/useView'
+import { ScreenSfx } from './Screen'
 import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { errText } from '../lib/ui'
@@ -48,7 +50,7 @@ export default function Sim() {
     <button className="primary" disabled={busy || !pin} onClick={start}><Play size={22} />{busy ? '준비 중…' : '연습 시작'}</button>
   </div>
 
-  return <><ConfirmHost /><SimDriver admin={admin} /><Phone /></>
+  return <><ConfirmHost /><SimDriver admin={admin} /><SimSfx /><Phone /></>
 }
 
 // 자동 진행: 1초마다 상태를 보고 다음 단계로 넘긴다
@@ -124,4 +126,10 @@ function SimDriver({ admin }) {
       location.hash = '#/admin'; location.reload()
     }} aria-label="연습 끝내기"><Square size={16} />끝내기</button>
   </div>
+}
+
+// 연습 모드에서도 빔 효과음(문제 시작·째깍·땡·정답 공개 등)을 폰으로 들려준다
+function SimSfx() {
+  const { view } = useView(null, 1500)
+  return view ? <ScreenSfx view={view} /> : null
 }
