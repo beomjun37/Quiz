@@ -8,7 +8,7 @@ const CHAPTERS = [
   { name: '퀴즈 본게임', time: '약 20분', icon: Clock, desc: '16문제 내외 + 마지막 올인 베팅' },
   { name: '퀴즈 시상', time: '3분', icon: Trophy, desc: '5등 → 1등 순서로 선물과 함께 공개' },
   { name: '랜덤 경품 추첨', time: '5분', icon: Gift, desc: '8명 · 입장한 사람 중 퀴즈 수상자 제외' },
-  { name: '마무리', time: '', icon: Sparkles, desc: '참가상(전원) · 보너스 룰렛 · 감사 인사' },
+  { name: '마무리', time: '', icon: Sparkles, desc: '감사 인사 · 참가상(전원) 전달' },
 ]
 // 12/9 송년 행사 경품 구성(금액은 부가세 포함, 품목은 재고에 따라 바뀔 수 있음)
 const QUIZ = [10, 8, 6, 5, 3]
