@@ -7,10 +7,14 @@ const CHAPTERS = [
   { name: '입장 · 연습', time: '5분', icon: Users, desc: 'QR 찍고 닉네임만 · 연습 3문제(점수 없음)' },
   { name: '퀴즈 본게임', time: '약 20분', icon: Clock, desc: '16문제 내외 + 마지막 올인 베팅' },
   { name: '퀴즈 시상', time: '3분', icon: Trophy, desc: '5등 → 1등 순서로 선물과 함께 공개' },
-  { name: '랜덤 경품 추첨', time: '5분', icon: Gift, desc: '입장한 사람 중 시상자 빼고 · 중복 당첨 없음' },
-  { name: '마무리', time: '', icon: Sparkles, desc: '보너스 룰렛 · 감사 인사' },
+  { name: '랜덤 경품 추첨', time: '5분', icon: Gift, desc: '8명 · 입장한 사람 중 퀴즈 수상자 제외' },
+  { name: '마무리', time: '', icon: Sparkles, desc: '참가상(전원) · 보너스 룰렛 · 감사 인사' },
 ]
-const PRIZES = [['10만원', 1], ['6만원', 2], ['5만원', 3], ['4만원', 3]]
+// 12/9 송년 행사 경품 구성(금액은 부가세 포함, 품목은 재고에 따라 바뀔 수 있음)
+const QUIZ = [10, 8, 6, 5, 3]
+const DRAW = [[10, 1], [6, 2], [5, 3], [4, 2]]   // 추첨 1등~4등: [금액(만원), 인원]
+const PEOPLE = 62, LIMIT = 142
+const sumQuiz = QUIZ.reduce((a, b) => a + b, 0), sumDraw = DRAW.reduce((a, [m, n]) => a + m * n, 0), nDraw = DRAW.reduce((a, [, n]) => a + n, 0)
 const won = (n) => `${n}만원`
 
 function useScale(ref, w) {
@@ -52,16 +56,15 @@ export default function Demo() {
   const src = useMemo(() => ({ tv: `${base}#/screen?demo&step=0`, ph: `${base}#/?demo&step=0` }), [base])
   const onFrame = (f) => { frames.current.add(f); setTimeout(() => send(step, f), 50) }
   const chapterStart = (c) => steps.findIndex((s) => s.chapter === c)
-  const awards = steps.find((s) => s.screen?.awards?.length)?.screen.awards ?? []
   const go = (i) => setStep(Math.max(0, Math.min(steps.length - 1, i)))
 
   return <div className="demo">
     <header className="dm-hero">
       <span className="dm-kicker">한잔 퀴즈 · CA 공유용 데모</span>
       <h1>부서 송년회 진행, 한눈에 보기</h1>
-      <p>70명이 각자 폰으로 참여하는 실시간 퀴즈 → 1~5등 시상 → 랜덤 경품 추첨까지. 아래 화면은 실제 앱을 녹화해 그대로 재생한 거예요. 눌러도 실제 게임에는 영향이 없어요.</p>
+      <p>{PEOPLE}명이 각자 폰으로 참여하는 실시간 퀴즈 → 1~5등 시상 → 랜덤 경품 추첨까지. 아래 화면은 실제 앱을 녹화해 그대로 재생한 거예요. 눌러도 실제 게임에는 영향이 없어요.</p>
       <div className="dm-stats">
-        <span><b>약 30분</b>전체 진행</span><span><b>~70명</b>폰으로 참여</span><span><b>5명</b>퀴즈 시상</span><span><b>9명</b>랜덤 경품</span>
+        <span><b>12/9 (수)</b>송년 행사</span><span><b>{PEOPLE}명</b>폰으로 참여</span><span><b>5명</b>퀴즈 시상</span><span><b>{nDraw}명</b>랜덤 추첨</span><span><b>{PEOPLE}명</b>참가상 전원</span>
       </div>
     </header>
 
@@ -108,23 +111,37 @@ export default function Demo() {
 
     <section className="dm-cards">
       <div className="dm-card">
-        <h2><Trophy size={20} />퀴즈 시상 <small>선물은 예시 · 진행자 설정에서 바꿔요</small></h2>
-        <ol className="dm-awards">{awards.map((g, i) => <li key={i}><b className="num">{i + 1}등</b><span>{g}</span></li>)}</ol>
+        <h2><Trophy size={20} />퀴즈 시상 <small>개인전 상위 5명</small></h2>
+        <table className="dm-table">
+          <tbody>{QUIZ.map((m, i) => <tr key={i}><td><b className="dm-rk">{i + 1}등</b></td><td className="num">{won(m)} × 1</td><td className="num">{won(m)}</td></tr>)}</tbody>
+          <tfoot><tr><td>소계</td><td className="num">5명</td><td className="num">{won(sumQuiz)}</td></tr></tfoot>
+        </table>
         <p className="dm-note">최종 순위 화면에서 선물을 먼저 보여 주고, 5등부터 1등까지 이름을 한 명씩 공개해요.</p>
       </div>
       <div className="dm-card">
-        <h2><Gift size={20} />랜덤 경품 추첨 <small>금액별 인원 설정 가능</small></h2>
+        <h2><Gift size={20} />랜덤 추첨 <small>앱 추첨 · {nDraw}명</small></h2>
         <table className="dm-table">
-          <thead><tr><th>경품</th><th>인원</th><th>합계</th></tr></thead>
-          <tbody>{PRIZES.map(([p, n]) => <tr key={p}><td>{p}</td><td className="num">{n}명</td><td className="num">{won(parseInt(p, 10) * n)}</td></tr>)}</tbody>
-          <tfoot><tr><td>합계</td><td className="num">{PRIZES.reduce((a, [, n]) => a + n, 0)}명</td><td className="num">{won(PRIZES.reduce((a, [p, n]) => a + parseInt(p, 10) * n, 0))}</td></tr></tfoot>
+          <tbody>{DRAW.map(([m, n], i) => <tr key={i}><td><b className="dm-rk">{i + 1}등</b></td><td className="num">{won(m)} × {n}</td><td className="num">{won(m * n)}</td></tr>)}</tbody>
+          <tfoot><tr><td>소계</td><td className="num">{nDraw}명</td><td className="num">{won(sumDraw)}</td></tr></tfoot>
         </table>
         <ul className="dm-rules">
-          <li>대상: <b>오늘 입장한 사람</b> 중 퀴즈 시상자(1~5등) 제외</li>
+          <li>대상: <b>오늘 입장한 사람</b> 중 퀴즈 수상자(1~5등) 제외</li>
           <li>한 사람은 한 번만 당첨 (중복 없음)</li>
-          <li>추첨 순서: 4만원 → 5만원 → 6만원 → <b>10만원</b> (큰 경품을 마지막에)</li>
+          <li>추첨 순서: 4등 → 3등 → 2등 → <b>1등(10만원)</b>, 큰 경품은 마지막에</li>
           <li>당첨자가 자리에 없으면 그 경품만 다시 뽑기</li>
         </ul>
+      </div>
+      <div className="dm-card">
+        <h2><Sparkles size={20} />경품 총괄 <small>부가세 포함 · 품목은 예시</small></h2>
+        <table className="dm-table">
+          <tbody>
+            <tr><td>참가상 (전원)</td><td className="num">1만원대 × {PEOPLE}</td><td className="num">{won(PEOPLE)}</td></tr>
+            <tr><td>퀴즈 시상</td><td className="num">5명</td><td className="num">{won(sumQuiz)}</td></tr>
+            <tr><td>랜덤 추첨</td><td className="num">{nDraw}명</td><td className="num">{won(sumDraw)}</td></tr>
+          </tbody>
+          <tfoot><tr><td>총액</td><td /><td className="num">{won(PEOPLE + sumQuiz + sumDraw)}</td></tr></tfoot>
+        </table>
+        <p className="dm-note">선물 한도 {won(LIMIT)} · 남는 금액 {won(LIMIT - PEOPLE - sumQuiz - sumDraw)}. 품목은 재고에 따라 바뀔 수 있어요.</p>
       </div>
       <div className="dm-card">
         <h2><Target size={20} />준비물 · 진행 팁</h2>
