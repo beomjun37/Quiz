@@ -953,3 +953,8 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
 }
 .dm-cards { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
 .dm-rk { color: var(--beer); }
+.sfx-chip { position: fixed; left: 14px; bottom: 14px; z-index: 30; display: inline-flex; gap: 6px; align-items: center; padding: 7px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: var(--mute); font-size: 14px; font-weight: 700; }
+.sfx-chip.big { padding: 12px 20px; font-size: 18px; background: var(--beer); color: #1a1200; box-shadow: 0 8px 30px rgb(255 181 71 / 0.35); animation: blink 1.6s ease-in-out infinite; }
+.sfx-chip.off { opacity: 0.6; }
+.dm-ctrl .dm-sound { width: auto; padding: 0 14px; display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 14px; color: var(--mute); }
+.dm-ctrl .dm-sound.on { color: var(--soju); }

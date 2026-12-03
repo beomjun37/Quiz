@@ -3,6 +3,7 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { parseYouTube } from '../lib/ui'
 import { loadYT } from '../lib/ytplayer'
+import { unlockAudio } from '../lib/fx'
 
 const KEY = 'hq-screen-pin'
 const PLAY_SEC = 20   // 문제가 열리면 시작 지점부터 20초
@@ -27,6 +28,7 @@ export default function ScreenSong({ view }) {
     if (!r?.ok) return alert('PIN이 맞지 않아요')
     try { sessionStorage.setItem(KEY, p) } catch { /* noop */ }
     new Audio().play().catch(() => {})       // 이 클릭으로 소리 재생 허락 받기
+    unlockAudio()
     setPin(p)
   }
 

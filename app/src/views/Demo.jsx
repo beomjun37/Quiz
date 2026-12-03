@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, Monitor, Smartphone, Gift, Trophy, Clock, Users, Sparkles, Target } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, Monitor, Smartphone, Gift, Trophy, Clock, Users, Sparkles, Target, Volume2, VolumeX } from 'lucide-react'
 import { loadDemo } from '../lib/demo'
 
 // CA 공유용 데모: 부서 송년회 진행을 한눈에. 실제 서버와 분리된 녹화본(demo.json)을 빔·폰 화면 그대로 재생한다.
@@ -41,6 +41,16 @@ export default function Demo() {
   const [step, setStep] = useState(0)
   const [play, setPlay] = useState(true)
   const [mobileTab, setMobileTab] = useState('tv')
+  const [sound, setSound] = useState(false)
+  // 소리: 데모 안의 빔 화면이 이 페이지의 오디오로 효과음을 낸다(브라우저 정책상 한 번 눌러야 켜짐)
+  function toggleSound() {
+    try {
+      window.__hqAudio ??= { ctx: new (window.AudioContext || window.webkitAudioContext)(), on: false }
+      const a = window.__hqAudio
+      if (a.ctx.state === 'suspended') a.ctx.resume()
+      a.on = !sound; setSound(!sound)
+    } catch { /* 미지원 */ }
+  }
   const frames = useRef(new Set())
   useEffect(() => { document.title = '송년회 진행 미리보기 · 한잔 퀴즈'; loadDemo().then(setData) }, [])
   const steps = data?.steps ?? []
@@ -103,6 +113,7 @@ export default function Demo() {
           <button onClick={() => go(step - 1)} disabled={step === 0} aria-label="이전"><ChevronLeft size={22} /></button>
           <button className="dm-play" onClick={() => { if (!play && step === steps.length - 1) setStep(0); setPlay((p) => !p) }}>{play ? <><Pause size={18} />멈춤</> : <><Play size={18} />{step === steps.length - 1 ? '처음부터' : '자동 재생'}</>}</button>
           <button onClick={() => go(step + 1)} disabled={step === steps.length - 1} aria-label="다음"><ChevronRight size={22} /></button>
+          <button className={`dm-sound ${sound ? 'on' : ''}`} onClick={toggleSound} aria-pressed={sound}>{sound ? <><Volume2 size={18} />소리 켬</> : <><VolumeX size={18} />소리 켜기</>}</button>
         </div>
         <div className="dm-dots">{steps.map((s, i) => <button key={i} className={`${i === step ? 'on' : ''} ${i < step ? 'past' : ''}`} aria-label={`${i + 1}. ${s.title}`} title={s.title} onClick={() => go(i)} />)}</div>
       </div>}

@@ -40,10 +40,18 @@ export default function PrizeStage({ view, phone = false }) {
   const current = shown > 0 && !done ? winners[shown - 1] : null
   const meWon = winners.findIndex((w) => w.is_me)
   const iWonShown = meWon >= 0 && shown > meWon
-  // 소리: 섞일 때 두근두근, 공이 나올 때마다 띵, 내가 당첨되면 팡파르
+  // 소리(빔): 무대에 오르면 두근두근, 추첨 순간 추첨통 덜그럭, 공이 나올 때마다 뿅·띵, 다 나오면 박수
+  // 소리(폰): 내 공이 나올 때만 팡파르 + 진동(62대가 한꺼번에 울리지 않게)
   const last = useRef(0)
+  useEffect(() => { if (!phone && pz?.id && !pz.drawn_at) fx.heartbeat() }, [pz?.id]) // eslint-disable-line
+  useEffect(() => { if (!phone && pz?.drawn_at && el >= 0 && el < MIX - 300) fx.rattle((MIX - el) / 1000) }, [pz?.drawn_at]) // eslint-disable-line
   useEffect(() => {
-    if (shown > last.current) { (meWon === shown - 1 ? fx.fanfare : fx.correct)?.(); if (meWon === shown - 1) navigator.vibrate?.([80, 60, 80, 60, 300]) }
+    if (shown > last.current) {
+      const mine = meWon === shown - 1
+      if (phone) { if (mine) { fx.fanfare(); navigator.vibrate?.([80, 60, 80, 60, 300]) } }
+      else if (winners.length === 1) fx.bigFanfare()
+      else { fx.pop(); fx.ding(0.1); if (shown === winners.length) fx.applause(3, 0.6) }
+    }
     last.current = shown
   }, [shown]) // eslint-disable-line
   if (!pz) return null
@@ -81,10 +89,13 @@ export function AwardStage({ view, phone = false }) {
   const last = useRef(-1)
   const opened = Array.from({ length: awards.length }, (_, i) => el >= awardRevealAt(awards.length, i))
   const cnt = opened.filter(Boolean).length
+  // 소리(빔): 한 명 공개마다 뿅·띵, 2등 뒤 두구두구, 1등에 팡파르+박수 / 폰: 내 이름이 나올 때만
   useEffect(() => {
     if (last.current >= 0 && cnt > last.current) {
       const i = awards.length - cnt, p = view.ranking?.[i]
-      if (i === 0 || (phone && p?.is_me)) fx.fanfare?.(); else fx.correct?.()
+      if (phone) { if (p?.is_me) fx.fanfare() }
+      else if (i === 0) fx.bigFanfare()
+      else { fx.pop(); fx.ding(0.1); if (i === 1) fx.drumroll((AW_EACH + AW_LAST) / 1000 - 1.4, 1.2) }
     }
     last.current = cnt
   }, [cnt]) // eslint-disable-line
