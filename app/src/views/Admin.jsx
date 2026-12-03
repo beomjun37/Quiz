@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, X as Close } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -97,9 +97,9 @@ export default function Admin() {
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : 'Q1 문제 열기',
     answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
-    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: '행운상 추첨으로', draw: '마무리 화면으로', end: null,
+    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: '행운상 추첨으로', draw: '마무리 화면으로', end: null, prize: null,
   }[view.phase]
-  const phaseKo = { lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
+  const phaseKo = { prize: '경품 추첨', lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
   const base = location.href.split('#')[0]
 
   const undo = async () => {
@@ -125,6 +125,7 @@ export default function Admin() {
         {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
         {view.phase === 'end' && <EndControl view={view} run={run} busy={busy} admin={admin} />}
+        {['final', 'draw', 'end', 'prize'].includes(view.phase) && <PrizePanel admin={admin} view={view} setMsg={setMsg} />}
       </div>
       {view.phase === 'lobby' && <div className="group">
         <button className="row-btn" onClick={() => setQr(true)}><QrCode size={20} /><span>입장 QR 크게 보기</span><ChevronRight size={18} /></button>
@@ -891,5 +892,42 @@ function Notice({ msg, retry, onClose }) {
     <span>{msg}</span>
     {retry && <button onClick={retry}>다시 시도</button>}
     <button aria-label="닫기" onClick={onClose}><Close size={16} /></button>
+  </div>
+}
+
+// 경품 추첨(로또식): 경품 등록 → 무대에 올리기 → 추첨! → (자리에 없으면) 다시 뽑기
+function PrizePanel({ admin, view, setMsg }) {
+  const [list, setList] = useState([])
+  const [name, setName] = useState(''), [cnt, setCnt] = useState(1)
+  const [excludeTop, setExcludeTop] = useState(true)
+  const load = () => admin('prize_list').then(setList).catch(() => {})
+  useEffect(() => { load() }, [view.prize?.drawn_at, view.phase]) // eslint-disable-line
+  const cur = view.phase === 'prize' ? view.prize?.id : null
+  async function draw(p, redraw = false) {
+    if (redraw && !(await ask(`'${p.name}'을(를) 다시 뽑을까요?\n지난 당첨자는 다시 뽑히지 않아요(자리에 없을 때).`, { ok: '다시 뽑기' }))) return
+    try { await admin('prize_draw', { id: p.id, exclude_top: excludeTop, redraw }); load() } catch { /* 메시지 표시됨 */ }
+  }
+  return <div className="prize-panel">
+    <p className="group-label">🎁 경품 추첨</p>
+    <div className="group">
+      {list.map((p) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
+        <div className="pz-main"><b>{p.name}</b> <small className="num">{p.cnt}명</small>
+          {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
+        <div className="pz-btns">
+          {!p.drawn && cur !== p.id && <button className="ghost" onClick={() => admin('prize_show', { id: p.id }).then(load).catch(() => {})}>무대에</button>}
+          {!p.drawn && <button className="go" onClick={() => draw(p)}>추첨!</button>}
+          {p.drawn && <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
+          {!p.drawn && <button className="ghost" aria-label="경품 지우기" onClick={() => admin('prize_remove', { id: p.id }).then(load).catch(() => {})}><Trash2 size={15} /></button>}
+        </div>
+      </div>)}
+      {!list.length && <p className="lead" style={{ padding: '10px 16px', margin: 0, fontSize: 15 }}>경품을 먼저 등록해 주세요</p>}
+      <div className="pz-add">
+        <input value={name} placeholder="경품 이름 (예: 에어팟)" onChange={(e) => setName(e.target.value)} />
+        <select value={cnt} onChange={(e) => setCnt(+e.target.value)}>{[1, 2, 3, 4, 5, 10].map((n) => <option key={n} value={n}>{n}명</option>)}</select>
+        <button className="ghost" onClick={async () => { if (!name.trim()) return; try { await admin('prize_add', { name, cnt }); setName(''); setCnt(1); load() } catch { /* */ } }}><Plus size={16} /></button>
+      </div>
+      <button className="row-btn" onClick={() => setExcludeTop((v) => !v)}><Trophy size={20} /><span>퀴즈 1~3등 제외<small>이미 당첨된 사람은 항상 제외</small></span><i className={`ios-switch ${excludeTop ? 'on' : ''}`} /></button>
+    </div>
+    {view.phase === 'prize' && <button className="ghost" style={{ marginTop: 8 }} onClick={() => admin('prize_end').catch(() => {})}>추첨 끝 · 마무리 화면으로</button>}
   </div>
 }

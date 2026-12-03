@@ -7,6 +7,7 @@ import {
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
+import PrizeStage from './Prize'
 import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
@@ -70,6 +71,7 @@ export default function Phone() {
     final: <Final view={view} me={me} />,
     draw: <Draw view={view} />,
     end: <End view={view} me={me} />,
+    prize: <PrizeStage view={view} phone />,
   }[view.phase]
 
   return (

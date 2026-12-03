@@ -4,6 +4,7 @@ import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-re
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
+import PrizeStage from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
@@ -22,6 +23,7 @@ export default function Screen() {
     case 'final': return <Final view={view} />
     case 'draw': return <Draw view={view} />
     case 'end': return <End view={view} />
+    case 'prize': return <div className="screen"><PrizeStage view={view} /></div>
     default: return null
   } })()}</>
 }

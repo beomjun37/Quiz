@@ -208,6 +208,11 @@ begin
         from hq_players where active order by score desc, created_at limit 10) x),
     'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'is_me', id = p_player)), '[]') from hq_players where id = any(select unnest(winner_ids) from hq_draw where id = 1)),
     'lucky_all', case when s.phase in ('draw','end') then (select coalesce(jsonb_agg(name order by name), '[]') from hq_players where won) end,
+    'prize', case when s.phase = 'prize' then (select jsonb_build_object('id', pz.id, 'name', pz.name, 'cnt', pz.cnt, 'drawn_at', pz.drawn_at,
+        'idx', (select count(*) from hq_prizes x where (x.ord, x.id) <= (pz.ord, pz.id)), 'total', (select count(*) from hq_prizes),
+        'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
+        'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
+      from hq_prizes pz where pz.id = s.prize_id) end,
     'end_msg', s.end_msg, 'end_credits', case when s.phase = 'end' then s.end_credits end,
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
     'end_stats', case when s.phase = 'end' then jsonb_build_object(
@@ -460,6 +465,43 @@ begin
     where id = (p_arg->>'id')::int;
     return jsonb_build_object('ok', true);
 
+  -- ---------- 경품 추첨 ----------
+  elsif p_action = 'prize_list' then
+    return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'cnt', p.cnt, 'drawn', p.drawn_at is not null,
+              'winners', (select coalesce(jsonb_agg(pl.name), '[]') from hq_players pl where pl.id = any(p.winners))) order by p.ord, p.id), '[]') from hq_prizes p);
+
+  elsif p_action = 'prize_add' then                 -- {"name":"에어팟","cnt":2}
+    if coalesce(trim(p_arg->>'name'), '') = '' then raise exception 'BAD_QUESTION'; end if;
+    insert into hq_prizes (ord, name, cnt) values (coalesce((select max(ord) + 1 from hq_prizes), 0), trim(p_arg->>'name'), least(greatest(coalesce((p_arg->>'cnt')::int, 1), 1), 20));
+    return jsonb_build_object('ok', true);
+
+  elsif p_action = 'prize_remove' then
+    delete from hq_prizes where id = (p_arg->>'id')::int;
+    return jsonb_build_object('ok', true);
+
+  elsif p_action = 'prize_show' then                -- 무대에 올리기(아직 안 뽑음): 두근두근 대기 화면
+    update hq_state set phase = 'prize', prize_id = (p_arg->>'id')::int, updated_at = now() where id = 1;
+
+  elsif p_action = 'prize_draw' then                -- {"id":1, "exclude_top":true, "redraw":false}
+    if exists (select 1 from hq_prizes where id = (p_arg->>'id')::int and drawn_at is not null) and not coalesce((p_arg->>'redraw')::boolean, false) then
+      update hq_state set phase = 'prize', prize_id = (p_arg->>'id')::int where id = 1;
+      return jsonb_build_object('ok', true, 'skipped', true);   -- 재전송·연타
+    end if;
+    -- 다시 뽑기: 지난 당첨자는 won 그대로 두어 다시 안 뽑힌다(자리에 없던 사람 제외 효과)
+    update hq_prizes p set drawn_at = now(), winners = coalesce((select array_agg(id) from (
+        select id from (select id, won, is_bot, row_number() over (order by score desc, created_at) rk from hq_players) r
+        where not r.won
+          and (not coalesce((p_arg->>'exclude_top')::boolean, true) or r.rk > 3)
+          and (not r.is_bot or not exists (select 1 from hq_players where not is_bot))   -- 실제 참가자가 있으면 가상 참가자는 빼고
+        order by random() limit p.cnt) z), '{}')
+    where p.id = (p_arg->>'id')::int;
+    update hq_players set won = true where id = any(select unnest(winners) from hq_prizes where id = (p_arg->>'id')::int);
+    update hq_state set phase = 'prize', prize_id = (p_arg->>'id')::int, updated_at = now() where id = 1;
+    if (select cardinality(winners) from hq_prizes where id = (p_arg->>'id')::int) = 0 then raise exception 'NO_CANDIDATE'; end if;
+
+  elsif p_action = 'prize_end' then                 -- 추첨 무대 닫고 마무리 화면으로
+    update hq_state set phase = 'end', updated_at = now() where id = 1;
+
   elsif p_action = 'goto' then                      -- 연습용: 원하는 문제로 바로 이동(그 문제부터 답안·카드를 지우고 새로 연다)
     n := least(greatest((p_arg->>'qi')::int, 0), (select count(*) from hq_questions) - 1);
     delete from hq_answers where qi >= n;
@@ -534,6 +576,7 @@ begin
     update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, updated_at = now() where id = 1;
     update hq_draw set winner_ids = '{}' where id = 1;
     update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');  -- 지난 판에 정해진 다수결·소수결 정답 지우기
+    update hq_prizes set winners = '{}', drawn_at = null where true;   -- 경품 목록은 남기고 당첨 기록만
     delete from hq_reactions where true;
 
   elsif p_action = 'reset' then                     -- 새 게임 / 행사 후 개인정보 삭제
@@ -541,6 +584,7 @@ begin
     update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, updated_at = now() where id = 1;
     update hq_draw set winner_ids = '{}' where id = 1;
     update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');  -- 지난 판에 정해진 다수결·소수결 정답 지우기
+    update hq_prizes set winners = '{}', drawn_at = null where true;   -- 경품 목록은 남기고 당첨 기록만
     delete from hq_reactions where true;
 
   elsif p_action = 'current' then                   -- 진행자 전용: 지금 문제와 다음 문제의 정답·해설·멘트 (참가자에겐 공개 전까지 안 내려간다)
