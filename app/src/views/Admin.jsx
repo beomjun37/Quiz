@@ -126,7 +126,7 @@ export default function Admin() {
         {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
         {view.phase === 'end' && <EndControl view={view} run={run} busy={busy} admin={admin} />}
-        {view.phase === 'prize' && <PrizePanel admin={admin} view={view} setMsg={setMsg} />}
+        {view.phase === 'prize' && <PrizePanel admin={admin} view={view} />}
         {view.phase === 'final' && view.use_prize && !view.prize_n && <p className="lead" style={{ fontSize: 15 }}>랜덤 경품이 아직 없어요. 설정 → 게임 끝나고에서 경품을 넣으면 추첨할 수 있어요.</p>}
       </div>
       {view.phase === 'lobby' && <div className="group">
@@ -1025,7 +1025,7 @@ function FlowExtras({ admin, view, setMsg, open: open0 = false }) {
         <span>선물 · 경품 정하기<small>등수별 선물, 경품 이름과 인원</small></span><ChevronRight size={18} style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }} /></button>}
     </div>
     {open && view.use_awards && <AwardsEditor admin={admin} view={view} />}
-    {open && view.use_prize && <PrizePanel admin={admin} view={view} setMsg={setMsg} setup />}
+    {open && view.use_prize && <PrizePanel admin={admin} view={view} setup />}
   </>
 }
 
@@ -1050,38 +1050,47 @@ function AwardsEditor({ admin, view }) {
   </div>
 }
 
-// 경품 추첨(로또식): 경품 등록 → 무대에 올리기 → 추첨! → (자리에 없으면) 다시 뽑기
-function PrizePanel({ admin, view, setMsg, setup = false }) {
+// 경품 추첨(로또식)
+//  - 정하기(setup): 경품 이름·인원을 바로 고친다(자동 저장). 행사가 끝나도 목록은 남아서 다음엔 고치기만.
+//  - 진행(prize 단계): 위에서부터 '추첨!' → 자리에 없으면 '다시 뽑기'
+//  - 추첨 대상: 입장한 사람 전원 − 퀴즈 시상자(설정한 시상 등수만큼) − 이미 당첨된 사람
+function PrizePanel({ admin, view, setup = false }) {
   const [list, setList] = useState([])
-  const [name, setName] = useState(''), [cnt, setCnt] = useState(1)
-  const [excludeTop, setExcludeTop] = useState(true)
   const load = () => admin('prize_list').then(setList).catch(() => {})
   useEffect(() => { load() }, [view.prize?.drawn_at, view.phase]) // eslint-disable-line
   const cur = view.phase === 'prize' ? view.prize?.id : null
+  const excl = view.use_awards ? (view.awards_list?.length || 3) : 0
+  const people = list.reduce((n, p) => n + p.cnt, 0)
+  const save = (p, patch) => { setList((l) => l.map((x) => (x.id === p.id ? { ...x, ...patch } : x))); admin('prize_update', { id: p.id, ...patch }).catch(() => {}) }
   async function draw(p, redraw = false) {
     if (redraw && !(await ask(`'${p.name}'을(를) 다시 뽑을까요?\n지난 당첨자는 다시 뽑히지 않아요(자리에 없을 때).`, { ok: '다시 뽑기' }))) return
-    try { await admin('prize_draw', { id: p.id, exclude_top: excludeTop, redraw }); load() } catch { /* 메시지 표시됨 */ }
+    try { await admin('prize_draw', { id: p.id, redraw }); load() } catch { /* 메시지 표시됨 */ }
   }
-  return <div className="prize-panel">
-    <p className="group-label">🎁 랜덤 경품 추첨 {setup && <small>위에서부터 차례로 추첨 · 작은 경품부터 추천</small>}</p>
+  const rule = `입장한 사람 전원${excl ? ` · 퀴즈 시상 ${excl}명 제외` : ''} · 한 사람은 한 번만`
+  if (!setup) return <div className="prize-panel">
+    <p className="group-label">🎁 랜덤 경품 추첨 <small>{rule}</small></p>
     <div className="group">
       {list.map((p) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
         <div className="pz-main"><b>{p.name}</b> <small className="num">{p.cnt}명</small>
           {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
         <div className="pz-btns">
-          {!setup && !p.drawn && cur !== p.id && <button className="ghost" onClick={() => admin('prize_show', { id: p.id }).then(load).catch(() => {})}>무대에</button>}
-          {!setup && !p.drawn && <button className="go" onClick={() => draw(p)}>추첨!</button>}
-          {!setup && p.drawn && <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
-          {!p.drawn && <button className="ghost" aria-label="경품 지우기" onClick={() => admin('prize_remove', { id: p.id }).then(load).catch(() => {})}><Trash2 size={15} /></button>}
+          {!p.drawn ? <button className="go" onClick={() => draw(p)}>추첨!</button> : <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
         </div>
       </div>)}
-      {!list.length && <p className="lead" style={{ padding: '10px 16px', margin: 0, fontSize: 15 }}>경품을 먼저 등록해 주세요</p>}
-      <div className="pz-add">
-        <input value={name} placeholder="경품 이름 (예: 에어팟)" onChange={(e) => setName(e.target.value)} />
-        <select value={cnt} onChange={(e) => setCnt(+e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20].map((n) => <option key={n} value={n}>{n}명</option>)}</select>
-        <button className="ghost" onClick={async () => { if (!name.trim()) return; try { await admin('prize_add', { name, cnt }); setName(''); setCnt(1); load() } catch { /* */ } }}><Plus size={16} /></button>
-      </div>
-      <button className="row-btn" onClick={() => setExcludeTop((v) => !v)}><Trophy size={20} /><span>퀴즈 시상자(1~{view.awards?.length || 3}등) 제외<small>이미 당첨된 사람은 항상 제외 · 입장한 사람만</small></span><i className={`ios-switch ${excludeTop ? 'on' : ''}`} /></button>
     </div>
+  </div>
+  return <div className="prize-panel">
+    <p className="group-label">🎁 랜덤 경품 <small>모두 {people}명 · 위에서부터 차례로 추첨</small></p>
+    <div className="group pz-edit">
+      {list.map((p) => <div key={p.id} className="pz-edit-row">
+        <input defaultValue={p.name} maxLength={30} disabled={p.drawn} aria-label="경품 이름" onBlur={(e) => e.target.value.trim() && e.target.value !== p.name && save(p, { name: e.target.value })} />
+        <div className="stepper sm"><button type="button" disabled={p.drawn || p.cnt <= 1} aria-label="인원 줄이기" onClick={() => save(p, { cnt: p.cnt - 1 })}>−</button>
+          <b className="num">{p.cnt}명</b><button type="button" disabled={p.drawn || p.cnt >= 20} aria-label="인원 늘리기" onClick={() => save(p, { cnt: p.cnt + 1 })}>+</button></div>
+        {p.drawn ? <small className="pz-win">추첨됨</small> : <button type="button" className="icon-del" aria-label="경품 지우기" onClick={() => admin('prize_remove', { id: p.id }).then(load).catch(() => {})}><Trash2 size={16} /></button>}
+      </div>)}
+      <button type="button" className="row-btn pz-add-row" onClick={() => admin('prize_add', { name: `경품 ${list.length + 1}`, cnt: 1 }).then(load).catch(() => {})}><Plus size={20} /><span>경품 추가</span></button>
+    </div>
+    <p className="pz-rule">{rule}</p>
+    {list.some((p) => p.drawn) && <button type="button" className="ghost" style={{ marginTop: 6 }} onClick={async () => (await ask('추첨 결과를 지울까요?\n경품 목록은 그대로 남아요.', { ok: '지우기' })) && admin('prize_reset').then(load).catch(() => {})}>추첨 결과 지우기 (다음 행사용)</button>}
   </div>
 }

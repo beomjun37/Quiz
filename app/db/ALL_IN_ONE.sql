@@ -760,6 +760,18 @@ begin
     insert into hq_prizes (ord, name, cnt) values (coalesce((select max(ord) + 1 from hq_prizes), 0), trim(p_arg->>'name'), least(greatest(coalesce((p_arg->>'cnt')::int, 1), 1), 20));
     return jsonb_build_object('ok', true);
 
+  elsif p_action = 'prize_update' then              -- {"id":1,"name":"5만원 경품","cnt":3} 아직 안 뽑은 경품만
+    update hq_prizes set name = coalesce(nullif(left(trim(p_arg->>'name'), 30), ''), name),
+                         cnt = least(greatest(coalesce((p_arg->>'cnt')::int, cnt), 1), 20)
+     where id = (p_arg->>'id')::int and drawn_at is null;
+    return jsonb_build_object('ok', true);
+
+  elsif p_action = 'prize_reset' then               -- 추첨 결과만 지우기(경품 목록은 그대로) → 다음 행사에 다시 쓴다
+    update hq_prizes set winners = '{}', drawn_at = null where true;
+    update hq_players set won = false where true;
+    if s.phase = 'prize' then update hq_state set updated_at = now() where id = 1; end if;
+    return jsonb_build_object('ok', true);
+
   elsif p_action = 'prize_remove' then
     delete from hq_prizes where id = (p_arg->>'id')::int;
     return jsonb_build_object('ok', true);
@@ -777,7 +789,8 @@ begin
         select id from (select id, won, is_bot, row_number() over (order by active desc, score desc, created_at) rk from hq_players) r
         where not r.won
           -- 퀴즈 시상자(1~N등, 시상 목록이 없으면 1~3등)는 랜덤 경품에서 뺀다
-          and (not coalesce((p_arg->>'exclude_top')::boolean, true) or r.rk > case when s.use_awards then coalesce(nullif(jsonb_array_length(s.awards), 0), 3) else 3 end)
+          -- 퀴즈 시상을 받은 사람(시상 등수만큼, 선물 미정이면 시상대 1~3등)은 빼고. 시상을 안 하면 아무도 안 뺀다
+          and r.rk > case when not s.use_awards then 0 else coalesce(nullif(jsonb_array_length(s.awards), 0), 3) end
           and (not r.is_bot or not exists (select 1 from hq_players where not is_bot))   -- 실제 참가자가 있으면 가상 참가자는 빼고
         order by random() limit p.cnt) z), '{}')
     where p.id = (p_arg->>'id')::int;
