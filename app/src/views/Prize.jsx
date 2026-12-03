@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Gift, Sparkles } from 'lucide-react'
 import { serverNow } from '../lib/clock'
 import { fx } from '../lib/fx'
+import { GiftImg } from '../lib/gift'
 
 // 경품 추첨 연출(빔·폰 공통). 당첨자는 서버가 이미 뽑아 두었고, 화면은 서버 시각 기준으로 같은 타이밍에 보여 준다.
 //   0 ~ MIX초: 추첨통 속 이름 공이 빠르게 섞인다
@@ -58,14 +59,17 @@ export default function PrizeStage({ view, phone = false }) {
 
   if (phone && iWonShown) return <div className="prize-win">
     <div className="pw-badge"><Sparkles size={20} />당첨!</div>
-    <Gift size={64} />
+    {pz.img ? <GiftImg k={`p:${pz.id}`} ver={pz.img} className="pw-img" alt={pz.name} /> : <Gift size={64} />}
     <h1>{pz.name}</h1>
     <p>축하해요! 앞으로 나와 주세요 🎉</p>
   </div>
 
   return <div className={`prize-stage ${phone ? 'phone' : ''}`}>
     <div className="ps-head"><Gift size={phone ? 20 : 30} /><span>경품 추첨 {pz.total > 1 ? `${pz.idx} / ${pz.total}` : ''}</span></div>
-    <h1 className="ps-name">{pz.name} <small>{pz.cnt}명</small></h1>
+    <div className={`ps-title ${pz.img ? 'has-img' : ''}`}>
+      {pz.img && <GiftImg k={`p:${pz.id}`} ver={pz.img} className="ps-img" alt={pz.name} />}
+      <h1 className="ps-name">{pz.name} <small>{pz.cnt}명</small></h1>
+    </div>
     <div className="ps-body">
       {!done && <Drum names={pz.pool} mixing={pz.drawn_at && el < MIX + winners.length * EACH} size={phone ? 220 : 380} />}
       {!pz.drawn_at && <p className="ps-wait">두근두근… 곧 추첨합니다</p>}
@@ -108,12 +112,12 @@ export function AwardStage({ view, phone = false }) {
       const p = view.ranking?.[i], on = opened[i]
       return <div key={i} className={`aw-row r${i + 1} ${on ? 'on' : ''} ${i === 0 && drum ? 'drum' : ''} ${on && p?.is_me ? 'me' : ''}`}>
         <span className="aw-rank num">{i + 1}<small>등</small></span>
-        <span className="aw-gift"><Gift size={phone ? 15 : 22} />{gift}</span>
+        <span className="aw-gift">{view.awards_img?.[i] ? <GiftImg k={`a:${i + 1}`} ver={view.awards_img[i]} className="aw-img" alt={gift} /> : <Gift size={phone ? 15 : 22} />}{gift}</span>
         <span className="aw-name">{on ? (p?.name ?? '—') : i === 0 && drum ? '두구두구…' : '?'}</span>
         {!phone && <span className="aw-score num">{on && p ? `${p.score.toLocaleString('ko-KR')}점` : ''}</span>}
       </div>
     })}</div>
-    {phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>선물: {awards[mine]} · 앞으로 나와 주세요</span></div>}
+    {phone && mine >= 0 && opened[mine] && <div className="aw-mine">{view.awards_img?.[mine] && <GiftImg k={`a:${mine + 1}`} ver={view.awards_img[mine]} className="aw-mine-img" alt={awards[mine]} />}<b>{mine + 1}등 축하해요! 🎉</b><span>선물: {awards[mine]} · 앞으로 나와 주세요</span></div>}
     {phone && mine < 0 && cnt === awards.length && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
     {!phone && cnt === awards.length && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
   </div>

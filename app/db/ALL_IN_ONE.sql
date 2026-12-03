@@ -181,6 +181,9 @@ create table if not exists hq_prizes (id serial primary key, ord int not null de
   winners uuid[] not null default '{}', drawn_at timestamptz);
 alter table hq_prizes enable row level security;
 alter table hq_state add column if not exists prize_id int;
+-- 선물·경품 사진: key 'p:<경품 id>' 또는 'a:<등수>'. ver 로 화면 캐시를 갈아 끼운다
+create table if not exists hq_gift_img (key text primary key, data text not null, ver bigint not null default 0);
+alter table hq_gift_img enable row level security;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
 -- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
@@ -353,6 +356,12 @@ begin
 end $$;
 
 -- 문항 이미지: 지금 열려 있는 문제의 것만 꺼낼 수 있다(다음 문제 사진을 미리 못 보게).
+-- 선물·경품 사진(시상·추첨 화면에서 보여 준다)
+create or replace function hq_gift(p_key text)
+returns text language sql security definer set search_path = public as $$
+  select data from hq_gift_img where key = p_key;
+$$;
+
 create or replace function hq_image(p_idx int)
 returns text language plpgsql security definer set search_path = public as $$
 declare s hq_state;
@@ -462,12 +471,14 @@ begin
     'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'is_me', id = p_player)), '[]') from hq_players where id = any(select unnest(winner_ids) from hq_draw where id = 1)),
     'lucky_all', case when s.phase in ('draw','end') then (select coalesce(jsonb_agg(name order by name), '[]') from hq_players where won) end,
     'prize', case when s.phase = 'prize' then (select jsonb_build_object('id', pz.id, 'name', pz.name, 'cnt', pz.cnt, 'drawn_at', pz.drawn_at,
+        'img', (select ver from hq_gift_img where key = 'p:' || pz.id),
         'idx', (select count(*) from hq_prizes x where (x.ord, x.id) <= (pz.ord, pz.id)), 'total', (select count(*) from hq_prizes),
         'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
         'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
     'awards', case when s.use_awards then s.awards else '[]'::jsonb end,
     'awards_list', s.awards,
+    'awards_img', (select coalesce(jsonb_agg((select ver from hq_gift_img where key = 'a:' || n) order by n), '[]') from generate_series(1, greatest(jsonb_array_length(s.awards), 1)) n),
     'use_awards', s.use_awards,
     'use_prize', s.use_prize,
     'prize_n', (select count(*) from hq_prizes),
@@ -752,7 +763,7 @@ begin
 
   -- ---------- 경품 추첨 ----------
   elsif p_action = 'prize_list' then
-    return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'cnt', p.cnt, 'drawn', p.drawn_at is not null,
+    return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'cnt', p.cnt, 'drawn', p.drawn_at is not null, 'img', (select ver from hq_gift_img where key = 'p:' || p.id),
               'winners', (select coalesce(jsonb_agg(pl.name), '[]') from hq_players pl where pl.id = any(p.winners))) order by p.ord, p.id), '[]') from hq_prizes p);
 
   elsif p_action = 'prize_add' then                 -- {"name":"에어팟","cnt":2}
@@ -772,7 +783,18 @@ begin
     if s.phase = 'prize' then update hq_state set updated_at = now() where id = 1; end if;
     return jsonb_build_object('ok', true);
 
+  elsif p_action = 'gift_img' then                 -- {"key":"p:3"|"a:1", "data":"data:image/jpeg..."} data 없으면 지우기
+    if p_arg->>'key' !~ '^(p|a):[0-9]+$' then raise exception 'BAD_QUESTION'; end if;
+    if coalesce(p_arg->>'data', '') = '' then delete from hq_gift_img where key = p_arg->>'key';
+    else
+      if left(p_arg->>'data', 11) <> 'data:image/' then raise exception 'BAD_IMAGE'; end if;
+      insert into hq_gift_img (key, data, ver) values (p_arg->>'key', p_arg->>'data', (extract(epoch from now()) * 1000)::bigint)
+        on conflict (key) do update set data = excluded.data, ver = excluded.ver;
+    end if;
+    return jsonb_build_object('ok', true);
+
   elsif p_action = 'prize_remove' then
+    delete from hq_gift_img where key = 'p:' || (p_arg->>'id');
     delete from hq_prizes where id = (p_arg->>'id')::int;
     return jsonb_build_object('ok', true);
 
@@ -1140,7 +1162,7 @@ do $$ begin
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
     revoke all on function hq_roulette(text, boolean) from anon, authenticated;
-    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
+    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(), hq_gift(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;
