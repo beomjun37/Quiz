@@ -259,6 +259,19 @@ export default function Admin() {
         <button className="row-btn" disabled={busy} onClick={async () => (await ask('한 판 더 할까요?\n닉네임은 그대로, 점수만 0점이 돼요. (가상 참가자는 빠져요)', { ok: '한 판 더' })) && run('restart')}>
           <RotateCcw size={20} /><span>한 판 더<small>닉네임 유지 · 점수만 0점</small></span><ChevronRight size={18} /></button>
       </div>
+      <p className="group-label">시상 · 경품</p>
+      <div className="group">
+        <button className="row-btn" onClick={() => setQSheet('prizes')}><Trophy size={20} /><span>퀴즈 시상 · 랜덤 경품<small>{view.awards?.length ? `1~${view.awards.length}등 선물` : '시상 선물 미설정'} · 경품은 금액별 인원</small></span><ChevronRight size={18} /></button>
+      </div>
+      {qSheet === 'prizes' && <div className="sheet-bg" onClick={() => setQSheet(null)}>
+        <div className="sheet page-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet-head"><b>퀴즈 시상 · 랜덤 경품</b><button onClick={() => setQSheet(null)} aria-label="닫기"><Close size={20} /></button></div>
+          <div className="sheet-list host-app-inner">
+            <AwardsEditor admin={admin} view={view} />
+            <PrizePanel admin={admin} view={view} setMsg={setMsg} setup />
+          </div>
+        </div>
+      </div>}
       <p className="group-label">리허설</p>
       <div className="group">
         <button className="row-btn" onClick={() => setQSheet('bots')}><Users size={20} /><span>가상 참가자 넣기<small>화면·순위 확인용</small></span><ChevronRight size={18} /></button>
@@ -965,8 +978,29 @@ function Notice({ msg, retry, onClose }) {
   </div>
 }
 
+// 퀴즈 시상 선물: 1등부터 순서대로. 최종 순위 화면에서 N등부터 1등까지 선물과 함께 공개된다.
+function AwardsEditor({ admin, view }) {
+  const [list, setList] = useState(() => (view.awards?.length ? view.awards : ['', '', '', '', '']))
+  const [saved, setSaved] = useState(true)
+  const set = (i, v) => { setSaved(false); setList((l) => l.map((x, k) => (k === i ? v : x))) }
+  async function save() { try { const r = await admin('awards_set', { list }); setList(r.length ? r : ['']); setSaved(true) } catch { /* 메시지 표시됨 */ } }
+  return <div>
+    <p className="group-label">🏆 퀴즈 시상 선물 <small>비우면 1~3등 시상대만</small></p>
+    <div className="group aw-edit">
+      {list.map((g, i) => <label key={i} className="aw-edit-row"><b className="num">{i + 1}등</b>
+        <input value={g} maxLength={30} placeholder="선물 (예: 15만원 상품권)" onChange={(e) => set(i, e.target.value)} /></label>)}
+      <div className="aw-edit-foot">
+        <div className="stepper sm"><button type="button" aria-label="시상 인원 줄이기" onClick={() => { setSaved(false); setList((l) => l.slice(0, Math.max(1, l.length - 1))) }}>−</button>
+          <b className="num">{list.length}명</b>
+          <button type="button" aria-label="시상 인원 늘리기" onClick={() => { setSaved(false); setList((l) => (l.length < 10 ? [...l, ''] : l)) }}>+</button></div>
+        <button className={saved ? 'ghost' : 'go'} disabled={saved} onClick={save}>{saved ? '저장됨' : '저장'}</button>
+      </div>
+    </div>
+  </div>
+}
+
 // 경품 추첨(로또식): 경품 등록 → 무대에 올리기 → 추첨! → (자리에 없으면) 다시 뽑기
-function PrizePanel({ admin, view, setMsg }) {
+function PrizePanel({ admin, view, setMsg, setup = false }) {
   const [list, setList] = useState([])
   const [name, setName] = useState(''), [cnt, setCnt] = useState(1)
   const [excludeTop, setExcludeTop] = useState(true)
@@ -978,26 +1012,26 @@ function PrizePanel({ admin, view, setMsg }) {
     try { await admin('prize_draw', { id: p.id, exclude_top: excludeTop, redraw }); load() } catch { /* 메시지 표시됨 */ }
   }
   return <div className="prize-panel">
-    <p className="group-label">🎁 경품 추첨</p>
+    <p className="group-label">🎁 랜덤 경품 추첨 {setup && <small>위에서부터 차례로 추첨 · 작은 경품부터 추천</small>}</p>
     <div className="group">
       {list.map((p) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
         <div className="pz-main"><b>{p.name}</b> <small className="num">{p.cnt}명</small>
           {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
         <div className="pz-btns">
-          {!p.drawn && cur !== p.id && <button className="ghost" onClick={() => admin('prize_show', { id: p.id }).then(load).catch(() => {})}>무대에</button>}
-          {!p.drawn && <button className="go" onClick={() => draw(p)}>추첨!</button>}
-          {p.drawn && <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
+          {!setup && !p.drawn && cur !== p.id && <button className="ghost" onClick={() => admin('prize_show', { id: p.id }).then(load).catch(() => {})}>무대에</button>}
+          {!setup && !p.drawn && <button className="go" onClick={() => draw(p)}>추첨!</button>}
+          {!setup && p.drawn && <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
           {!p.drawn && <button className="ghost" aria-label="경품 지우기" onClick={() => admin('prize_remove', { id: p.id }).then(load).catch(() => {})}><Trash2 size={15} /></button>}
         </div>
       </div>)}
       {!list.length && <p className="lead" style={{ padding: '10px 16px', margin: 0, fontSize: 15 }}>경품을 먼저 등록해 주세요</p>}
       <div className="pz-add">
         <input value={name} placeholder="경품 이름 (예: 에어팟)" onChange={(e) => setName(e.target.value)} />
-        <select value={cnt} onChange={(e) => setCnt(+e.target.value)}>{[1, 2, 3, 4, 5, 10].map((n) => <option key={n} value={n}>{n}명</option>)}</select>
+        <select value={cnt} onChange={(e) => setCnt(+e.target.value)}>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20].map((n) => <option key={n} value={n}>{n}명</option>)}</select>
         <button className="ghost" onClick={async () => { if (!name.trim()) return; try { await admin('prize_add', { name, cnt }); setName(''); setCnt(1); load() } catch { /* */ } }}><Plus size={16} /></button>
       </div>
-      <button className="row-btn" onClick={() => setExcludeTop((v) => !v)}><Trophy size={20} /><span>퀴즈 1~3등 제외<small>이미 당첨된 사람은 항상 제외</small></span><i className={`ios-switch ${excludeTop ? 'on' : ''}`} /></button>
+      <button className="row-btn" onClick={() => setExcludeTop((v) => !v)}><Trophy size={20} /><span>퀴즈 시상자(1~{view.awards?.length || 3}등) 제외<small>이미 당첨된 사람은 항상 제외 · 입장한 사람만</small></span><i className={`ios-switch ${excludeTop ? 'on' : ''}`} /></button>
     </div>
-    {view.phase === 'prize' && <button className="ghost" style={{ marginTop: 8 }} onClick={() => admin('prize_end').catch(() => {})}>추첨 끝 · 마무리 화면으로</button>}
+    {!setup && view.phase === 'prize' && <button className="ghost" style={{ marginTop: 8 }} onClick={() => admin('prize_end').catch(() => {})}>추첨 끝 · 마무리 화면으로</button>}
   </div>
 }

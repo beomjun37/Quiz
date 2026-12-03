@@ -3,6 +3,7 @@ import Phone from './views/Phone'
 import Screen from './views/Screen'
 import Admin from './views/Admin'
 import Sim from './views/Sim'
+import Demo from './views/Demo'
 import { UpdateBanner } from './lib/update'
 import { useSkin, SkinChrome } from './lib/skin'
 
@@ -15,6 +16,6 @@ export default function App() {
     addEventListener('hashchange', f); return () => removeEventListener('hashchange', f)
   }, [])
   const [skin, setSkin] = useSkin()
-  const page = route.startsWith('/screen') ? <Screen /> : route.startsWith('/admin') ? <Admin /> : route.startsWith('/sim') ? <Sim /> : <SkinChrome skin={skin} setSkin={setSkin}><Phone /></SkinChrome>
+  const page = route.startsWith('/demo') ? <Demo /> : route.startsWith('/screen') ? <Screen /> : route.startsWith('/admin') ? <Admin /> : route.startsWith('/sim') ? <Sim /> : <SkinChrome skin={skin} setSkin={setSkin}><Phone /></SkinChrome>
   return <><UpdateBanner />{page}</>
 }
