@@ -83,6 +83,9 @@ export const fx = {
   // ── 빔(공용 스피커) 효과음 ──
   join() { tone(880, 0, 0.09, 'sine', 0.07, { to: 1320 }) },                         // 입장: 뿅
   open() { noise(0, 0.4, 0.12, { freq: 400, to: 3500, q: 0.8 }); tone(1047, 0.28, 0.5, 'triangle', 0.12); tone(1568, 0.36, 0.6, 'sine', 0.08) },   // 문제 시작: 휙 + 띵
+  // 남은 시간: 처음부터 1초마다 작은 째깍(똑·딱 번갈아), 마지막 5초는 '삐빅' 경고음(크지 않게)
+  tickTock(alt = false) { tone(alt ? 1500 : 1150, 0, 0.035, 'sine', 0.045); noise(0, 0.02, 0.025, { type: 'highpass', freq: 6000 }) },
+  urgent(last = false) { const f = last ? 1046 : 880; tone(f, 0, 0.08, 'square', 0.045, { filter: 2600 }); tone(f, 0.13, 0.08, 'square', 0.045, { filter: 2600 }) },
   clock(last = false) { tone(last ? 1600 : 1300, 0, 0.06, 'square', 0.07, { filter: 4000 }); noise(0, 0.03, 0.05, { type: 'highpass', freq: 5000 }) },
   timeUp() { [220, 233].forEach((f) => tone(f, 0, 0.9, 'sawtooth', 0.1, { filter: 900 })); noise(0, 0.5, 0.06, { freq: 300, q: 0.7 }) },   // 땡
   tada() { [523, 659, 784].forEach((f) => tone(f, 0, 0.18, 'triangle', 0.12)); [523, 659, 784, 1047].forEach((f) => tone(f, 0.2, 0.9, 'triangle', 0.1)); fx.crash(0.2, 0.08) },
@@ -90,6 +93,13 @@ export const fx = {
   crash(start = 0, gain = 0.12) { noise(start, 1.4, gain, { type: 'highpass', freq: 5000, attack: 0.003 }) },
   pop(start = 0) { tone(500, start, 0.12, 'sine', 0.16, { to: 1400 }); noise(start, 0.04, 0.08, { freq: 3000 }) },
   ding(start = 0) { tone(1319, start, 0.6, 'sine', 0.12); tone(1976, start + 0.02, 0.5, 'sine', 0.06) },
+  // 순위 발표: 아래에서부터 한 줄씩 '톡톡' 올라가는 소리
+  rankPops(n = 5, start = 0) { for (let i = 0; i < n; i++) tone(520 + i * 120, start + i * 0.09, 0.1, 'sine', 0.1, { to: 900 + i * 160 }) },
+  // 누적 점수가 올라가는 동안 '따라라락' 카운트 → 끝에 띵
+  countUp(start = 0, dur = 1.4) {
+    for (let t = 0; t < dur; t += 0.045) { const k = t / dur; tone(700 + 900 * k, start + t, 0.03, 'square', 0.03 * (1 - k * 0.4), { filter: 3500 }) }
+    fx.ding(start + dur)
+  },
   heartbeat() { [0, 0.22, 0.9, 1.12].forEach((s, i) => tone(i % 2 ? 50 : 62, s, 0.18, 'sine', 0.5)) },
   drumroll(dur = 2.5, start = 0) {                                                    // 두구두구 → 심벌
     for (let s = 0; s < dur; s += 0.045) noise(start + s, 0.05, 0.03 + 0.12 * (s / dur), { freq: 2200, q: 0.9, attack: 0.002 })

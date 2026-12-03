@@ -102,6 +102,7 @@ function Join({ view, act, msg, busy, onJoined }) {
   const [name, setName] = useState('')
   const ref = useRef(null)
   const joinId = useRef(crypto.randomUUID())
+  const [taken, setTaken] = useState(null)      // 이미 있는 닉네임 → '내 닉네임이에요, 이어서 하기'
   const live = { lobby: '곧 시작해요', bet: '마지막 베팅 중', q: `${view.qi + 1}번 문제 푸는 중`, answer: `${view.qi + 1}번 정답 공개 중`, final: '최종 순위 발표 중', draw: '행운상 추첨 중', end: '게임이 끝났어요' }[view.phase]
 
   function submit(e) {
@@ -111,9 +112,17 @@ function Join({ view, act, msg, busy, onJoined }) {
       // 한글 조합 중에 눌러도 비지 않게 입력창 값을 직접 읽는다
       const n = (ref.current?.value ?? name).trim()
       if (!n) { ref.current?.focus(); throw new Error('BAD_NAME') }
-      const r = await rpc('hq_join', { p_name: n, p_id: joinId.current })
-      onJoined(r.id)
+      try {
+        const r = await rpc('hq_join', { p_name: n, p_id: joinId.current })
+        onJoined(r.id)
+      } catch (err) {
+        if (err.message?.includes('NAME_TAKEN')) { setTaken(n); return }
+        throw err
+      }
     })
+  }
+  function resume() {
+    act(async () => { const r = await rpc('hq_resume', { p_name: taken }); onJoined(r.id) })
   }
 
   return (
@@ -136,8 +145,14 @@ function Join({ view, act, msg, busy, onJoined }) {
       {view.phase !== 'lobby' && view.phase !== 'end' && <div className="panel late">
         <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{(() => { const n = (view.phase === 'q' ? view.qi : view.qi + 1) - (view.practice_n ?? 0); return n < 0 ? '연습 문제' : `Q${n + 1}` })()}부터</b> 참여해요. 점수는 0점에서 시작하지만, 하위권 역전 보너스가 있어요!</span>
       </div>}
+      {taken && <div className="panel resume">
+        <p><b>'{taken}'</b> 닉네임은 이미 들어와 있어요.</p>
+        <p className="lead">잠깐 나갔다 왔거나 다른 브라우저로 열었다면, 내 기록 그대로 이어서 할 수 있어요.</p>
+        <button type="button" className="primary" disabled={busy} onClick={resume}><LogIn size={22} />내 닉네임이에요 · 이어서 하기</button>
+        <button type="button" className="ghost" onClick={() => { setTaken(null); setName(''); ref.current?.focus() }}>다른 닉네임 쓸게요</button>
+      </div>}
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
-      <button className="primary" style={{ marginTop: 'auto' }} disabled={busy}><LogIn size={24} />{busy ? '들어가는 중…' : '입장하기'}</button>
+      {!taken && <button className="primary" style={{ marginTop: 'auto' }} disabled={busy}><LogIn size={24} />{busy ? '들어가는 중…' : '입장하기'}</button>}
     </form>
   )
 }
@@ -318,15 +333,15 @@ function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
   </div>
 }
 
-// 이번 문제 TOP 5: 이번 한 문제에서 점수를 가장 많이 얻은 사람
+// 이번 문제 TOP 5: 이번 문제를 맞힌 사람 중 점수가 가장 높은(빨리 맞힌) 사람
 function RoundTop({ view }) {
   const r = view.round_top ?? []
-  if (!r.length) return <div className="panel top5 round-top"><h3><Zap size={18} />이번 문제 TOP 5</h3><p className="rt-few">이번 문제는 아무도 점수를 얻지 못했어요!</p></div>
+  if (!r.length) return <div className="panel top5 round-top"><h3><Zap size={18} />이번 문제 TOP 5</h3><p className="rt-few">이번 문제는 아무도 정답을 맞히지 못했어요!</p></div>
   return <div className="panel top5 round-top">
     <h3><Zap size={18} />이번 문제 TOP 5</h3>
     {r.map((p, i) => <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
       <b className="num">{i + 1}</b><span>{p.name}</span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
-    {r.length < 5 && <p className="rt-few">이번 문제는 {r.length}명만 점수를 얻었어요{r.length === 1 ? '. 혼자 맞힌 주인공!' : ''}</p>}
+    {r.length < 5 && <p className="rt-few">이번 문제는 {r.length}명만 정답을 맞혔어요{r.length === 1 ? '. 혼자 맞힌 주인공!' : ''}</p>}
   </div>
 }
 
