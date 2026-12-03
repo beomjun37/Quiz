@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, Ro
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
+import { useGiftImg, shrinkGift } from '../lib/gift'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
@@ -1029,6 +1030,22 @@ function FlowExtras({ admin, view, setMsg, open: open0 = false }) {
   </>
 }
 
+// 선물·경품 사진 칸: 누르면 사진 고르기, 있으면 작은 × 로 지우기
+function GiftPick({ admin, k, ver, onDone }) {
+  const src = useGiftImg(k, ver)
+  const [busy, setBusy] = useState(false)
+  async function pick(file) {
+    if (!file) return
+    setBusy(true)
+    try { await admin('gift_img', { key: k, data: await shrinkGift(file) }); onDone?.() } catch { /* 메시지 표시됨 */ } finally { setBusy(false) }
+  }
+  return <span className="gift-pick-wrap">
+    <label className="gift-pick" aria-label="선물 사진 고르기">{src ? <img src={src} alt="" /> : busy ? '…' : <ImagePlus size={18} />}
+      <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} /></label>
+    {src && <button type="button" className="gift-del" aria-label="사진 지우기" onClick={() => admin('gift_img', { key: k }).then(() => onDone?.()).catch(() => {})}><Close size={12} /></button>}
+  </span>
+}
+
 function AwardsEditor({ admin, view }) {
   const src = view.awards_list ?? view.awards
   const [list, setList] = useState(() => (src?.length ? src : ['', '', '', '', '']))
@@ -1036,10 +1053,11 @@ function AwardsEditor({ admin, view }) {
   const set = (i, v) => { setSaved(false); setList((l) => l.map((x, k) => (k === i ? v : x))) }
   async function save() { try { const r = await admin('awards_set', { list }); setList(r.length ? r : ['']); setSaved(true) } catch { /* 메시지 표시됨 */ } }
   return <div>
-    <p className="group-label">🏆 퀴즈 시상 선물 <small>비우면 1~3등 시상대만</small></p>
+    <p className="group-label">🏆 퀴즈 시상 선물 <small>이름과 사진 · 비우면 1~3등 시상대만</small></p>
     <div className="group aw-edit">
-      {list.map((g, i) => <label key={i} className="aw-edit-row"><b className="num">{i + 1}등</b>
-        <input value={g} maxLength={30} placeholder="선물 (예: 15만원 상품권)" onChange={(e) => set(i, e.target.value)} /></label>)}
+      {list.map((g, i) => <div key={i} className="aw-edit-row"><b className="num">{i + 1}등</b>
+        <input value={g} maxLength={30} placeholder="선물 이름 (예: 무선 이어폰)" aria-label={`${i + 1}등 선물`} onChange={(e) => set(i, e.target.value)} />
+        <GiftPick admin={admin} k={`a:${i + 1}`} ver={view.awards_img?.[i]} /></div>)}
       <div className="aw-edit-foot">
         <div className="stepper sm"><button type="button" aria-label="시상 인원 줄이기" onClick={() => { setSaved(false); setList((l) => l.slice(0, Math.max(1, l.length - 1))) }}>−</button>
           <b className="num">{list.length}명</b>
@@ -1080,9 +1098,10 @@ function PrizePanel({ admin, view, setup = false }) {
     </div>
   </div>
   return <div className="prize-panel">
-    <p className="group-label">🎁 랜덤 경품 <small>모두 {people}명 · 위에서부터 차례로 추첨</small></p>
+    <p className="group-label">🎁 랜덤 경품 <small>이름·사진·인원 · 모두 {people}명 · 위에서부터 차례로 추첨</small></p>
     <div className="group pz-edit">
       {list.map((p) => <div key={p.id} className="pz-edit-row">
+        <GiftPick admin={admin} k={`p:${p.id}`} ver={p.img} onDone={load} />
         <input defaultValue={p.name} maxLength={30} disabled={p.drawn} aria-label="경품 이름" onBlur={(e) => e.target.value.trim() && e.target.value !== p.name && save(p, { name: e.target.value })} />
         <div className="stepper sm"><button type="button" disabled={p.drawn || p.cnt <= 1} aria-label="인원 줄이기" onClick={() => save(p, { cnt: p.cnt - 1 })}>−</button>
           <b className="num">{p.cnt}명</b><button type="button" disabled={p.drawn || p.cnt >= 20} aria-label="인원 늘리기" onClick={() => save(p, { cnt: p.cnt + 1 })}>+</button></div>

@@ -181,6 +181,9 @@ create table if not exists hq_prizes (id serial primary key, ord int not null de
   winners uuid[] not null default '{}', drawn_at timestamptz);
 alter table hq_prizes enable row level security;
 alter table hq_state add column if not exists prize_id int;
+-- 선물·경품 사진: key 'p:<경품 id>' 또는 'a:<등수>'. ver 로 화면 캐시를 갈아 끼운다
+create table if not exists hq_gift_img (key text primary key, data text not null, ver bigint not null default 0);
+alter table hq_gift_img enable row level security;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
 -- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
