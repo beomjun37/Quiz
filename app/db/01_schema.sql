@@ -200,3 +200,8 @@ end $$;
 
 -- 전체 삭제:
 --   drop table if exists hq_bets, hq_answers, hq_questions, hq_players, hq_state, hq_config cascade;
+
+-- 사진 문제도 은행에 둔다('고정 문제' 개념 없앰). 사진은 따로 보관해 은행 목록이 무거워지지 않게.
+alter table hq_bank add column if not exists reveal text not null default '';
+create table if not exists hq_bank_img (bank_id int primary key references hq_bank(id) on delete cascade, data text not null, credit text not null default '');
+alter table hq_bank_img enable row level security;

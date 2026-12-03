@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Scale, Swords, UsersRound, Check, Coins, Target, X as Close } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Scale, Swords, UsersRound, Check, Coins, Target, ImagePlus, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -236,7 +236,7 @@ export default function Admin() {
             }}><Dumbbell size={20} /><span>연습 3문제 (점수 없음)<small>맨 앞에 붙어요 · 켜고 끄면 바로 반영</small></span><i className={`ios-switch ${questions.some((q) => q.practice) ? 'on' : ''}`} /></button>
             <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
           </div>}
-          {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} practice={questions.some((q) => q.practice)} pinned={questions.filter((q) => q.pinned && !q.practice).length} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
+          {qSheet === 'shuffle' && <BankPanel admin={admin} phase={view.phase} practice={questions.some((q) => q.practice)} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
           {qSheet === 'bank' && <BankBrowser admin={admin} phase={view.phase} setMsg={setMsg} onPreview={openPreview} open onAdded={() => { setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); refreshAudios() }} />}
           {qSheet === 'check' && <QuestionCheck admin={admin} images={images} auto />}
         </div>
@@ -499,25 +499,25 @@ function PinChange({ admin, busy, onChanged }) {
   </>
 }
 
-// 문제 은행에서 랜덤 세트 만들기. '고정'한 문제(사진 문제 등)는 그대로 두고 나머지만 새로 뽑는다.
-const CATS = ['우리 부서', '두뇌', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
+// 문제 은행에서 랜덤 세트 만들기. 지금 세트를 통째로 새로 뽑는다(사진 문제도 은행에서).
+const CATS = ['사진', '우리 부서', '두뇌', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
 // 문제 묶음: 부장님 회식용 / 94~00년생 동기 송년회용. 고른 묶음은 이 폰에 기억해 둔다.
 const PACKS = [['mixed', '전 직급'], ['boss', '회식용 (부장님)'], ['peer', '동기용 (9X년생)']]
 // 문제 번호: 연습 문제는 '연습 n', 본게임은 연습을 뺀 번호
 const numOf = (view, qi) => (qi < 0 ? 0 : qi < (view.practice_n ?? 0) ? `연습 ${qi + 1}` : qi + 1 - (view.practice_n ?? 0))
-// 상황별 추천 구성(프리셋). 전체 문제 은행(전 직급)에서 뽑는다. 고정 사진 문제 + 베팅 1 + 연습 3 은 따로 붙는다
+// 상황별 추천 구성(프리셋). 전체 문제 은행(전 직급)에서 뽑는다. 베팅 1 + 연습 3 은 따로 붙는다
 const PRESETS = [
   { key: 'balance', icon: Scale, title: '균형형', rec: true, sub: '모든 직급이 고르게 · 지식 + 감 + 노래', pack: 'mixed', minDiff: 2, bet: true,
-    counts: { '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 } },
+    counts: { 사진: 3, '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 } },
   { key: 'together', icon: UsersRound, title: '다 같이 참여형', sub: '지식 차이 최소 · 다수결·눈치·두뇌 위주', pack: 'mixed', minDiff: 2, bet: true,
-    counts: { '우리 부서': 1, 다수결: 2, 소수결: 2, 두뇌: 3, 숫자: 2, 노래: 1 } },
+    counts: { 사진: 3, '우리 부서': 1, 다수결: 2, 소수결: 2, 두뇌: 3, 숫자: 2, 노래: 1 } },
   { key: 'versus', icon: Swords, title: '세대 대결형', sub: '부장님 추억 vs 사원 트렌드를 번갈아', pack: 'mixed', minDiff: 2, bet: true,
-    counts: { '우리 부서': 1, 추억: 2, 가요: 1, 노래: 2, 트렌드: 2, '요즘 말': 1, 인물: 1, 다수결: 1 } },
+    counts: { 사진: 3, '우리 부서': 1, 추억: 2, 가요: 1, 노래: 2, 트렌드: 2, '요즘 말': 1, 인물: 1, 다수결: 1 } },
 ]
 const DEFAULT_COUNTS = {
-  mixed: { '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 },
-  boss: { '우리 부서': 1, 두뇌: 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
-  peer: { 두뇌: 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
+  mixed: { 사진: 2, '우리 부서': 1, 추억: 1, '요즘 말': 1, 트렌드: 1, 숫자: 1, 두뇌: 2, 노래: 2, 다수결: 1, 소수결: 1 },
+  boss: { 사진: 2, '우리 부서': 1, 두뇌: 1, 숫자: 1, 추억: 1, 가요: 1, 노래: 2, 이모지: 2, '요즘 말': 1, 예능: 1, 회사: 0, 상식: 0, 다수결: 1, 소수결: 1 },
+  peer: { 사진: 2, 두뇌: 1, 숫자: 1, 인물: 2, 트렌드: 2, 학창시절: 1, 추억: 1, 게임: 1, 가요: 1, 노래: 2, 이모지: 1, '요즘 말': 1, 예능: 1, 회사: 0, 다수결: 1, 소수결: 1 },
 }
 function usePack() {
   const [pack, setPackState] = useState(() => { try { return localStorage.getItem('hq-pack') || 'mixed' } catch { return 'mixed' } })
@@ -528,7 +528,7 @@ function PackPicker({ pack, setPack }) {
   return <div className="seg" style={{ margin: '0 0 10px' }}>{PACKS.map(([k, l]) => (
     <button type="button" key={k} className={pack === k ? 'on' : ''} onClick={() => setPack(k)}>{l}</button>))}</div>
 }
-function BankPanel({ admin, phase, setMsg, onDone, practice, pinned = 0 }) {
+function BankPanel({ admin, phase, setMsg, onDone, practice }) {
   const [mode, setMode] = useState('preset')
   const [preset, setPreset] = useState('balance')
   const [pack, setPack] = usePack()
@@ -550,10 +550,10 @@ function BankPanel({ admin, phase, setMsg, onDone, practice, pinned = 0 }) {
   const main = Object.entries(useCounts).reduce((a, [c, n]) => a + (st ? Math.min(n, avail(c)) : n), 0) + (bet ? 1 : 0)
   async function make() {
     const label = mode === 'preset' ? `'${P.title}'으로` : '고른 구성으로'
-    if (!(await ask(`${label} ${main}문제를 새로 뽑을까요?\n'고정'한 문제는 그대로 남고, 나머지 문제는 바뀌어요.${practice ? '\n연습 3문제도 그대로 맨 앞에 붙어요.' : ''}`, { ok: '세트 만들기' }))) return
+    if (!(await ask(`${label} ${main}문제를 새로 뽑을까요?\n지금 세트는 모두 새 문제로 바뀌어요.${practice ? '\n연습 3문제도 그대로 맨 앞에 붙어요.' : ''}`, { ok: '세트 만들기' }))) return
     try {
       const r = await admin('compose', { counts: useCounts, min_diff: useDiff, bet, pack: usePack_, practice })
-      setMsg(`${mode === 'preset' ? `'${P.title}' ` : ''}세트를 만들었어요 (고정 문제 포함 총 ${r.total}문제)`); onDone()
+      setMsg(`${mode === 'preset' ? `'${P.title}' ` : ''}세트를 만들었어요 (총 ${r.total}문제)`); onDone()
     } catch { /* 메시지 표시됨 */ }
   }
   return <div className="bank">
@@ -602,7 +602,7 @@ function BankPanel({ admin, phase, setMsg, onDone, practice, pinned = 0 }) {
     </div>
 
     <div className="bank-cta">
-      <p className="num">{practice ? '연습 3 + ' : ''}본게임 {main + pinned}문제{pinned ? ` (고정 ${pinned} 포함)` : ''} · 약 {Math.round((main + pinned + (practice ? 3 : 0)) * 1.1 + 2)}분</p>
+      <p className="num">{practice ? '연습 3 + ' : ''}본게임 {main}문제 · 약 {Math.round((main + (practice ? 3 : 0)) * 1.1 + 2)}분</p>
       <button className="go" disabled={phase !== 'lobby'} onClick={make}><Shuffle size={18} />{mode === 'preset' ? `'${P.title}'으로 세트 만들기` : '이 구성으로 세트 만들기'}</button>
       {phase !== 'lobby' && <small>게임 시작 전(대기 화면)에만 만들 수 있어요</small>}
     </div>
@@ -859,7 +859,7 @@ function HostReview({ q, idx, hasImage, img, hasAudio, admin, onSaved, bank = fa
 }
 
 // 문제 은행 둘러보기: 카테고리를 고르면 그 카테고리 전체 문제를 참가자·진행자 화면으로 넘겨 본다
-const BANK_CATS = [['추억', '추억 소환'], ['학창시절', '학창 시절 소환'], ['게임', '게임·인터넷 추억'], ['트렌드', '요즘 트렌드'], ['인물', '요즘 인물 퀴즈'], ['숫자', '숫자 맞히기'], ['두뇌', '두뇌 게임'], ['우리 부서', '우리 부서 퀴즈'], ['가요', '추억의 가요'], ['노래', '노래 퀴즈'], ['요즘 말', '요즘 말 테스트'], ['예능', '예능·드라마'],
+const BANK_CATS = [['사진', '사진 퀴즈'], ['추억', '추억 소환'], ['학창시절', '학창 시절 소환'], ['게임', '게임·인터넷 추억'], ['트렌드', '요즘 트렌드'], ['인물', '요즘 인물 퀴즈'], ['숫자', '숫자 맞히기'], ['두뇌', '두뇌 게임'], ['우리 부서', '우리 부서 퀴즈'], ['가요', '추억의 가요'], ['노래', '노래 퀴즈'], ['요즘 말', '요즘 말 테스트'], ['예능', '예능·드라마'],
   ['이모지', '이모지 퀴즈'], ['회사', '회사 생활'], ['상식', '상식 퀴즈'], ['다수결', '100명에게 물었습니다'], ['소수결', '소수가 이긴다'], ['베팅', '올인 베팅']]
 function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen = false }) {
   const [pack, setPack] = usePack()
@@ -885,14 +885,14 @@ function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen
   }
   const add = async (q) => {
     if (phase !== 'lobby') return setMsg('문제는 게임 시작 전(대기 단계)에만 넣을 수 있어요')
-    try { await admin('bank_add', { id: q.id }); setMsg(`"${q.q.slice(0, 18)}…"을(를) 지금 세트에 넣었어요 (베팅 문제 앞, 고정)`); onAdded() } catch { /* 메시지 표시됨 */ }
+    try { await admin('bank_add', { id: q.id }); setMsg(`"${q.q.slice(0, 18)}…"을(를) 지금 세트에 넣었어요 (베팅 문제 앞)`); onAdded() } catch { /* 메시지 표시됨 */ }
   }
   const toggle = (id) => setSel((v) => { const n = new Set(v); n.has(id) ? n.delete(id) : n.add(id); return n })
   async function addSelected() {
     if (phase !== 'lobby') return setMsg('문제는 게임 시작 전(대기 단계)에만 넣을 수 있어요')
     let ok = 0
     for (const id of sel) { try { await admin('bank_add', { id }); ok++ } catch { /* 이미 세트에 있으면 건너뜀 */ } }
-    setMsg(`${ok}문제를 지금 세트에 넣었어요 (베팅 문제 앞, 고정)`); setSel(new Set()); onAdded()
+    setMsg(`${ok}문제를 지금 세트에 넣었어요 (베팅 문제 앞)`); setSel(new Set()); onAdded()
   }
   async function deleteSelected() {
     if (!(await ask(`고른 ${sel.size}문제를 문제 은행에서 지울까요?\n지금 세트에 이미 들어간 문제는 그대로 남아요.`, { ok: '지우기', danger: true }))) return
@@ -932,10 +932,19 @@ function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen
 }
 
 // 은행에 새 문제 만들기: 카테고리·묶음·유형·문제·보기·정답·해설
+// 사진을 900px 이하 JPEG 로 줄인다(데이터가 가벼워야 62명이 동시에 받아도 빠르다)
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file)
+  const k = Math.min(1, 900 / Math.max(bmp.width, bmp.height))
+  const c = document.createElement('canvas')
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.78)
+}
 function NewBankQuestion({ admin, pack, onDone, edit = null }) {
   const [f, setF] = useState(() => edit
-    ? { cat: edit.cat, pack: edit.pack ?? pack, type: edit.type, q: edit.q, opts: edit.type === 'num' ? ['', '', '', ''] : [...(edit.opts ?? []), '', '', '', ''].slice(0, 4), answer: edit.answer, note: edit.note ?? '', diff: edit.diff, unit: edit.type === 'num' ? (edit.opts?.[0] ?? '') : '', hints: edit.hints ?? [] }
-    : { cat: '추억', pack: pack, type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', diff: 2, unit: '', hints: [] })
+    ? { cat: edit.cat, pack: edit.pack ?? pack, type: edit.type, q: edit.q, opts: edit.type === 'num' ? ['', '', '', ''] : [...(edit.opts ?? []), '', '', '', ''].slice(0, 4), answer: edit.answer, note: edit.note ?? '', diff: edit.diff, unit: edit.type === 'num' ? (edit.opts?.[0] ?? '') : '', hints: edit.hints ?? [], reveal: edit.reveal ?? '', credit: edit.credit ?? '', img: null, hasImg: !!edit.has_img }
+    : { cat: '추억', pack: pack, type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', diff: 2, unit: '', hints: [], reveal: 'zoom', credit: '', img: null, hasImg: false })
   const set = (p) => setF((v) => ({ ...v, ...p }))
   async function save() {
     const opts = f.type === 'ox' || f.type === 'stop' ? [] : f.type === 'num' ? [f.unit.trim()] : f.opts.map((o) => o.trim())
@@ -943,7 +952,10 @@ function NewBankQuestion({ admin, pack, onDone, edit = null }) {
     if (['mc', 'survey', 'minority'].includes(f.type) && opts.some((o) => !o)) return alert('보기 4개를 모두 채워 주세요')
     if (f.type === 'num' && !Number.isInteger(f.answer)) return alert('정답 숫자를 적어 주세요')
     if (f.type === 'stop' && !(f.answer > 0)) return alert('목표 초를 적어 주세요')
-    const body = { cat: f.cat, pack: f.pack, type: f.type, q: f.q, opts, answer: ['survey', 'minority', 'unique'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff, hints: f.type === 'mc' ? (f.hints ?? []).map((x) => x.trim()).filter(Boolean) : [] }
+    const photo = f.cat === '사진'
+    if (photo && !f.img && !f.hasImg) return alert('사진을 골라 주세요')
+    const body = { cat: f.cat, pack: f.pack, type: photo ? 'mc' : f.type, q: f.q, opts, answer: ['survey', 'minority', 'unique'].includes(f.type) ? null : f.answer, note: f.note, diff: f.diff, hints: f.type === 'mc' && !photo ? (f.hints ?? []).map((x) => x.trim()).filter(Boolean) : [],
+      reveal: photo ? f.reveal : '', ...(photo ? { credit: f.credit.trim() } : {}), ...(photo && f.img ? { img: f.img } : {}) }
     try { await admin(edit ? 'bank_update' : 'bank_new', edit ? { ...body, id: edit.id } : body); onDone(f.cat) } catch { /* 메시지 표시됨 */ }
   }
   return <div className="new-bank">
@@ -951,12 +963,19 @@ function NewBankQuestion({ admin, pack, onDone, edit = null }) {
     <div className="nb-row"><label>카테고리<select value={f.cat} onChange={(e) => set({ cat: e.target.value })}>{BANK_CATS.map(([c]) => <option key={c}>{c}</option>)}</select></label>
       <label>묶음<select value={f.pack} onChange={(e) => set({ pack: e.target.value })}><option value="boss">회식용</option><option value="peer">동기용</option><option value="all">둘 다</option></select></label>
       <label>난이도<select value={f.diff} onChange={(e) => set({ diff: +e.target.value })}><option value={1}>쉬움</option><option value={2}>보통</option><option value={3}>어려움</option></select></label></div>
-    <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['unique', '눈치 숫자'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
-      <button type="button" key={v} className={f.type === v ? 'on' : ''} onClick={() => set({ type: v, answer: v === 'num' ? null : v === 'stop' ? 10000 : 0 })}>{l}</button>)}</div>
-    <textarea rows={2} placeholder="문제" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+    {f.cat === '사진' && <div className="nb-photo">
+      <label className="nb-pick">{f.img ? <img src={f.img} alt="고른 사진" /> : <span><ImagePlus size={22} />{f.hasImg ? '사진 바꾸기' : '사진 고르기'}</span>}
+        <input type="file" accept="image/*" hidden onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) set({ img: await shrinkImage(file) }) }} /></label>
+      <label>사진 연출<select value={f.reveal} onChange={(e) => set({ reveal: e.target.value })}>
+        <option value="zoom">확대 → 점점 작게</option><option value="blur">흐림 → 점점 선명</option><option value="pixel">모자이크 → 점점 선명</option><option value="silhouette">그림자 → 원본</option><option value="">그대로</option></select></label>
+      <input value={f.credit} placeholder="사진 출처 (예: 홍길동 · CC BY 4.0) · 마무리 화면에 작게 표시" onChange={(e) => set({ credit: e.target.value })} />
+    </div>}
+    {f.cat !== '사진' && <div className="seg">{[['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['unique', '눈치 숫자'], ['survey', '다수결'], ['minority', '소수결']].map(([v, l]) =>
+      <button type="button" key={v} className={f.type === v ? 'on' : ''} onClick={() => set({ type: v, answer: v === 'num' ? null : v === 'stop' ? 10000 : 0 })}>{l}</button>)}</div>}
+    <textarea rows={2} placeholder={f.cat === '사진' ? '문제 (예: 확대 사진! 이 배우는 누구일까요?)' : '문제'} value={f.q} onChange={(e) => set({ q: e.target.value })} />
     {f.type === 'ox' && <div className="seg">{['O', 'X'].map((l, k) => <button type="button" key={l} className={f.answer === k ? 'on' : ''} onClick={() => set({ answer: k })}>{l}{f.answer === k ? ' · 정답' : ''}</button>)}</div>}
     {f.type === 'stop' && <div className="nb-row"><label>목표 초<input inputMode="decimal" value={f.answer != null ? f.answer / 1000 : ''} onChange={(e) => { const t = parseFloat(e.target.value); set({ answer: Number.isFinite(t) ? Math.round(t * 1000) : null }) }} /></label></div>}
-    {f.type === 'mc' && <textarea rows={2} placeholder={'연상 퀴즈 힌트(선택) · 한 줄에 하나'} value={(f.hints ?? []).join('\n')} onChange={(e) => set({ hints: e.target.value.split('\n') })} />}
+    {f.type === 'mc' && f.cat !== '사진' && <textarea rows={2} placeholder={'연상 퀴즈 힌트(선택) · 한 줄에 하나'} value={(f.hints ?? []).join('\n')} onChange={(e) => set({ hints: e.target.value.split('\n') })} />}
     {f.type === 'num' && <div className="nb-row"><label>정답 숫자<input inputMode="numeric" value={f.answer ?? ''} onChange={(e) => { const t = e.target.value.replace(/[^0-9-]/g, ''); set({ answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
       <label>단위<input value={f.unit} placeholder="층, 원, 년" onChange={(e) => set({ unit: e.target.value })} /></label></div>}
     {['mc', 'survey', 'minority'].includes(f.type) && f.opts.map((o, k) => <div key={k} className="nb-opt">
