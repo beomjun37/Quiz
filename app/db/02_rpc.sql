@@ -49,6 +49,16 @@ begin
   return to_jsonb(r);
 end $$;
 
+-- 노래 문제 음원을 참가자 폰으로: 그 문제가 열려 있는 동안만 받을 수 있다(미리 듣기 방지)
+create or replace function hq_song()
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s hq_state;
+begin
+  select * into s from hq_state where id = 1;
+  if s.phase <> 'q' or not s.song_phone then return null; end if;
+  return to_jsonb((select data from hq_audio where idx = s.qi));
+end $$;
+
 create or replace function hq_answer(p_player uuid, p_choice int)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; p hq_players;
@@ -245,6 +255,8 @@ begin
         'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
     'awards', s.awards,
+    'song_phone_on', s.song_phone,
+    'song_phone', s.song_phone and exists (select 1 from hq_audio where idx = s.qi),
     'roulette', case when s.roulette is not null then (s.roulette - 'wid') || jsonb_build_object('is_me', (s.roulette->>'wid')::uuid = p_player) end,
     'end_msg', s.end_msg, 'end_credits', case when s.phase = 'end' then s.end_credits end,
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
@@ -622,6 +634,9 @@ begin
   elsif p_action = 'audio_get' then
     return to_jsonb((select data from hq_audio where idx = (p_arg->>'idx')::int));
 
+  elsif p_action = 'song_phone' then               -- {"on":true} 올린 음원을 각자 폰에서 재생
+    update hq_state set song_phone = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
+
   elsif p_action = 'audio_list' then
     return (select coalesce(jsonb_agg(idx order by idx), '[]') from hq_audio);
 
@@ -883,7 +898,7 @@ do $$ begin
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
     revoke all on function hq_roulette(text, boolean) from anon, authenticated;
-    grant execute on function hq_join(text, uuid), hq_resume(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
+    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;

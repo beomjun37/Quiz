@@ -256,6 +256,8 @@ export default function Admin() {
       <div className="group">
         <button className="row-btn" onClick={async () => blind ? (await ask('문제와 정답을 다시 볼까요?', { ok: '보기' })) && setBlind(false) : setBlind(true)}>
           <EyeOff size={20} /><span>나도 참여 모드<small>정답·문제 목록을 가리고 같이 풀기</small></span><i className={`ios-switch ${blind ? 'on' : ''}`} /></button>
+        <button className="row-btn" disabled={busy} onClick={() => run('song_phone', { on: !view.song_phone_on })}>
+          <Music size={20} /><span>노래를 각자 폰에서 틀기<small>{view.song_phone_on ? '올려 둔 음원이 모든 폰에서 동시에 나와요' : '빔(노트북 스피커)에서만 나와요'} · 유튜브 링크만 있는 노래는 빔에서</small></span><i className={`ios-switch ${view.song_phone_on ? 'on' : ''}`} /></button>
         <button className="row-btn" disabled={busy} onClick={async () => (await ask('한 판 더 할까요?\n닉네임은 그대로, 점수만 0점이 돼요. (가상 참가자는 빠져요)', { ok: '한 판 더' })) && run('restart')}>
           <RotateCcw size={20} /><span>한 판 더<small>닉네임 유지 · 점수만 0점</small></span><ChevronRight size={18} /></button>
       </div>

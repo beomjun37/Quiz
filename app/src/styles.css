@@ -975,3 +975,7 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
 .panel.resume .ghost { justify-self: center; }
 /* 빔 화면: 지금 참가 인원(입장 화면 말고 늘 오른쪽 아래) */
 .people-chip { position: fixed; right: 14px; bottom: 14px; z-index: 30; display: inline-flex; gap: 6px; align-items: center; padding: 7px 14px; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: var(--mute); font-size: 16px; font-weight: 700; }
+/* 노래 문제: 폰에서 직접 재생 */
+.music .eq.still i { animation: none; height: 6px; }
+.music-mute { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / 0.1); color: inherit; }
+button.music.tap { width: 100%; justify-content: center; background: var(--beer); color: #1a1200; animation: blink 1.4s ease-in-out infinite; }
