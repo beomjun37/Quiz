@@ -45,16 +45,17 @@ export default function RouletteOverlay({ view, phone = false }) {
     const jitter = ((at % 1000) / 1000 - 0.5) * seg * 0.5
     const final = 360 * TURNS - (w + 0.5) * seg + jitter
     let raf
+    const t0 = serverNow() - at
     const tick = () => {
       const t = Math.min(1, (serverNow() - at) / SPIN)
       const a = final * ease(Math.max(0, t))
       setAngle(a)
       const s = Math.floor(a / seg)
-      if (s !== lastSeg.current) { if (lastSeg.current >= 0 && t < 1) fx.tick?.(); lastSeg.current = s }
+      if (s !== lastSeg.current) { if (!phone && lastSeg.current >= 0 && t < 1) fx.clock(); lastSeg.current = s }
       if (t < 1) raf = requestAnimationFrame(tick)
       else {
         setDone(true)
-        if (phone && rl.is_me) fx.fanfare?.(); else fx.correct?.()
+        if (phone) { if (rl.is_me) fx.fanfare() } else if (t0 < SPIN) fx.bigFanfare()
       }
     }
     raf = requestAnimationFrame(tick)

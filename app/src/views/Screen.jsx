@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote } from 'lucide-react'
+import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Vote, Volume2, VolumeX } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
@@ -11,6 +11,7 @@ import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
 import { serverNow } from '../lib/clock'
+import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 
 // TV·빔프로젝터용. 1.5초마다 갱신해 제출 인원이 실시간으로 올라간다.
 export default function Screen() {
@@ -18,7 +19,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}<RouletteOverlay view={view} />{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} /><RouletteOverlay view={view} />{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -32,6 +33,34 @@ export default function Screen() {
 
 function Head({ left, right }) {
   return <div className="screen-head"><span className="round">{left}</span><span className="num">{right}</span></div>
+}
+
+// 빔 효과음 켜기: 브라우저는 한 번 눌러야 소리를 허락한다. 노트북을 스피커(HDMI·블루투스)에 연결해 두면 끝.
+function SfxChip() {
+  const [, re] = useState(0)
+  useEffect(() => { const t = setInterval(() => re((n) => n + 1), 1500); return () => clearInterval(t) }, [])
+  const ready = audioReady(), on = sfxOn()
+  if (!ready) return <button className="sfx-chip big" onClick={() => { unlockAudio(); setSfxOn(true); setTimeout(() => { fx.ding(); re((n) => n + 1) }, 80) }}><Volume2 size={18} />효과음 켜기</button>
+  return <button className={`sfx-chip ${on ? '' : 'off'}`} onClick={() => { setSfxOn(!on); re((n) => n + 1); if (!on) setTimeout(() => fx.ding(), 50) }}>
+    {on ? <Volume2 size={16} /> : <VolumeX size={16} />}효과음 {on ? '켬' : '끔'}</button>
+}
+
+// 단계가 바뀔 때 빔에서 나는 효과음(문제 시작·정답 공개·베팅·마무리·입장)
+function ScreenSfx({ view }) {
+  const prev = useRef(null)
+  useEffect(() => {
+    const p = prev.current
+    prev.current = { phase: view.phase, qi: view.qi, players: view.players }
+    if (!p) return                               // 화면을 처음 열었을 때는 조용히
+    if (p.phase !== view.phase || p.qi !== view.qi) {
+      if (view.phase === 'q') fx.open()
+      else if (view.phase === 'answer') fx.tada()
+      else if (view.phase === 'bet') fx.heartbeat()
+      else if (view.phase === 'end') fx.bigFanfare()
+      else if (view.phase === 'lobby' && p.phase !== 'lobby') fx.ding()
+    } else if (view.phase === 'lobby' && view.players > p.players) fx.join()
+  }, [view.phase, view.qi, view.players])
+  return null
 }
 
 function Lobby({ view }) {
@@ -86,10 +115,25 @@ function QBoard({ view }) {
   const left = useCountdown(view.q_started_at, q.limit_sec)
   const revealed = view.phase === 'answer'
   // 초성 퀴즈는 참가자 폰처럼 보기를 5초 늦게 보여 준다
+  const lastSec = useRef(null)
+  useEffect(() => {
+    if (revealed) { lastSec.current = null; return }
+    const s = Math.ceil(left)
+    if (lastSec.current != null && s !== lastSec.current) {
+      if (s <= 5 && s > 0) fx.clock(s <= 3)
+      else if (s === 0 && lastSec.current > 0) fx.timeUp()
+    }
+    lastSec.current = s
+  }, [Math.ceil(left), revealed]) // eslint-disable-line
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
   // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)
   const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : undefined, revealed ? view.phase_at : null)
+  const lastStep = useRef(step)
+  useEffect(() => {
+    if (revealed && step > lastStep.current) { fx.swoosh(); if (step === 2) fx.swoosh(1.8) }
+    lastStep.current = step
+  }, [step, revealed])
   if (revealed && view.practice_done && step === 1) return <div className="screen bridge-screen">
     <div className="bridge-badge">연습 끝!</div>
     <h1>이제 진짜 시작합니다</h1>
