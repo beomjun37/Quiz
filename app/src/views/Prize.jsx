@@ -117,7 +117,7 @@ export function AwardStage({ view, phone = false }) {
         {!phone && <span className="aw-score num">{on && p ? `${p.score.toLocaleString('ko-KR')}점` : ''}</span>}
       </div>
     })}</div>
-    {phone && mine >= 0 && opened[mine] && <div className="aw-mine">{view.awards_img?.[mine] && <GiftImg k={`a:${mine + 1}`} ver={view.awards_img[mine]} className="aw-mine-img" alt={awards[mine]} />}<b>{mine + 1}등 축하해요! 🎉</b><span>선물: {awards[mine]} · 앞으로 나와 주세요</span></div>}
+    {phone && mine >= 0 && opened[mine] && <div className="aw-mine">{view.awards_img?.[mine] && <GiftImg k={`a:${mine + 1}`} ver={view.awards_img[mine]} className="aw-mine-img" alt={awards[mine]} />}<b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}앞으로 나와 주세요</span></div>}
     {phone && mine < 0 && cnt === awards.length && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
     {!phone && cnt === awards.length && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
   </div>
