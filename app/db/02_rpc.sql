@@ -198,7 +198,8 @@ begin
       'won', p.won, 'max_streak', p.max_streak,
       'correct', (select count(*) from hq_answers a join hq_questions qq on qq.idx = a.qi
                   where a.player_id = p.id and qq.type <> 'poll' and not qq.practice and (a.choice = qq.answer or qq.alt @> to_jsonb(a.choice)) and a.qi < s.qi + (case when s.phase in ('answer','final','draw','end') then 1 else 0 end)),
-      'rank', (select count(*) + 1 from hq_players o where o.score > p.score))
+      'rank', (select count(*) + 1 from hq_players o where o.score > p.score),
+      'above', (select min(o.score) from hq_players o where o.score > p.score) - p.score)
     into me from hq_players p where p.id = p_player;
   end if;
 
@@ -212,6 +213,17 @@ begin
     'phase_at', s.updated_at,
     -- 연습 문제가 끝나고 다음이 본게임이면 true (브릿지 화면)
     'practice_done', coalesce(q.practice, false) and not coalesce(nq.practice, false) and nq.idx is not null,
+    -- 다음 문제가 새 코너(라운드 이름이 바뀜)면 코너 소개 장면용 정보. 연습 끝(첫 코너 소개)도 포함, 베팅 문제 앞은 베팅 화면이 대신한다
+    'next_corner', case when revealed and q.idx is not null and nq.idx is not null and not nq.practice and not nq.is_bet
+        and coalesce(nq.round, '') <> '' and (q.practice or nq.round is distinct from q.round) then jsonb_build_object(
+        'round', nq.round, 'type', nq.type, 'music', coalesce(nq.media, '') <> '',
+        'photo', coalesce(nq.reveal, '') <> '' or exists (select 1 from hq_images i where i.idx = nq.idx),
+        'n', (select count(*) from hq_questions z where z.round = nq.round and z.idx >= nq.idx
+              and z.idx < coalesce((select min(y.idx) from hq_questions y where y.idx > nq.idx and y.round is distinct from nq.round), 2147483647))) end,
+    -- 본게임 절반 지점 문제의 정답 공개 뒤: 중간 순위 발표 (본 문제 6개 이상일 때, 베팅 문제 제외)
+    'mid_rank', revealed and q.idx is not null and not q.practice and not q.is_bet and (select count(*) from hq_questions where not practice and not is_bet) >= 6
+        and q.idx = (select (count(*) filter (where practice))::int + (count(*) filter (where not practice and not is_bet))::int / 2 - 1 from hq_questions),
+    'left_q', (select count(*) from hq_questions where not practice and idx > s.qi),
     'players', (select count(*) from hq_players),
     'humans', (select count(*) from hq_players where not is_bot),
     -- 전체 참가자 명단(순위 포함): 들어온 순서가 아니라 점수 순, 같은 점수는 먼저 들어온 사람이 위

@@ -1006,3 +1006,20 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .gift-pick-wrap { position: relative; display: inline-block; }
 .gift-del { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #3a3f4b; color: #fff; padding: 0; }
 .aw-edit-row { display: grid; grid-template-columns: 40px 1fr 44px; gap: 10px; align-items: center; }
+
+/* 코너 소개 · 중간 순위 발표 */
+.host-hint { font-size: 14px; color: var(--mute); padding: 0 4px; }
+.bridge-first { font-size: 18px; } .bridge-first b { color: var(--beer); }
+.bridge-screen .bridge-first { font-size: clamp(22px, 2.4vw, 40px); }
+.corner-emoji { font-size: clamp(64px, 18vw, 96px); line-height: 1; animation: podIn 0.6s var(--ease) 0.15s both; }
+.corner-screen .corner-emoji { font-size: clamp(90px, 10vw, 170px); }
+.corner-screen h1 { animation: podIn 0.7s var(--ease) 0.35s both; }
+.corner-screen p { animation: podIn 0.6s var(--ease) 0.7s both; }
+.corner-screen .corner-n { font-size: clamp(18px, 1.8vw, 30px); }
+.mid-rank { gap: 18px; }
+.mid-title { text-align: center; margin: 0; font-size: clamp(36px, 4vw, 70px); }
+.mid-podium .p1 { min-height: 250px; } .mid-podium .p2 { min-height: 200px; } .mid-podium .p3 { min-height: 160px; }
+.mid-rest { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; font-size: clamp(20px, 1.8vw, 32px); font-weight: 700; }
+.mid-rest b { color: var(--beer); margin-right: 4px; }
+.mid-foot { text-align: center; margin: 0; font-size: clamp(20px, 2vw, 34px); color: var(--mute); }
+.mid-phone .my-final { width: 100%; }

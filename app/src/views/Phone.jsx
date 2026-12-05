@@ -10,7 +10,7 @@ import { RankSwap } from '../lib/rankswap'
 import RouletteOverlay from './Roulette'
 import PrizeStage, { AwardStage } from './Prize'
 import { startAutoFit } from '../lib/fit'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { fx, unlockAudio } from '../lib/fx'
@@ -409,12 +409,17 @@ function Result({ view, me }) {
 
   // 정답 공개 뒤 3장면(스크롤 없이 한 화면씩): 정답 → 이번 문제 TOP 5 → 누적 순위
   const multi = !poll && !q.practice
-  const [step] = useRevealStep(`${q.idx}`, multi ? 3 : view.practice_done ? 2 : 1, view.practice_done ? 4000 : undefined, view.phase_at)
-  // 연습 마지막 문제 뒤: 본게임 시작 브릿지
-  useEffect(() => { scrollToTop() }, [step])
-  if (view.practice_done && step === 1) return <Bridge view={view} />
+  const scenes = revealScenes(view)
+  const [stepN] = useRevealStep(`${q.idx}`, scenes.length, scenesMs(scenes), view.phase_at)
+  const scene = scenes[Math.min(stepN, scenes.length - 1)]
+  const step = scene === 'top' ? 1 : scene === 'total' ? 2 : scene === 'ans' ? 0 : 3
+  useEffect(() => { scrollToTop() }, [scene])
+  // 연습 마지막 문제 뒤: 본게임 시작 브릿지 / 절반 지점: 중간 순위 / 다음이 새 코너: 코너 소개
+  if (scene === 'bridge') return <Bridge view={view} />
+  if (scene === 'mid') return <MidRank view={view} me={me} />
+  if (scene === 'corner') return <Corner view={view} />
   // 장면은 시간에 따라 자동으로 넘어간다(아래 탭 없음). 지금 몇 번째 장면인지만 점으로
-  const tabs = multi && <div className="step-dots">{[0, 1, 2].map((i) => <i key={i} className={step === i ? 'on' : ''} />)}</div>
+  const tabs = multi && <div className="step-dots">{scenes.map((k, i) => <i key={k} className={stepN === i ? "on" : ""} />)}</div>
   if (multi && step === 1) return <>
     <RoundTop view={view} />
     <div className="stat-row"><div className="stat"><small>이번 문제 내 점수</small><b className="num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</b></div>
@@ -637,7 +642,40 @@ function Bridge({ view }) {
       <span><Flame size={18} />3연속 정답부터 +200</span>
       <span><Sparkles size={18} />찬스 카드 1장 (50:50 · 2배)</span>
     </div>
+    {view.next_corner && <p className="bridge-first">첫 코너 · <b>{cornerInfo(view.next_corner).emoji} {view.next_corner.round}</b></p>}
     <p className="lead num">{view.players}명 · 진행자가 첫 문제를 열면 바로 시작!</p>
+  </div>
+}
+
+// 중간 순위: 내 순위·한 칸 위까지 몇 점·1등까지 몇 점, 남은 문제 수
+function MidRank({ view, me }) {
+  useEffect(() => { fx.pop() }, [])
+  const lead = view.ranking?.[0]
+  const toTop = lead ? lead.score - me.score : 0
+  return <div className="bridge mid-phone">
+    <div className="bridge-badge">중간 순위 발표</div>
+    <h1>절반 왔어요!</h1>
+    <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}><small>지금 내 순위</small><b className="num">{view.players}명 중 {me.rank}위</b><span className="num">{fmt(me.score)}점</span></div>
+    <div className="bridge-rules">
+      {me.rank === 1 ? <span><Flame size={18} />지금 1등! 끝까지 지켜 보세요</span>
+        : <>{me.above != null && <span><ArrowUp size={18} />한 계단 위까지 {fmt(me.above)}점</span>}
+            {lead && <span><Zap size={18} />1등 {lead.name}님까지 {fmt(toTop)}점</span>}</>}
+      <span><Sparkles size={18} />남은 문제 {view.left_q}개 · {me.rank <= 3 ? '방심 금지!' : '충분히 뒤집혀요!'}</span>
+    </div>
+    {!me.card && <p className="lead">찬스 카드가 아직 남아 있어요. 승부처에서 쓰세요!</p>}
+  </div>
+}
+
+// 코너 소개: 다음 문제부터 새 코너
+function Corner({ view }) {
+  const c = cornerInfo(view.next_corner)
+  useEffect(() => { fx.tick() }, [])
+  return <div className="bridge corner-phone">
+    <div className="bridge-badge">NEXT 코너</div>
+    <div className="corner-emoji">{c.emoji}</div>
+    <h1>{c.round}</h1>
+    <p>{c.desc}</p>
+    <p className="lead num">{c.n}문제 · 곧 시작!</p>
   </div>
 }
 

@@ -104,10 +104,13 @@ import { useEffect as _ue, useState as _us } from 'react'
 export const REVEAL_MS = 5000   // 정답 · 이번 문제 TOP 5 장면을 각각 5초씩
 // startIso(서버의 단계 시작 시각)가 있으면 서버 시계 기준으로 계산해 모든 폰·빔이 같은 순간에 넘어간다
 export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null) {
+  // each: 숫자(장면마다 같은 길이) 또는 배열(장면별 길이, ms)
+  const ends = Array.from({ length: steps }, (_, i) => (Array.isArray(each) ? each : []).slice(0, i + 1).reduce((a, b) => a + b, 0) || each * (i + 1))
+  const at = (el) => { let k = 0; while (k < steps - 1 && el >= ends[k]) k++; return k }
+  const sig = Array.isArray(each) ? each.join(',') : each
   const calc = () => {
     if (!startIso) return null
-    const el = serverNow() - Date.parse(startIso)
-    return Math.max(0, Math.min(steps - 1, Math.floor(el / each)))
+    return at(serverNow() - Date.parse(startIso))
   }
   const [step, setStep] = _us(() => calc() ?? 0)
   _ue(() => {
@@ -117,10 +120,49 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
       return () => clearInterval(t)
     }
     setStep(0)
-    const ts = Array.from({ length: steps - 1 }, (_, i) => setTimeout(() => setStep(i + 1), each * (i + 1)))
+    const ts = Array.from({ length: steps - 1 }, (_, i) => setTimeout(() => setStep(i + 1), ends[i]))
     return () => ts.forEach(clearTimeout)
-  }, [key, startIso, steps, each]) // eslint-disable-line
+  }, [key, startIso, steps, sig]) // eslint-disable-line
   return [step, setStep]
+}
+
+// 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
+//  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
+//  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
+export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: REVEAL_MS, mid: 9000, corner: 5500, bridge: 4000 }
+export function revealScenes(view) {
+  const q = view.question
+  if (!q) return ['ans']
+  if (view.practice_done) return ['ans', 'bridge']
+  const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : ['ans', 'top', 'total']
+  if (view.mid_rank) out.push('mid')
+  if (view.next_corner) out.push('corner')
+  return out
+}
+export const scenesMs = (scenes) => scenes.slice(0, -1).map((k) => (k === 'ans' && scenes[1] === 'bridge' ? 4000 : SCENE_MS[k]))
+// 정답 공개 장면 전체 길이(초): 진행자에게 '조금 기다렸다 누르세요' 안내용
+export const scenesTotalSec = (scenes) => Math.round((scenes.slice(0, -1).reduce((a, k) => a + (k === 'ans' && scenes[1] === 'bridge' ? 4000 : SCENE_MS[k]), 0) + SCENE_MS[scenes[scenes.length - 1]]) / 1000)
+
+// 코너 소개 문구: 코너 이름·유형으로 이모지와 한 줄 설명을 고른다
+export function cornerInfo(c) {
+  if (!c) return null
+  const r = c.round ?? ''
+  const [emoji, desc] = c.music ? ['🎵', '노래가 나와요! 폰 소리를 키워 주세요']
+    : c.photo ? ['📸', '사진이 점점 드러나요 · 먼저 알아볼수록 고득점']
+    : c.type === 'survey' ? ['🙋', '다수결! 가장 많은 사람이 고른 답이 정답']
+    : c.type === 'minority' ? ['🤫', '소수결! 가장 적게 고른 답이 정답']
+    : c.type === 'num' ? ['🔢', '숫자로 맞혀요 · 가장 가까운 사람이 정답']
+    : c.type === 'stop' ? ['⏱️', '감으로 멈춰요 · 가장 가까운 사람이 정답']
+    : c.type === 'unique' ? ['🎲', '아무도 안 겹친 가장 작은 숫자가 승리']
+    : /두뇌/.test(r) ? ['🧠', '잘 생각해 보세요 · 함정 주의!']
+    : /부서|회사/.test(r) ? ['🏢', '우리끼리만 아는 문제']
+    : /추억|학창|가요/.test(r) ? ['📼', '그때 그 시절로 돌아가 볼까요?']
+    : /요즘|트렌드|인물/.test(r) ? ['🔥', '요즘 감 테스트!']
+    : /이모지/.test(r) ? ['😀', '이모지만 보고 맞혀요']
+    : /상식/.test(r) ? ['📚', '알쏭달쏭 상식 문제']
+    : /예능|드라마/.test(r) ? ['📺', '예능·드라마 덕후 모여라']
+    : ['🎯', '빨리 맞힐수록 고득점']
+  return { emoji, desc, round: r, n: c.n ?? 1 }
 }
 
 // 순위 모션: 처음엔 직전 순위 자리에서 시작해 지금 순위 자리로 미끄러져 간다(행 높이 기준 %)
