@@ -213,3 +213,7 @@ end $$;
 alter table hq_bank add column if not exists reveal text not null default '';
 create table if not exists hq_bank_img (bank_id int primary key references hq_bank(id) on delete cascade, data text not null, credit text not null default '');
 alter table hq_bank_img enable row level security;
+
+-- 노래 문제 음원도 은행에 둔다(세트를 다시 뽑아도 음원이 따라오게). 20초 WAV 조각.
+create table if not exists hq_bank_audio (bank_id int primary key references hq_bank(id) on delete cascade, data text not null);
+alter table hq_bank_audio enable row level security;
