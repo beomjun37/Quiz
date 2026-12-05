@@ -216,7 +216,7 @@ begin
     -- 다음 문제가 새 코너(라운드 이름이 바뀜)면 코너 소개 장면용 정보. 연습 끝(첫 코너 소개)도 포함, 베팅 문제 앞은 베팅 화면이 대신한다
     'next_corner', case when revealed and q.idx is not null and nq.idx is not null and not nq.practice and not nq.is_bet
         and coalesce(nq.round, '') <> '' and (q.practice or nq.round is distinct from q.round) then jsonb_build_object(
-        'round', nq.round, 'type', nq.type, 'music', coalesce(nq.media, '') <> '',
+        'round', nq.round, 'type', nq.type, 'music', coalesce(nq.media, '') <> '' or exists (select 1 from hq_audio a where a.idx = nq.idx),
         'photo', coalesce(nq.reveal, '') <> '' or exists (select 1 from hq_images i where i.idx = nq.idx),
         'n', (select count(*) from hq_questions z where z.round = nq.round and z.idx >= nq.idx
               and z.idx < coalesce((select min(y.idx) from hq_questions y where y.idx > nq.idx and y.round is distinct from nq.round), 2147483647))) end,
@@ -739,7 +739,7 @@ begin
 
   elsif p_action = 'bank_list' then                 -- 문제 은행 둘러보기: 카테고리별 전체 문제
     return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'cat', cat, 'diff', diff, 'type', type, 'q', q, 'opts', opts,
-              'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used, 'pack', pack, 'hints', hints, 'reveal', reveal, 'has_img', exists (select 1 from hq_bank_img i where i.bank_id = hq_bank.id), 'credit', (select credit from hq_bank_img i where i.bank_id = hq_bank.id)) order by cat, diff, id), '[]')
+              'answer', answer, 'note', note, 'host', host, 'media', media, 'used', used, 'pack', pack, 'hints', hints, 'reveal', reveal, 'has_img', exists (select 1 from hq_bank_img i where i.bank_id = hq_bank.id), 'has_audio', exists (select 1 from hq_bank_audio a where a.bank_id = hq_bank.id), 'credit', (select credit from hq_bank_img i where i.bank_id = hq_bank.id)) order by cat, diff, id), '[]')
             from hq_bank where (coalesce(p_arg->>'cat', '') in ('', '전체') or cat = p_arg->>'cat') and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or pack in (p_arg->>'pack', 'all')));
 
   elsif p_action = 'bank_add' then                  -- 은행 문제를 지금 세트에 넣기(베팅 문제 앞). 대기 단계에서만
@@ -756,6 +756,8 @@ begin
              type, q, opts, answer, note, false, case when type = 'stop' then answer / 1000 + 8 when type = 'unique' then 20 when jsonb_array_length(hints) > 0 then 22 when media <> '' or reveal <> '' then 25 else 15 end, host, reveal, false, media, hints
       from hq_bank where id = (p_arg->>'id')::int;
     insert into hq_images (idx, data) select n, data from hq_bank_img where bank_id = (p_arg->>'id')::int;
+    insert into hq_audio (idx, data) select n, data from hq_bank_audio where bank_id = (p_arg->>'id')::int;
+    update hq_questions set limit_sec = 25 where idx = n and exists (select 1 from hq_bank_audio where bank_id = (p_arg->>'id')::int);
     update hq_questions set idx = idx - 999 where idx >= 1000;
     update hq_images set idx = idx - 999 where idx >= 1000;
     update hq_audio set idx = idx - 999 where idx >= 1000;
@@ -773,13 +775,14 @@ begin
                                                 ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'),
                                                 ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('사진', '사진 퀴즈')) v(cat, r) loop
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, topic, media, hints)
-      select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.type = 'stop' then u.answer / 1000 + 8 when u.type = 'unique' then 20 when jsonb_array_length(u.hints) > 0 then 22 when u.media <> '' or u.reveal <> '' then 25 else 15 end, u.reveal, false, u.id, nullif(u.topic, ''), u.media, u.hints
+      select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.type = 'stop' then u.answer / 1000 + 8 when u.type = 'unique' then 20 when jsonb_array_length(u.hints) > 0 then 22 when u.media <> '' or u.reveal <> '' or exists (select 1 from hq_bank_audio a where a.bank_id = u.id) then 25 else 15 end, u.reveal, false, u.id, nullif(u.topic, ''), u.media, u.hints
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
             from hq_bank b0
             where b0.cat = c_cat and not b0.flagged and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
               and (b0.topic = '' or b0.topic not in (select topic from _pick where topic is not null))
-            order by case when b0.topic = '' then b0.id::text else b0.topic end, b0.used, random()) u
-      order by u.used, random()
+            order by case when b0.topic = '' then b0.id::text else b0.topic end, exists (select 1 from hq_bank_audio a where a.bank_id = b0.id) desc, b0.used, random()) u
+      -- 음원을 올려 둔 노래 문제를 먼저 고른다(유튜브 링크만 있는 문제보다)
+      order by exists (select 1 from hq_bank_audio a where a.bank_id = u.id) desc, u.used, random()
       limit greatest(coalesce((p_arg->'counts'->>c_cat)::int, 0), 0);
     end loop;
     if coalesce((p_arg->>'bet')::boolean, true) then
@@ -816,7 +819,7 @@ begin
     delete from hq_images where true;
     insert into hq_images (idx, data) select idx, data from _img;
     create temp table _aud on commit drop as
-      select o.idx, a.data from _pick p join _ord o on o.ord = p.ord join hq_audio a on a.idx = p.old_idx;
+      select o.idx, a.data from _pick p join _ord o on o.ord = p.ord join hq_bank_audio a on a.bank_id = p.bank_id;
     delete from hq_audio where true;
     insert into hq_audio (idx, data) select idx, data from _aud;
     delete from hq_questions where true;
