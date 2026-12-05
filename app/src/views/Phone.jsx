@@ -7,7 +7,6 @@ import {
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
-import RouletteOverlay from './Roulette'
 import PrizeStage, { AwardStage } from './Prize'
 import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
@@ -33,6 +32,7 @@ const store = (v) => { if (DEMO) return; try { v ? localStorage.setItem(KEY, v) 
 export default function Phone() {
   const [pid, setPid] = useState(load)
   const { view, error, refetch } = useView(pid, 2000)
+  useSongPrefetch(view)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const [kicked, setKicked] = useState(false)
@@ -86,7 +86,6 @@ export default function Phone() {
       </div>
       {roster && <RosterSheet view={view} onClose={() => setRoster(false)} />}
       {body}
-      <RouletteOverlay view={view} phone />
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
     </div>
   )
@@ -238,6 +237,26 @@ export function QImage({ q, left, src: given }) {
 
 // 노래 문제: 진행자가 올린 음원(약 20초)을 각자 폰에서 바로 튼다.
 // 모든 폰이 서버 시각 기준으로 문제가 열린 순간부터 같은 지점을 재생한다(늦게 받은 폰은 그만큼 건너뛰고 시작).
+// 노래 조각 미리 받기: 정답 공개 중에 다음 문제가 노래면 0~4초 흩어서 받아 둔다(문제가 열리는 순간 100대가 몰리지 않게)
+const songCache = new Map()   // idx → Promise<ArrayBuffer|null>
+function loadSong(idx) {
+  if (!songCache.has(idx)) {
+    const p = rpc('hq_song', { p_idx: idx }).then((d) => d ? Uint8Array.from(atob(String(d).split(',')[1]), (ch) => ch.charCodeAt(0)).buffer : null)
+      .catch(() => null)
+    p.then((b) => { if (!b) songCache.delete(idx) })   // 실패하면 다음에 다시
+    songCache.set(idx, p)
+  }
+  return songCache.get(idx)
+}
+export function useSongPrefetch(view) {
+  useEffect(() => {
+    if (view?.phase === 'lobby' || view?.phase === 'end') songCache.clear()   // 새 게임에 옛 노래가 남지 않게
+    if (view?.phase !== 'answer' || !view.next_song) return
+    const t = setTimeout(() => loadSong(view.qi + 1), Math.random() * 4000)
+    return () => clearTimeout(t)
+  }, [view?.phase, view?.qi, view?.next_song])
+}
+
 function PhoneSong({ view }) {
   const [st, setSt] = useState('load')          // load | play | tap | done | fail
   const [vol, setVol] = useState(true)
@@ -259,12 +278,11 @@ function PhoneSong({ view }) {
     let dead = false
     ;(async () => {
       try {
-        const d = await rpc('hq_song', {})
+        const raw = await loadSong(view.qi)
         if (dead) return
-        if (!d) return setSt('fail')
+        if (!raw) return setSt('fail')
         const c = ctx(); if (!c) return setSt('fail')
-        const bytes = Uint8Array.from(atob(String(d).split(',')[1]), (ch) => ch.charCodeAt(0))
-        buf.current = await new Promise((ok, no) => c.decodeAudioData(bytes.buffer, ok, no))
+        buf.current = await new Promise((ok, no) => c.decodeAudioData(raw.slice(0), ok, no))
         if (!dead) start()
       } catch { if (!dead) setSt('fail') }
     })()

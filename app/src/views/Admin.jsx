@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, Target, ImagePlus, X as Close } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -123,7 +123,6 @@ export default function Admin() {
       <HostCard view={view} admin={admin} audios={audios} blind={blind} onPreview={(q, idx) => openPreview(questions, idx)} />
       <LiveSong view={view} questions={questions} audios={audios} admin={admin} onSaved={refreshQuestions} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
-      <RouletteControl view={view} admin={admin} />
       <div className="live-actions">
         {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
@@ -136,6 +135,8 @@ export default function Admin() {
         <button className="row-btn" onClick={() => setQr(true)}><QrCode size={20} /><span>입장 QR 크게 보기</span><ChevronRight size={18} /></button>
         <button className="row-btn" onClick={() => shareLink(base)}><Share2 size={20} /><span>참가 링크 공유 (단톡방용)<small>카카오톡 등 공유 창이 열려요</small></span><ChevronRight size={18} /></button>
       </div>}
+      {view.phase !== 'lobby' && <details className="trouble-fold">
+        <summary><Settings size={18} />문제 해결 · 되돌리기<small>건너뛰기 · 교체 · 정답 추가 · 처음부터</small></summary>
       {view.phase === 'q' && <div className="group">
         <button className="row-btn" disabled={busy} onClick={async () => (await ask('이 문제를 건너뛸까요?\n낸 답은 지워지고, 점수 없이 바로 다음으로 넘어가요.', { ok: '건너뛰기' })) && run('skip', { from_phase: 'q', from_qi: view.qi })}>
           <SkipForward size={20} /><span>이 문제 건너뛰기<small>점수 없이 바로 다음 문제로</small></span><ChevronRight size={18} /></button>
@@ -155,16 +156,6 @@ export default function Admin() {
             <CheckCheck size={20} /><span>정답 추가 인정<small>이 보기도 정답으로 · 점수를 다시 매겨요</small></span><ChevronRight size={18} /></button>}
         </div>
       </>}
-      {accept && view.phase === 'answer' && view.question && <div className="sheet-bg" onClick={() => setAccept(false)}>
-        <div className="action-sheet" onClick={(e) => e.stopPropagation()}>
-          <div className="as-group">
-            <p className="as-msg"><b>어느 보기를 정답으로 더 인정할까요?</b><br />고른 사람도 맞힌 걸로 점수를 다시 매겨요.</p>
-            {options(view.question).map(([label], i) => isCorrect(view.question, i) ? null
-              : <button key={i} className="as-btn" onClick={async () => { setAccept(false); const r = await admin('accept', { choice: i }).catch(() => null); if (r) setMsg(`'${label}'도 정답으로 인정했어요`) }}>{label} <small className="num">{view.dist?.[i] ?? 0}명</small></button>)}
-          </div>
-          <button className="as-btn as-cancel" onClick={() => setAccept(false)}>취소</button>
-        </div>
-      </div>}
       {view.phase !== 'lobby' && view.phase !== 'q' && <div className="group"><button className="row-btn" disabled={busy} onClick={undo}><Undo2 size={20} /><span>한 단계 되돌리기<small>잘못 눌렀을 때만</small></span><ChevronRight size={18} /></button></div>}
       {view.phase !== 'lobby' && <>
         <p className="group-label">게임을 처음부터 다시</p>
@@ -178,6 +169,17 @@ export default function Admin() {
           }}><RotateCcw size={20} /><span>완전히 새로 (모두 다시 입장)<small>참가자·점수 모두 지우기</small></span></button>
         </div>
       </>}
+      </details>}
+      {accept && view.phase === 'answer' && view.question && <div className="sheet-bg" onClick={() => setAccept(false)}>
+        <div className="action-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="as-group">
+            <p className="as-msg"><b>어느 보기를 정답으로 더 인정할까요?</b><br />고른 사람도 맞힌 걸로 점수를 다시 매겨요.</p>
+            {options(view.question).map(([label], i) => isCorrect(view.question, i) ? null
+              : <button key={i} className="as-btn" onClick={async () => { setAccept(false); const r = await admin('accept', { choice: i }).catch(() => null); if (r) setMsg(`'${label}'도 정답으로 인정했어요`) }}>{label} <small className="num">{view.dist?.[i] ?? 0}명</small></button>)}
+          </div>
+          <button className="as-btn as-cancel" onClick={() => setAccept(false)}>취소</button>
+        </div>
+      </div>}
       <details className="group rank-fold" open={view.phase === 'lobby' || ['final', 'draw', 'end'].includes(view.phase)}>
         <summary><Users size={18} />참가자 {view.players}명{view.humans != null && view.humans !== view.players ? ` (실제 ${view.humans} · 가상 ${view.players - view.humans})` : ''} · {view.phase === 'lobby' ? '명단' : '순위'}</summary>
         {(view.roster ?? []).map((p, i) => <div key={p.name} className="mini num"><b>{view.phase === 'lobby' ? i + 1 : p.rank}</b><span>{p.name}{p.bot && <em className="bot">가상</em>}</span><span>{view.phase === 'lobby' ? '' : fmt(p.score)}</span>
@@ -619,37 +621,6 @@ function BankPanel({ admin, view, phase, setMsg, onDone, practice }) {
       {phase !== 'lobby' && <small>게임 시작 전(대기 화면)에만 만들 수 있어요</small>}
     </div>
   </div>
-}
-
-// 룰렛: 아무 때나 한 명 뽑기(건배사·벌칙·즉석 선물). 빔과 모든 폰 위에 겹쳐 뜬다.
-const RL_LABELS = ['건배사', '노래 한 소절', '즉석 선물', '한 마디']
-function RouletteControl({ view, admin }) {
-  const [sheet, setSheet] = useState(false)
-  const [label, setLabel] = useState('건배사')
-  const [excl, setExcl] = useState(true)
-  const spin = (l = label) => admin('roulette', { label: l, exclude_done: excl }).catch(() => {})
-  const rl = view.roulette
-  return <>
-    {rl ? <div className="rl-live">
-      <Target size={22} />
-      <span><small>룰렛{rl.label ? ` · ${rl.label}` : ''}</small><b>{rl.name}</b></span>
-      <button className="ghost" onClick={() => spin(rl.label ?? '')}>한 번 더</button>
-      <button className="go" onClick={() => admin('roulette_close').catch(() => {})}>닫기</button>
-    </div>
-    : <div className="group"><button className="row-btn" onClick={() => setSheet(true)}><Target size={20} /><span>룰렛 돌리기<small>건배사·벌칙·즉석 선물 · 아무 때나 한 명</small></span><ChevronRight size={18} /></button></div>}
-    {sheet && <div className="sheet-bg" onClick={() => setSheet(false)}>
-      <div className="action-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="as-group rl-sheet">
-          <p className="as-msg"><b>룰렛으로 한 명 뽑기</b><br />빔과 모든 폰에 룰렛이 돌아가요. 게임 점수엔 영향 없어요.</p>
-          <div className="rl-chips">{RL_LABELS.map((l) => <button key={l} className={label === l ? 'on' : ''} onClick={() => setLabel(l)}>{l}</button>)}</div>
-          <input value={label} maxLength={16} placeholder="무엇을 뽑나요? (비워도 돼요)" onChange={(e) => setLabel(e.target.value)} />
-          <button type="button" className="row-btn" onClick={() => setExcl((v) => !v)}><span>이미 룰렛에 뽑힌 사람 빼기</span><i className={`ios-switch ${excl ? 'on' : ''}`} /></button>
-        </div>
-        <button className="as-btn as-go" onClick={() => { setSheet(false); spin() }}>돌리기!</button>
-        <button className="as-btn as-cancel" onClick={() => setSheet(false)}>취소</button>
-      </div>
-    </div>}
-  </>
 }
 
 // 문항 점검: 회식 전에 한 번 눌러 보면 빠진 것을 한꺼번에 알려 준다.

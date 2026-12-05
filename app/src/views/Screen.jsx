@@ -4,7 +4,6 @@ import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, 
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
-import RouletteOverlay from './Roulette'
 import { DEMO } from '../lib/demo'
 import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
@@ -19,7 +18,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer', 'bet'].includes(view.phase) && <JoinQR view={view} />}<RouletteOverlay view={view} />{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer', 'bet'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
