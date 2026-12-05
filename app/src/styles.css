@@ -1023,3 +1023,36 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .mid-rest b { color: var(--beer); margin-right: 4px; }
 .mid-foot { text-align: center; margin: 0; font-size: clamp(20px, 2vw, 34px); color: var(--mute); }
 .mid-phone .my-final { width: 100%; }
+/* 게임 중 입장 QR (빔 오른쪽 아래, 노래 칩 위) */
+.join-qr { position: fixed; right: 14px; bottom: 52px; z-index: 29; display: flex; gap: 10px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 16px; background: rgb(20 23 31 / 0.92); border: 1px solid var(--line); }
+.join-qr img { display: block; width: 84px; height: 84px; border-radius: 8px; background: #fff; padding: 6px; box-sizing: content-box; }
+.join-qr div { display: grid; gap: 4px; font-size: 15px; color: var(--mute); } .join-qr b { color: var(--fg); font-size: 16px; }
+.join-qr span { display: inline-flex; gap: 5px; align-items: center; font-weight: 700; }
+
+/* 진행 대본 */
+.host-script { background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.hs-head { width: 100%; display: flex; gap: 8px; align-items: center; padding: 14px 16px; background: none; color: var(--fg); font-size: 16px; text-align: left; }
+.hs-head small { color: var(--mute); font-size: 13px; flex: 1; } .hs-head svg.up { transform: rotate(180deg); }
+.hs-head > svg:first-child { color: var(--beer); }
+.hs-list { max-height: 62vh; overflow-y: auto; padding: 0 10px 10px; display: grid; gap: 8px; }
+.hs-step { padding: 10px 12px; border-radius: 12px; background: var(--ink); opacity: 0.6; }
+.hs-step.now { opacity: 1; background: rgb(255 181 71 / 0.1); border: 1px solid rgb(255 181 71 / 0.45); }
+.hs-title { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+.hs-title span { width: 22px; height: 22px; border-radius: 999px; background: var(--ink-3); display: grid; place-items: center; font-size: 12px; flex: none; }
+.hs-title em { font-style: normal; color: var(--mute); font-size: 12px; margin-left: auto; }
+.hs-title i { font-style: normal; background: var(--beer); color: var(--beer-ink); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 800; }
+.hs-say { margin: 6px 0 0; font-size: 15px; line-height: 1.55; }
+.hs-step:not(.now) .hs-say { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hs-sense { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 13.5px; color: var(--mute); }
+.hs-step:not(.now) .hs-sense { display: none; }
+.hs-sos-btn { width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px; border-radius: 10px; background: var(--ink-3); color: var(--fg); font-weight: 700; font-size: 14px; }
+.hs-sos { margin: 0; padding: 0 16px 14px; list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+.hs-sos b { display: block; color: var(--beer); font-size: 13px; }
+/* 노트북처럼 넓은 화면: 진행 화면 오른쪽에 대본을 고정 */
+@media (min-width: 1100px) {
+  .host-app:has(.host-script) { max-width: 1200px; }
+  .tab-page:has(> .host-script) { grid-template-columns: minmax(0, 1fr) 440px; align-items: start; column-gap: 20px; }
+  .tab-page:has(> .host-script) > * { grid-column: 1; }
+  .tab-page > .host-script { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 12px; }
+  .tab-page > .host-script .hs-list { max-height: calc(100dvh - 190px); }
+}
