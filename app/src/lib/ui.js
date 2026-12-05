@@ -147,7 +147,9 @@ export const scenesTotalSec = (scenes) => Math.round((scenes.slice(0, -1).reduce
 export function cornerInfo(c) {
   if (!c) return null
   const r = c.round ?? ''
-  const [emoji, desc] = c.music ? ['🎵', '노래가 나와요! 폰 소리를 키워 주세요']
+  const [emoji, desc] = /몸풀기/.test(r) ? ['🔥', '가볍게 몸 풀어요 · 빨리 누를수록 고득점']
+    : /머리 쓰기/.test(r) ? ['🧠', '소수결·숫자·추리까지 머리 좀 써 볼까요?']
+    : c.music ? ['🎵', '노래가 나와요! 폰 소리를 키워 주세요']
     : c.photo ? ['📸', '사진이 점점 드러나요 · 먼저 알아볼수록 고득점']
     : c.type === 'survey' ? ['🙋', '다수결! 가장 많은 사람이 고른 답이 정답']
     : c.type === 'minority' ? ['🤫', '소수결! 가장 적게 고른 답이 정답']

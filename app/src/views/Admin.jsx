@@ -5,6 +5,7 @@ import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { useGiftImg, shrinkGift } from '../lib/gift'
+import HostScript from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
@@ -130,6 +131,7 @@ export default function Admin() {
         {view.phase === 'prize' && <PrizePanel admin={admin} view={view} />}
         {view.phase === 'final' && view.use_prize && !view.prize_n && <p className="lead" style={{ fontSize: 15 }}>랜덤 경품이 아직 없어요. 설정 → 게임 끝나고에서 경품을 넣으면 추첨할 수 있어요.</p>}
       </div>
+      <HostScript view={view} questions={questions} />
       {view.phase === 'lobby' && <div className="group">
         <button className="row-btn" onClick={() => setQr(true)}><QrCode size={20} /><span>입장 QR 크게 보기</span><ChevronRight size={18} /></button>
         <button className="row-btn" onClick={() => shareLink(base)}><Share2 size={20} /><span>참가 링크 공유 (단톡방용)<small>카카오톡 등 공유 창이 열려요</small></span><ChevronRight size={18} /></button>

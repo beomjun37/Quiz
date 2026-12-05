@@ -19,7 +19,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer', 'bet'].includes(view.phase) && <span className="people-chip num"><Users size={16} />{view.players}명 참여</span>}<RouletteOverlay view={view} />{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer', 'bet'].includes(view.phase) && <JoinQR view={view} />}<RouletteOverlay view={view} />{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -76,10 +76,24 @@ export function ScreenSfx({ view }) {
   return null
 }
 
-function Lobby({ view }) {
+function useJoinQR() {
   const [qr, setQr] = useState(null)
   const url = location.href.split('#')[0]
   useEffect(() => { QRCode.toDataURL(url, { width: 560, margin: 0, color: { dark: '#0d0f14' } }).then(setQr) }, [url])
+  return qr
+}
+
+// 게임 중에도 오른쪽 아래에 작은 입장 QR + 참여 인원: 늦게 온 사람도 바로 찍고 들어온다
+function JoinQR({ view }) {
+  const qr = useJoinQR()
+  return <div className="join-qr">
+    {qr && <img src={qr} alt="입장 QR 코드" width={84} height={84} />}
+    <div><b>지금 들어와도 돼요</b><span className="num"><Users size={15} />{view.players}명 참여</span></div>
+  </div>
+}
+
+function Lobby({ view }) {
+  const qr = useJoinQR()
   return <div className="screen">
     <Head left={<><Beer size={30} />한잔 퀴즈</>} right="개인전" />
     <div className="lobby">
