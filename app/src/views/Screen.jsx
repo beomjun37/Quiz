@@ -9,7 +9,7 @@ import { DEMO } from '../lib/demo'
 import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 
@@ -130,23 +130,30 @@ function QBoard({ view }) {
   // 초성 퀴즈는 참가자 폰처럼 보기를 5초 늦게 보여 준다
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
   const many = revealed && (q.alt ?? []).length > 0
-  // 정답 공개 뒤 장면: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩)
-  const [step] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, revealed && !q.practice && q.type !== 'poll' ? 3 : revealed && view.practice_done ? 2 : 1, revealed && view.practice_done ? 4000 : undefined, revealed ? view.phase_at : null)
-  const lastStep = useRef(step)
+  // 정답 공개 뒤 장면: 정답 → 이번 문제 TOP 5 → 누적 순위 → (절반이면) 중간 순위 → (새 코너면) 코너 소개
+  const scenes = revealed ? revealScenes(view) : ['ans']
+  const [stepN] = useRevealStep(revealed ? `r${q.idx}` : `q${q.idx}`, scenes.length, scenesMs(scenes), revealed ? view.phase_at : null)
+  const scene = scenes[Math.min(stepN, scenes.length - 1)]
+  const step = scene === 'top' ? 1 : scene === 'total' ? 2 : scene === 'ans' ? 0 : 3
+  const lastScene = useRef(scene)
   useEffect(() => {
-    // 1: 이번 문제 TOP 5 → 한 줄씩 톡톡 / 2: 누적 순위 → 자리 바뀔 때 휙 + 점수 올라가는 동안 카운트
-    if (revealed && step > lastStep.current) {
-      fx.swoosh()
-      if (step === 1) fx.rankPops(Math.min(5, (view.round_top ?? []).length), 0.15)
-      if (step === 2) { fx.swoosh(1.8); fx.countUp(1.85, 1.4) }
+    // TOP 5 → 한 줄씩 톡톡 / 누적 순위 → 자리 바뀔 때 휙 + 점수 올라가는 동안 카운트
+    if (revealed && scene !== lastScene.current) {
+      if (scene === 'top') { fx.swoosh(); fx.rankPops(Math.min(5, (view.round_top ?? []).length), 0.15) }
+      if (scene === 'total') { fx.swoosh(); fx.swoosh(1.8); fx.countUp(1.85, 1.4) }
+      if (scene === 'mid') { fx.swoosh(); fx.pop(0.5); fx.pop(1.7); fx.drumroll(1.1, 1.9) }
+      if (scene === 'corner') { fx.open() }
     }
-    lastStep.current = step
-  }, [step, revealed])
-  if (revealed && view.practice_done && step === 1) return <div className="screen bridge-screen">
+    lastScene.current = scene
+  }, [scene, revealed])
+  if (revealed && scene === 'bridge') return <div className="screen bridge-screen">
     <div className="bridge-badge">연습 끝!</div>
     <h1>이제 진짜 시작합니다</h1>
     <p>지금부터 점수가 들어가요 · 모두 0점에서 출발 · 빨리 맞힐수록 최대 1,000점</p>
+    {view.next_corner && <p className="bridge-first">첫 코너 · <b>{cornerInfo(view.next_corner).emoji} {view.next_corner.round}</b></p>}
   </div>
+  if (revealed && scene === 'mid') return <MidRank view={view} />
+  if (revealed && scene === 'corner') return <Corner view={view} />
   return <div className="screen">
     <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
     <h1 className={revealed && step > 0 ? 'h-small' : ''}>{q.q}</h1>
@@ -188,6 +195,35 @@ function QBoard({ view }) {
     </div></div>
     {revealed && step === 1 && <div className="split-board big-board"><p className="board-title">⚡ 이번 문제 TOP 5</p><Board rows={(view.round_top ?? []).map((p, i) => ({ ...p, rank: i + 1, score: p.gain, gain: 0, prev_rank: null }))} limit={5} /></div>}
     {revealed && step === 2 && <div className="split-board big-board"><TotalSwap view={view} /></div>}
+  </div>
+}
+
+// 중간 순위 발표: 3등 → 2등 → 1등(두구두구) 순서로 올라오고, 아래에 4~8등과 '아직 역전 가능' 한 줄
+function MidRank({ view }) {
+  const [a, b, c] = view.ranking
+  const slot = (p, cls, place) => p
+    ? <div className={cls}><span className="pl num">{place}</span><span className="nm">{p.name}</span><span className="pt num">{fmt(p.score)}점</span></div>
+    : <div className={cls} />
+  const rest = view.ranking.slice(3, 8)
+  const gap = a && rest.length ? a.score - rest[rest.length - 1].score : null
+  return <div className="screen mid-rank">
+    <Head left={<><Trophy size={30} />중간 순위 발표</>} right={`남은 문제 ${view.left_q}개`} />
+    <h1 className="mid-title">절반 왔어요! 지금 TOP 3는?</h1>
+    <div className="podium mid-podium reveal">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
+    {rest.length > 0 && <div className="mid-rest late-in">{rest.map((p) => <span key={p.rank + p.name} className="num"><b>{p.rank}</b> {p.name}</span>)}</div>}
+    <p className="mid-foot late-in">{gap != null ? `1등과 ${rest[rest.length - 1].rank}등 차이 ${fmt(gap)}점 · ` : ''}남은 {view.left_q}문제면 충분히 뒤집혀요!</p>
+  </div>
+}
+
+// 코너 소개: 다음 문제부터 새 코너. 이름 + 한 줄 설명 + 몇 문제인지
+function Corner({ view }) {
+  const c = cornerInfo(view.next_corner)
+  return <div className="screen bridge-screen corner-screen">
+    <div className="bridge-badge">NEXT 코너</div>
+    <div className="corner-emoji">{c.emoji}</div>
+    <h1>{c.round}</h1>
+    <p>{c.desc}</p>
+    <p className="corner-n num">{c.n}문제 · 진행자가 문제를 열면 바로 시작!</p>
   </div>
 }
 
