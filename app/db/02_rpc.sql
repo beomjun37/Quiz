@@ -50,13 +50,17 @@ begin
 end $$;
 
 -- 노래 문제 음원을 참가자 폰으로: 그 문제가 열려 있는 동안만 받을 수 있다(미리 듣기 방지)
-create or replace function hq_song()
+-- 노래 조각: 문제 중이면 그 문제 것, 정답 공개 중이면 바로 다음 노래 문제 것을 미리(100대가 한꺼번에 받지 않게)
+drop function if exists hq_song();
+create or replace function hq_song(p_idx int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare s hq_state;
+declare s hq_state; k int;
 begin
   select * into s from hq_state where id = 1;
-  if s.phase <> 'q' or not s.song_phone then return null; end if;
-  return to_jsonb((select data from hq_audio where idx = s.qi));
+  if not s.song_phone then return null; end if;
+  k := coalesce(p_idx, s.qi);
+  if not ((s.phase = 'q' and k = s.qi) or (s.phase = 'answer' and k = s.qi + 1)) then return null; end if;
+  return to_jsonb((select data from hq_audio where idx = k));
 end $$;
 
 create or replace function hq_answer(p_player uuid, p_choice int)
@@ -158,25 +162,8 @@ end $$;
 
 -- 조회 (모든 화면 공용) ----------------------------------------------------
 -- 정답·해설·분포는 phase='answer' 이후에만 실린다. 봇 응답은 at 이 미래일 수 있어 at<=now() 만 센다.
--- 룰렛: 한 명을 뽑아 hq_state.roulette 에 기록. 화면은 at 기준으로 같은 박자에 돌다가 멈춘다.
-create or replace function hq_roulette(p_label text, p_excl boolean) returns jsonb
-language plpgsql security definer set search_path = public, extensions as $$
-declare w hq_players; pool jsonb; r jsonb;
-begin
-  select * into w from hq_players
-   where (not is_bot or not exists (select 1 from hq_players where not is_bot))
-     and (not p_excl or not (id = any(coalesce((select roulette_done from hq_state where id = 1), '{}'))))
-   order by random() limit 1;
-  if w.id is null then raise exception 'NO_CANDIDATE'; end if;
-  -- 판에 올릴 이름: 당첨자 + 다른 사람 최대 9명, 섞어서
-  select jsonb_agg(name order by random()) into pool from (
-    select w.name as name union all
-    (select name from hq_players where id <> w.id and (not is_bot or not exists (select 1 from hq_players where not is_bot)) order by random() limit 9)) z;
-  r := jsonb_build_object('at', now(), 'label', nullif(trim(coalesce(p_label, '')), ''), 'wid', w.id, 'name', w.name, 'pool', pool);
-  update hq_state set roulette = r, roulette_done = array_append(roulette_done, w.id), updated_at = now() where id = 1;
-  return jsonb_build_object('ok', true, 'name', w.name);
-end $$;
-revoke all on function hq_roulette(text, boolean) from public;
+-- 룰렛 기능은 뺐다(심플하게)
+drop function if exists hq_roulette(text, boolean);
 
 create or replace function hq_view(p_player uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -282,7 +269,7 @@ begin
     'prize_people', (select coalesce(sum(cnt), 0) from hq_prizes),
     'song_phone_on', s.song_phone,
     'song_phone', s.song_phone and exists (select 1 from hq_audio where idx = s.qi),
-    'roulette', case when s.roulette is not null then (s.roulette - 'wid') || jsonb_build_object('is_me', (s.roulette->>'wid')::uuid = p_player) end,
+    'next_song', revealed and s.song_phone and exists (select 1 from hq_audio where idx = s.qi + 1),
     'end_msg', s.end_msg, 'end_credits', case when s.phase = 'end' then s.end_credits end,
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
     'end_stats', case when s.phase = 'end' then jsonb_build_object(
@@ -622,12 +609,6 @@ begin
     update hq_state set awards = coalesce((select jsonb_agg(left(trim(x), 30) order by ord_n) from jsonb_array_elements_text(coalesce(p_arg->'list', '[]')) with ordinality t(x, ord_n) where ord_n <= 10), '[]') where id = 1;
     return (select awards from hq_state where id = 1);
 
-  elsif p_action = 'roulette' then                  -- {"label":"건배사", "exclude_done":true}
-    return hq_roulette(p_arg->>'label', coalesce((p_arg->>'exclude_done')::boolean, true));
-
-  elsif p_action = 'roulette_close' then
-    update hq_state set roulette = null, updated_at = now() where id = 1;
-
   elsif p_action = 'prize_end' then                 -- 추첨 무대 닫고 마무리 화면으로
     update hq_state set phase = 'end', updated_at = now() where id = 1;
 
@@ -962,8 +943,7 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
-    revoke all on function hq_roulette(text, boolean) from anon, authenticated;
-    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(), hq_gift(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
+    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;
