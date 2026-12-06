@@ -228,7 +228,8 @@ export function QImage({ q, left, src: given }) {
   if (pixel) return <div className="qimg"><canvas ref={canvas} aria-label="모자이크 문제 사진" /></div>
   // 확대: 8배에서 시작해 진행자가 고른 부위(귀·눈 등)만 보이다가, 시간이 갈수록 천천히 전체가 드러난다
   const style = rv.mode === 'zoom' ? { transform: `scale(${1 + 7 * Math.pow(t, 1.4)})`, transformOrigin: `${rv.x * 100}% ${rv.y * 100}%` }
-    : rv.mode === 'blur' ? { filter: `blur(${Math.round(24 * t)}px)` }
+    // 흐림: 처음엔 많이 흐리다가 빠르게 걷히고, 남은 시간 25% 지점에서 완전히 선명해진다
+    : rv.mode === 'blur' ? { filter: `blur(${(26 * Math.pow(Math.max(0, (t - 0.25) / 0.75), 1.8)).toFixed(1)}px)` }
     // 그림자: 흑백 고대비로 윤곽만 보이다가(처음 60%), 남은 시간 동안 원래 색으로 돌아온다
     : rv.mode === 'silhouette' && t > 0 ? (() => { const k = t > 0.4 ? 1 : t / 0.4
         return { filter: `grayscale(${k}) contrast(${1 + 11 * k}) brightness(${1 - 0.35 * k})` } })() : undefined

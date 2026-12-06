@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { useGiftImg, shrinkGift } from '../lib/gift'
-import HostScript, { cornerLines, nowSense } from './HostScript'
+import HostScript, { cornerLines, sceneAdlib } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
@@ -341,7 +341,6 @@ function LiveTimer({ view }) {
 
 // 진행자 카드: 지금 단계에서 읽을 멘트 + 정답(참가자보다 먼저) + 다음 문제 미리보기
 function HostCard({ view, questions = [], admin, audios = [], onPreview, blind = false }) {
-  const sense = useMemo(() => nowSense(view, questions), [view.phase, view.qi, view.mid_rank, view.next_corner?.round, view.practice_done, questions]) // eslint-disable-line
   const [cur, setCur] = useState(null)
   useEffect(() => { admin('current').then(setCur).catch(() => {}) }, [view.phase, view.qi]) // eslint-disable-line
   const q = view.question
@@ -350,6 +349,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
   const nx = cur?.next
   const correct = q && view.dist && q.answer != null ? view.dist.reduce((a, n, i) => a + (isCorrect(q, i) ? n : 0), 0) : null
 
+  const sense = view.question || !['q', 'answer'].includes(view.phase) ? sceneAdlib(view, questions, { correct, trapHit: view.phase === 'answer' && view.question ? trap(view.question, view.dist) : null }) : []
   let say
   const extra = []
   switch (view.phase) {
