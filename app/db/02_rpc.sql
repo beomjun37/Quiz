@@ -812,6 +812,35 @@ begin
     update hq_state set pack = coalesce(nullif(p_arg->>'pack', ''), pack) where id = 1;
     return jsonb_build_object('ok', true, 'total', (select count(*) from _pick));
 
+  elsif p_action = 'set_list' then                  -- 저장한 세트 목록(내용은 빼고)
+    return (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', jsonb_array_length(qs), 'at', created_at) order by created_at desc), '[]') from hq_saved_sets);
+
+  elsif p_action = 'set_save' then                  -- 지금 세트를 이름 붙여 저장(같은 이름이면 덮어쓰기). {"name":"2026 4Q 송년회"}
+    if coalesce(trim(p_arg->>'name'), '') = '' then raise exception 'BAD_NAME'; end if;
+    if not exists (select 1 from hq_questions) then raise exception 'EMPTY_SET'; end if;
+    insert into hq_saved_sets (name, qs, imgs, auds, credits, created_at) values (trim(p_arg->>'name'),
+      (select jsonb_agg(to_jsonb(x) order by x.idx) from hq_questions x),
+      (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_images),
+      (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_audio),
+      coalesce(s.end_credits, ''), now())
+    on conflict (name) do update set qs = excluded.qs, imgs = excluded.imgs, auds = excluded.auds, credits = excluded.credits, created_at = now();
+    return jsonb_build_object('ok', true, 'n', (select count(*) from hq_questions));
+
+  elsif p_action = 'set_load' then                  -- 저장한 세트를 그대로 불러오기(대기 단계에서만)
+    if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
+    if not exists (select 1 from hq_saved_sets where name = p_arg->>'name') then raise exception 'NO_SET'; end if;
+    delete from hq_images where true; delete from hq_audio where true; delete from hq_questions where true;
+    insert into hq_questions select * from jsonb_populate_recordset(null::hq_questions, (select qs from hq_saved_sets where name = p_arg->>'name'));
+    insert into hq_images (idx, data) select (e->>'idx')::int, e->>'data' from hq_saved_sets, jsonb_array_elements(imgs) e where name = p_arg->>'name';
+    insert into hq_audio (idx, data) select (e->>'idx')::int, e->>'data' from hq_saved_sets, jsonb_array_elements(auds) e where name = p_arg->>'name';
+    update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');
+    update hq_state set end_credits = (select credits from hq_saved_sets where name = p_arg->>'name') where id = 1;
+    return jsonb_build_object('ok', true, 'total', (select count(*) from hq_questions));
+
+  elsif p_action = 'set_delete' then
+    delete from hq_saved_sets where name = p_arg->>'name';
+    return jsonb_build_object('ok', true);
+
   elsif p_action = 'questions_get' then
     return (select coalesce(jsonb_agg(to_jsonb(x) order by idx), '[]') from hq_questions x);
 

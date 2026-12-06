@@ -1036,3 +1036,4 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .trouble-fold > summary::-webkit-details-marker { display: none; }
 .trouble-fold > summary small { margin-left: auto; color: var(--mute); font-weight: 500; font-size: 13px; }
 .trouble-fold[open] { padding-bottom: 10px; } .trouble-fold .group { margin: 0 10px 10px; } .trouble-fold .group-label { margin: 6px 16px; }
+.pr-del { margin-top: 6px; font-size: 13px; color: #ffc2c4; text-decoration: underline; width: fit-content; }

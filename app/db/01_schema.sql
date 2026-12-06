@@ -217,3 +217,8 @@ alter table hq_bank_img enable row level security;
 -- 노래 문제 음원도 은행에 둔다(세트를 다시 뽑아도 음원이 따라오게). 20초 WAV 조각.
 create table if not exists hq_bank_audio (bank_id int primary key references hq_bank(id) on delete cascade, data text not null);
 alter table hq_bank_audio enable row level security;
+
+-- 저장한 세트(고정 프리셋): 지금 세트를 문항·사진·음원째로 저장해 두고 언제든 그대로 불러온다
+create table if not exists hq_saved_sets (name text primary key, qs jsonb not null, imgs jsonb not null default '[]', auds jsonb not null default '[]',
+  credits text not null default '', created_at timestamptz not null default now());
+alter table hq_saved_sets enable row level security;

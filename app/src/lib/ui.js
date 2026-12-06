@@ -33,6 +33,8 @@ export const ERR = {
   NO_CANDIDATE: '더 뽑을 사람이 없어요 (퀴즈 시상자와 이미 당첨된 사람은 빠져요)',
   NOT_DRAW: '추첨은 최종 순위 다음에 할 수 있어요',
   ONLY_IN_LOBBY: '문항은 시작 전(대기 단계)에만 바꿀 수 있어요',
+  EMPTY_SET: '저장할 문제가 없어요',
+  NO_SET: '저장한 세트를 찾지 못했어요. 목록을 새로 열어 주세요',
 }
 export const errText = (m) => ERR[Object.keys(ERR).find((k) => m?.includes(k))] ?? (/fetch|network|load failed|timeout/i.test(m ?? '') ? '연결이 잠깐 끊겼어요. 다시 눌러 주세요' : '처리 중 문제가 생겼어요')
 

@@ -549,11 +549,29 @@ function BankPanel({ admin, view, phase, setMsg, onDone, practice }) {
   const [counts, setCounts] = useState(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss)
   const [minDiff, setMinDiff] = useState(2)
   const [bet, setBet] = useState(true)
+  // 저장한 세트(고정 프리셋): 문항·사진·음원 그대로 불러온다
+  const [saved, setSaved] = useState([])
+  const loadSaved = () => admin('set_list').then((r) => { setSaved(r); if (r.length && preset === 'balance') setPreset(`saved:${r[0].name}`) }).catch(() => {})
+  useEffect(() => { loadSaved() }, []) // eslint-disable-line
+  const savedPick = mode === 'preset' && preset.startsWith('saved:') ? saved.find((x) => `saved:${x.name}` === preset) : null
+  async function loadSet() {
+    if (!(await ask(`'${savedPick.name}' 세트를 불러올까요?\n지금 세트는 저장해 둔 ${savedPick.n}문제로 바뀌어요. (사진·노래 포함)`, { ok: '불러오기' }))) return
+    try { const r = await admin('set_load', { name: savedPick.name }); setMsg(`'${savedPick.name}' 세트를 불러왔어요 (총 ${r.total}문제)`); onDone() } catch { /* 메시지 표시됨 */ }
+  }
+  async function saveSet() {
+    const name = window.prompt('지금 세트를 어떤 이름으로 저장할까요?\n같은 이름이 있으면 덮어써요.', '')?.trim()
+    if (!name) return
+    try { const r = await admin('set_save', { name }); setMsg(`지금 세트(${r.n}문제)를 '${name}'(으)로 저장했어요`); loadSaved() } catch { /* 메시지 표시됨 */ }
+  }
+  async function delSet(name) {
+    if (!(await ask(`저장한 세트 '${name}'를 지울까요?\n지금 진행 중인 세트는 그대로예요.`, { ok: '지우기', danger: true }))) return
+    try { await admin('set_delete', { name }); setPreset('balance'); loadSaved() } catch { /* 메시지 표시됨 */ }
+  }
   // 묶음별 문제 수(추천 구성은 늘 전 직급 기준)
   const load = (k) => { if (!stats[k]) admin('bank_stats', { pack: k }).then((r) => setStats((v) => ({ ...v, [k]: r }))).catch(() => {}) }
   useEffect(() => { load('mixed') }, []) // eslint-disable-line
   useEffect(() => { if (mode === 'custom') { load(pack); setCounts(DEFAULT_COUNTS[pack] ?? DEFAULT_COUNTS.boss) } }, [pack, mode]) // eslint-disable-line
-  const P = PRESETS.find((p) => p.key === preset)
+  const P = PRESETS.find((p) => p.key === preset) ?? PRESETS[0]
   const usePack_ = mode === 'preset' ? 'mixed' : pack
   const useCounts = mode === 'preset' ? P.counts : counts
   const useDiff = mode === 'preset' ? P.minDiff : minDiff
@@ -574,7 +592,19 @@ function BankPanel({ admin, view, phase, setMsg, onDone, practice }) {
       <button type="button" key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>))}</div>
 
     {mode === 'preset' && <>
-      <p className="group-label">부서 송년회 · 전 직급 문제 은행에서</p>
+      <p className="group-label">저장한 세트 <small>문제·사진·노래 그대로</small></p>
+      <div className="group preset-list" role="radiogroup">{saved.map((x) => {
+        const on = preset === `saved:${x.name}`
+        return <button key={x.name} type="button" role="radio" aria-checked={on} className={`preset-row ${on ? 'on' : ''}`} onClick={() => setPreset(`saved:${x.name}`)}>
+          <span className="pr-icon"><Save size={22} /></span>
+          <span className="pr-text"><b>{x.name}<em className="pr-badge">고정</em></b><small className="num">{x.n}문제 · 저장 {new Date(x.at).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</small>
+            {on && <span className="pr-del" role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); delSet(x.name) }}>이 저장 지우기</span>}</span>
+          <span className="pr-check">{on && <Check size={20} />}</span>
+        </button>
+      })}
+        <button type="button" className="row-btn" onClick={saveSet}><Plus size={20} /><span>지금 세트 저장하기<small>문제 탭에 있는 그대로 이름 붙여 보관</small></span></button>
+      </div>
+      <p className="group-label">랜덤으로 새로 뽑기 · 전 직급 문제 은행에서</p>
       <div className="group preset-list" role="radiogroup">{PRESETS.map((p) => {
         const Icon = p.icon, on = preset === p.key
         return <button key={p.key} type="button" role="radio" aria-checked={on} className={`preset-row ${on ? 'on' : ''}`} onClick={() => setPreset(p.key)}>
@@ -616,8 +646,10 @@ function BankPanel({ admin, view, phase, setMsg, onDone, practice }) {
     {view && <FlowExtras admin={admin} view={view} setMsg={setMsg} />}
 
     <div className="bank-cta">
-      <p className="num">{practice ? '연습 3 + ' : ''}본게임 {main}문제 · 약 {Math.round((main + (practice ? 3 : 0)) * 1.1 + 2)}분</p>
-      <button className="go" disabled={phase !== 'lobby'} onClick={make}><Shuffle size={18} />{mode === 'preset' ? `'${P.title}'으로 세트 만들기` : '이 구성으로 세트 만들기'}</button>
+      <p className="num">{savedPick ? `저장한 세트 ${savedPick.n}문제 · 약 ${Math.round(savedPick.n * 1.1 + 2)}분` : `${practice ? '연습 3 + ' : ''}본게임 ${main}문제 · 약 ${Math.round((main + (practice ? 3 : 0)) * 1.1 + 2)}분`}</p>
+      {savedPick
+        ? <button className="go" disabled={phase !== 'lobby'} onClick={loadSet}><Save size={18} />'{savedPick.name}' 불러오기</button>
+        : <button className="go" disabled={phase !== 'lobby'} onClick={make}><Shuffle size={18} />{mode === 'preset' ? `'${P.title}'으로 세트 만들기` : '이 구성으로 세트 만들기'}</button>}
       {phase !== 'lobby' && <small>게임 시작 전(대기 화면)에만 만들 수 있어요</small>}
     </div>
   </div>

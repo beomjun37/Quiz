@@ -217,6 +217,11 @@ alter table hq_bank_img enable row level security;
 -- 노래 문제 음원도 은행에 둔다(세트를 다시 뽑아도 음원이 따라오게). 20초 WAV 조각.
 create table if not exists hq_bank_audio (bank_id int primary key references hq_bank(id) on delete cascade, data text not null);
 alter table hq_bank_audio enable row level security;
+
+-- 저장한 세트(고정 프리셋): 지금 세트를 문항·사진·음원째로 저장해 두고 언제든 그대로 불러온다
+create table if not exists hq_saved_sets (name text primary key, qs jsonb not null, imgs jsonb not null default '[]', auds jsonb not null default '[]',
+  credits text not null default '', created_at timestamptz not null default now());
+alter table hq_saved_sets enable row level security;
 -- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
@@ -1030,6 +1035,35 @@ begin
     update hq_state set end_credits = coalesce((select '사진 출처: ' || string_agg(distinct i.credit, ', ') from _pick p join hq_bank_img i on i.bank_id = p.bank_id where i.credit <> ''), '') where id = 1;
     update hq_state set pack = coalesce(nullif(p_arg->>'pack', ''), pack) where id = 1;
     return jsonb_build_object('ok', true, 'total', (select count(*) from _pick));
+
+  elsif p_action = 'set_list' then                  -- 저장한 세트 목록(내용은 빼고)
+    return (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'n', jsonb_array_length(qs), 'at', created_at) order by created_at desc), '[]') from hq_saved_sets);
+
+  elsif p_action = 'set_save' then                  -- 지금 세트를 이름 붙여 저장(같은 이름이면 덮어쓰기). {"name":"2026 4Q 송년회"}
+    if coalesce(trim(p_arg->>'name'), '') = '' then raise exception 'BAD_NAME'; end if;
+    if not exists (select 1 from hq_questions) then raise exception 'EMPTY_SET'; end if;
+    insert into hq_saved_sets (name, qs, imgs, auds, credits, created_at) values (trim(p_arg->>'name'),
+      (select jsonb_agg(to_jsonb(x) order by x.idx) from hq_questions x),
+      (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_images),
+      (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_audio),
+      coalesce(s.end_credits, ''), now())
+    on conflict (name) do update set qs = excluded.qs, imgs = excluded.imgs, auds = excluded.auds, credits = excluded.credits, created_at = now();
+    return jsonb_build_object('ok', true, 'n', (select count(*) from hq_questions));
+
+  elsif p_action = 'set_load' then                  -- 저장한 세트를 그대로 불러오기(대기 단계에서만)
+    if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
+    if not exists (select 1 from hq_saved_sets where name = p_arg->>'name') then raise exception 'NO_SET'; end if;
+    delete from hq_images where true; delete from hq_audio where true; delete from hq_questions where true;
+    insert into hq_questions select * from jsonb_populate_recordset(null::hq_questions, (select qs from hq_saved_sets where name = p_arg->>'name'));
+    insert into hq_images (idx, data) select (e->>'idx')::int, e->>'data' from hq_saved_sets, jsonb_array_elements(imgs) e where name = p_arg->>'name';
+    insert into hq_audio (idx, data) select (e->>'idx')::int, e->>'data' from hq_saved_sets, jsonb_array_elements(auds) e where name = p_arg->>'name';
+    update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');
+    update hq_state set end_credits = (select credits from hq_saved_sets where name = p_arg->>'name') where id = 1;
+    return jsonb_build_object('ok', true, 'total', (select count(*) from hq_questions));
+
+  elsif p_action = 'set_delete' then
+    delete from hq_saved_sets where name = p_arg->>'name';
+    return jsonb_build_object('ok', true);
 
   elsif p_action = 'questions_get' then
     return (select coalesce(jsonb_agg(to_jsonb(x) order by idx), '[]') from hq_questions x);
