@@ -1200,6 +1200,20 @@ do $$ begin
       hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;
+
+-- 안전장치: 게임 중(대기 단계가 아닐 때)엔 문제 순서·구성을 못 바꾼다.
+-- 진행 중에 문제를 넣거나 빼거나 자리를 옮기면, 이미 낸 문제가 뒤에 또 나오거나(중복) 번호가 밀린다.
+-- 앱의 세트 변경 기능은 전부 대기 단계 전용이라 영향 없음. 게임 중 허용: 문제 교체·정답 추가 인정(같은 자리 내용만 바뀜).
+create or replace function hq_guard_questions() returns trigger language plpgsql set search_path = public as $$
+begin
+  if coalesce((select phase from hq_state where id = 1), 'lobby') <> 'lobby'
+     and (tg_op <> 'UPDATE' or new.idx is distinct from old.idx) then
+    raise exception 'SET_LOCKED_IN_GAME' using hint = '게임 중엔 문제 순서·구성을 바꿀 수 없어요. 대기 단계(새 게임)에서 바꿔 주세요.';
+  end if;
+  return coalesce(new, old);
+end $$;
+drop trigger if exists hq_guard_questions on hq_questions;
+create trigger hq_guard_questions before insert or update or delete on hq_questions for each row execute function hq_guard_questions();
 -- 예시 문항 15개. 진행자 화면 [문항 편집]에서 바꾼다. R4 사진 퀴즈 2문제는 사진과 보기를 진행자가 채워야 한다.
 delete from hq_questions where true;
 delete from hq_images where true;
