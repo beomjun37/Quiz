@@ -5,12 +5,12 @@ import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { useGiftImg, shrinkGift } from '../lib/gift'
-import HostScript from './HostScript'
+import HostScript, { cornerLines } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
-import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, cornerInfo, revealScenes, scenesTotalSec } from '../lib/ui'
+import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
 
@@ -351,7 +351,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
   const extra = []
   switch (view.phase) {
     case 'lobby':
-      say = `지금 ${view.players}명 들어왔어요! 화면 QR 찍고 닉네임만 쓰면 바로 입장! 빨리 맞힐수록 점수가 크고, 3문제 연속으로 맞히면 보너스! 곧 시작합니다!`
+      say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰 꺼내 주세요. 화면 QR 찍고 닉네임만 쓰면 바로 입장! 밝기 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어왔어요! 빨리 맞힐수록 점수가 크고, 1등 하시면 선물 있습니다!`
       break
     case 'q':
       say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
@@ -361,7 +361,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
         : q.type === 'minority' ? '소수결은 남들이 안 고를 답을 골라야 이겨요. 본게임에도 나와요!'
         : q.type === 'ox' ? '빨리 누를수록 점수가 커요! 3문제 연속으로 맞히면 보너스도 있어요.'
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
-      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 빨리 맞힐수록 점수가 크고, 3문제 연속으로 맞히면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerInfo(view.next_corner).desc}.` : ''} 갑니다!`; break }
+      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 빨리 맞힐수록 점수가 크고, 3문제 연속으로 맞히면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 갑니다!'}`; break }
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
@@ -371,7 +371,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
         : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'! ${correct}명만 골랐어요. 눈치 싸움 승리! ${dot(q.note)}`
         : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`}`
       if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`])
-      if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerInfo(view.next_corner).desc}.`])
+      if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
       break
     case 'bet':
       say = '마지막 문제 전에 베팅 시간입니다! 폰에서 안 걸기, 반만 걸기, 올인 중에 고르세요. 맞히면 건 점수만큼 더 받고, 틀리면 건 점수만큼 잃습니다. 하위권은 올인 한 방이면 역전도 가능합니다!'
