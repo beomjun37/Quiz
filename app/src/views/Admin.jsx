@@ -354,19 +354,19 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
   const extra = []
   switch (view.phase) {
     case 'lobby':
-      say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰 꺼내 주세요. 화면 QR 찍고 닉네임만 쓰면 바로 입장! 밝기 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어왔어요! 빨리 맞힐수록 점수가 크고, 1등 하시면 선물 있습니다!`
+      say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰 꺼내 주세요. 화면 QR 찍고 닉네임만 쓰면 바로 입장! 밝기 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어왔어요! 빨리 맞힐수록 높은 점수를 획득하고, ${view.use_awards && view.awards?.length ? `TOP ${view.awards.length} 안에 드시면 상품 있습니다!` : 'TOP 5 안에 드시면 상품 있습니다!'}`
       break
     case 'q':
       if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 재생 버튼을 누르세요. 그때부터 노래와 타이머가 같이 시작돼요.'])
-      say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
+      say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 맞힐수록 높은 점수를 획득해요!`
       if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배! 맞히면 두 배로 받습니다. 역전 찬스예요!"'])
       break
     case 'answer':
       if (q.practice) extra.push(['💡 연습 팁', q.type === 'survey' ? '다수결은 내 취향이 아니라 "다들 뭘 고를까"를 맞히는 거예요. 본게임에도 나와요!'
         : q.type === 'minority' ? '소수결은 남들이 안 고를 답을 골라야 이겨요. 본게임에도 나와요!'
-        : q.type === 'ox' ? '빨리 누를수록 점수가 커요! 3문제 연속으로 맞히면 보너스도 있어요.'
+        : q.type === 'ox' ? '빨리 맞힐수록 높은 점수를 획득해요! 3문제 연속으로 맞히면 보너스도 있어요.'
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
-      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 빨리 맞힐수록 점수가 크고, 3문제 연속으로 맞히면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 갑니다!'}`; break }
+      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 갑니다!'}`; break }
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
@@ -885,7 +885,7 @@ function HostReview({ q, idx, hasImage, img, hasAudio, admin, onSaved, bank = fa
     <div className="round">{q.round} · {bank ? `난이도 ${['', '쉬움', '보통', '어려움'][q.diff]} · 출제 ${q.used}회` : `${idx + 1}번`} · {typeKo} · {q.limit_sec ?? 15}초{q.is_bet ? ' · 올인 베팅' : ''}</div>
     <h1 className="title" style={{ fontSize: 24 }}>{q.q}</h1>
     {problems.map((p) => <div key={p} className="warn"><AlertTriangle size={16} />{p}</div>)}
-    <div className="host-say"><Mic size={18} /><p>{q.host || `${idx + 1}번 문제! ${q.limit_sec ?? 15}초 드립니다. 빨리 누를수록 점수가 높아요!`}</p></div>
+    <div className="host-say"><Mic size={18} /><p>{q.host || `${idx + 1}번 문제! ${q.limit_sec ?? 15}초 드립니다. 빨리 맞힐수록 높은 점수를 획득해요!`}</p></div>
     <div className="host-ans"><Eye size={16} />정답 <b>{label}</b></div>
     {q.note && <div className="panel note"><span>해설 · {q.note}</span></div>}
     {hasImage && <div className="review-img">{img ? <img src={img} alt="사진 원본" /> : <span className="lead">사진 불러오는 중…</span>}<small>사진 원본 · 연출: {revealKo ?? '그대로'}</small></div>}
