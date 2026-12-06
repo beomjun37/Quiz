@@ -58,10 +58,10 @@ export default function ScreenSong({ view }) {
           await prepareYT()
         }
       }
-      if (view.phase === 'q' && target.current?.idx === view.qi) play()
+      if (view.phase === 'q' && !view.song_wait && target.current?.idx === view.qi) play()
     })()
     return () => { dead = true }
-  }, [pin, view.phase, view.qi]) // eslint-disable-line
+  }, [pin, view.phase, view.qi, view.song_wait]) // eslint-disable-line
 
   // 정답 공개 등으로 문제가 끝나면 정지
   useEffect(() => { if (view.phase !== 'q') stop() }, [view.phase]) // eslint-disable-line

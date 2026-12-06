@@ -33,6 +33,7 @@ export const ERR = {
   NO_CANDIDATE: '더 뽑을 사람이 없어요 (퀴즈 시상자와 이미 당첨된 사람은 빠져요)',
   NOT_DRAW: '추첨은 최종 순위 다음에 할 수 있어요',
   ONLY_IN_LOBBY: '문항은 시작 전(대기 단계)에만 바꿀 수 있어요',
+  SONG_WAIT: '진행자가 노래를 틀면 그때부터 고를 수 있어요',
   EMPTY_SET: '저장할 문제가 없어요',
   SET_LOCKED_IN_GAME: '게임 중엔 문제 순서·구성을 바꿀 수 없어요. 새 게임(대기 단계)에서 바꿔 주세요',
   NO_SET: '저장한 세트를 찾지 못했어요. 목록을 새로 열어 주세요',
@@ -132,7 +133,7 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
 // 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
 //  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
 //  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
-export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: REVEAL_MS, mid: 9000, corner: 5500, bridge: 4000 }
+export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: 10000, mid: 9000, corner: 5500, bridge: 4000 }
 export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
@@ -151,7 +152,7 @@ export function cornerInfo(c) {
   if (!c) return null
   const r = c.round ?? ''
   const [emoji, desc] = /몸풀기/.test(r) ? ['🔥', '가볍게 몸 풀어요 · 빨리 누를수록 고득점']
-    : /머리 쓰기/.test(r) ? ['🧠', '소수결·숫자·추리까지 머리 좀 써 볼까요?']
+    : /머리 쓰기/.test(r) ? ['🧠', '소수결·함정 추리, 머리 좀 써 볼까요?']
     : c.music ? ['🎵', '노래가 나와요! 폰 소리를 키워 주세요']
     : c.photo ? ['📸', '사진이 점점 드러나요 · 먼저 알아볼수록 고득점']
     : c.type === 'survey' ? ['🙋', '다수결! 가장 많은 사람이 고른 답이 정답']

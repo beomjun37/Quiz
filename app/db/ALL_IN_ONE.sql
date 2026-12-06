@@ -222,6 +222,9 @@ alter table hq_bank_audio enable row level security;
 create table if not exists hq_saved_sets (name text primary key, qs jsonb not null, imgs jsonb not null default '[]', auds jsonb not null default '[]',
   credits text not null default '', created_at timestamptz not null default now());
 alter table hq_saved_sets enable row level security;
+
+-- 노래 문제: 진행자가 '노래 재생'을 누르기 전(타이머 멈춤)
+alter table hq_state add column if not exists song_wait boolean not null default false;
 -- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
@@ -293,6 +296,7 @@ declare s hq_state; q hq_questions; p hq_players;
 begin
   select * into s from hq_state where id = 1;
   if s.phase <> 'q' then raise exception 'NOT_OPEN'; end if;
+  if s.song_wait then raise exception 'SONG_WAIT'; end if;   -- 노래 문제: 진행자가 노래를 틀기 전엔 못 누른다
   select * into q from hq_questions where idx = s.qi;
   select * into p from hq_players where id = p_player;
   if p.id is null then raise exception 'NO_PLAYER'; end if;
@@ -416,7 +420,7 @@ begin
 
   return jsonb_build_object(
     'server_now', now(),
-    'phase', s.phase, 'qi', s.qi, 'q_started_at', s.q_started_at,
+    'phase', s.phase, 'qi', s.qi, 'q_started_at', s.q_started_at, 'song_wait', s.phase = 'q' and s.song_wait,
     'total_q', (select count(*) from hq_questions),
     'next_is_bet', coalesce(nq.is_bet, false),
     'practice_n', (select count(*) from hq_questions where practice),
@@ -901,6 +905,12 @@ begin
     update hq_state set use_awards = coalesce((p_arg->>'awards')::boolean, use_awards),
                         use_prize = coalesce((p_arg->>'prize')::boolean, use_prize), updated_at = now() where id = 1;
 
+  elsif p_action = 'song_go' then                  -- 노래 문제: 진행자가 노래를 튼다 → 이때부터 타이머·답 받기 시작
+    if s.phase = 'q' and s.song_wait then
+      update hq_answers set at = at - interval '1 day' + (now() - s.q_started_at) where qi = s.qi;   -- 미뤄 둔 리허설 봇 답을 노래 시작 기준으로
+      update hq_state set q_started_at = now(), song_wait = false, updated_at = now() where id = 1;
+    end if;
+
   elsif p_action = 'song_phone' then               -- {"on":true} 올린 음원을 각자 폰에서 재생
     update hq_state set song_phone = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
 
@@ -1080,6 +1090,8 @@ declare q hq_questions; n int;
 begin
   update hq_state set qi = qi + 1, phase = 'q', q_started_at = now(), updated_at = now() where id = 1;
   select hq_questions.* into q from hq_questions, hq_state where idx = hq_state.qi;
+  -- 노래 문제는 진행자가 '노래 재생'을 누를 때까지 대기(그때 타이머 시작)
+  update hq_state set song_wait = coalesce(q.media, '') <> '' where id = 1;
   n := hq_nopts(q);
   -- 봇은 1.5~12초 사이 미래 시각으로 미리 답을 넣는다(65% 정답). 조회는 at<=now() 만 센다.
   insert into hq_answers (player_id, qi, choice, at)
@@ -1090,6 +1102,8 @@ begin
          now() + make_interval(secs => case when q.q like '초성%' then 5.5 else 1.5 end + random() * 10)
   from hq_players where is_bot
   on conflict do nothing;
+  -- 노래 대기 중엔 봇 답도 노래를 틀 때까지 미뤄 둔다(제출 수가 미리 오르지 않게)
+  if (select song_wait from hq_state where id = 1) then update hq_answers set at = at + interval '1 day' where qi = q.idx; end if;
 end $$;
 
 -- 채점 -------------------------------------------------------------------
@@ -1186,7 +1200,7 @@ begin
     where p.id = c.id;
   end if;
   update hq_players set last_gain = score - prev_score where true;
-  update hq_state set phase = 'answer', updated_at = now() where id = 1;
+  update hq_state set phase = 'answer', song_wait = false, updated_at = now() where id = 1;
 end $$;
 
 -- 권한: 내부 함수는 직접 못 부르게, 공개 RPC 만 열어 둔다

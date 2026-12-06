@@ -48,7 +48,7 @@ function SfxChip() {
 // 연습 모드(#/sim)에서도 같은 소리를 낸다.
 export function ScreenSfx({ view }) {
   const prev = useRef(null)
-  const left = useCountdown(view.phase === 'q' ? view.q_started_at : null, view.question?.limit_sec ?? 15)
+  const left = useCountdown(view.phase === 'q' ? (view.song_wait ? 'hold' : view.q_started_at) : null, view.question?.limit_sec ?? 15)
   const lastSec = useRef(null)
   useEffect(() => {
     if (view.phase !== 'q') { lastSec.current = null; return }
@@ -138,7 +138,7 @@ function BetBoard({ view }) {
 
 function QBoard({ view }) {
   const q = view.question
-  const left = useCountdown(view.q_started_at, q.limit_sec)
+  const left = useCountdown(view.song_wait ? 'hold' : view.q_started_at, q.limit_sec)
   const revealed = view.phase === 'answer'
   // 초성 퀴즈는 참가자 폰처럼 보기를 5초 늦게 보여 준다
   const late = !revealed && String(q.q).startsWith('초성') ? Math.max(0, 5 - (q.limit_sec - left)) : 0
@@ -173,7 +173,7 @@ function QBoard({ view }) {
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
     {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
-    {q.music && !revealed && <p className="screen-rule"><Music size={30} />노래를 잘 들어 보세요!</p>}
+    {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 소리 키우고 기다려 주세요' : '노래를 잘 들어 보세요!'}</p>}
     {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
     <div className={(q.has_image || q.reveal) && !(revealed && step > 0) ? 'img-split' : 'no-split'}>
     {(q.has_image || q.reveal) && !(revealed && step > 0) && <div className="screen-img"><QImage q={q} left={revealed ? 0 : left} /></div>}
