@@ -172,7 +172,7 @@ function Lobby({ view, me, act, busy, leave }) {
       <ol>
         <li>문제가 뜨면 <b>보기 버튼 하나만 꾹</b> 누르세요</li>
         <li>정답은 <b>내 폰</b>에 바로 떠요 (초록색이 정답)</li>
-        <li>빨리 누를수록 점수 UP · 한 번 누르면 못 바꿔요</li>
+        <li>빨리 맞힐수록 높은 점수 획득 · 한 번 누르면 못 바꿔요</li>
       </ol>
     </div>}
     {tab === 'practice' && <div className="panel howto"><Practice /></div>}
@@ -181,7 +181,7 @@ function Lobby({ view, me, act, busy, leave }) {
       <div><Flame size={20} /><span><b>3연속 정답</b>부터 맞힐 때마다 +200</span></div>
       <div><Sparkles size={20} /><span>중간에 <b>점수 2배 문제</b>가 나와요</span></div>
       <div><ArrowUp size={20} /><span>하위권이 맞히면 <b>역전 보너스</b> +50%</span></div>
-      <div><Trophy size={20} /><span><b>1·2·3등</b> 상품 + 나머지 중 <b>행운상</b> 추첨</span></div>
+      <div><Trophy size={20} /><span><b>TOP {view.awards?.length || 5}</b> 안에 들면 상품 + 나머지 중 <b>랜덤 경품</b> 추첨</span></div>
     </div>}
     {tab === 'who' && <div className="panel who">
       <div className="who-list">{names.slice(-24).map((p) => <span key={p.name} className={p.is_me ? 'me' : ''}>{p.name}</span>)}</div>
@@ -520,7 +520,7 @@ function Podium({ view, me }) {
     <div className={`panel my-final late-in ${me.rank <= 3 ? 'win' : ''}`}>
       <small>내 순위</small>
       <b className="num">{view.players}명 중 {me.rank}위</b>
-      <span>{me.rank <= 3 ? `축하해요! ${me.rank}등 상품의 주인공이에요` : '아직 행운상 추첨이 남았어요!'}</span>
+      <span>{me.rank <= (view.awards?.length || 3) ? `축하해요! ${me.rank}등 상품의 주인공이에요` : '아직 랜덤 경품 추첨이 남았어요!'}</span>
     </div>
     {view.ranking.length > 3 && <Top5 title="4등부터" view={{ ...view, ranking: view.ranking.slice(3, 6) }} />}
   </>
@@ -558,7 +558,6 @@ function Draw({ view }) {
 
 // 마무리 장표: 감사 인사 + 수상자 + 내 기록. 이 화면을 캡처해 단톡방에 올리기 좋게.
 function End({ view, me }) {
-  const [a, b, c] = view.ranking
   const st = view.end_stats ?? {}
   const total = st.questions ?? 0
   const [tab, setTab] = useState('me')   // 한 화면에: 내 기록 / 오늘의 수상자를 탭으로
@@ -572,7 +571,7 @@ function End({ view, me }) {
       <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>))}</div>
     {tab === 'awards' && <div className="panel end-awards">
       <h3><Trophy size={18} />오늘의 수상자</h3>
-      {[a, b, c].map((p, i) => p && <div key={i} className={`award ${p.is_me ? 'me' : ''}`}><Medal size={20} /><b>{i + 1}등</b><span>{p.name}</span><em className="num">{fmt(p.score)}</em></div>)}
+      {(view.ranking ?? []).slice(0, view.awards?.length || 3).map((p, i) => p && <div key={i} className={`award ${p.is_me ? 'me' : ''}`}><Medal size={20} /><b>{i + 1}등</b><span>{p.name}</span><em className="num">{fmt(p.score)}</em></div>)}
       {st.streak_king && st.streak_king.n >= 2 && <div className="award"><Flame size={20} /><b>연속 정답왕</b><span>{st.streak_king.name}</span><em className="num">{st.streak_king.n}연속</em></div>}
       {(view.lucky_all ?? []).length > 0 && <div className="award lucky"><Gift size={20} /><b>행운상</b><span>{view.lucky_all.join(', ')}</span></div>}
     </div>}
