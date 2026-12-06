@@ -1,4 +1,4 @@
--- 한잔 퀴즈 — 스키마. 기존 프로젝트와 섞여도 안전하도록 모든 객체에 hq_ 접두어.
+-- 퀴즈 한잔 — 스키마. 기존 프로젝트와 섞여도 안전하도록 모든 객체에 hq_ 접두어.
 -- 재실행하려면 맨 아래 주석의 drop 문을 먼저 실행한다.
 create extension if not exists pgcrypto;
 
@@ -234,7 +234,7 @@ alter table hq_state add column if not exists phase_at timestamptz not null defa
 -- 소리 테스트: 대기 화면에서 진행자가 누르면 잠깐 동안 참가자 폰도 이 노래를 받을 수 있다
 alter table hq_state add column if not exists sound_test_idx int;
 alter table hq_state add column if not exists sound_test_at timestamptz;
--- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
+-- 퀴즈 한잔 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
 
@@ -515,7 +515,7 @@ begin
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
     'end_stats', case when s.phase = 'end' then jsonb_build_object(
         'streak_king', (select jsonb_build_object('name', name, 'n', max_streak) from hq_players where max_streak > 0 order by max_streak desc, score desc limit 1),
-        'questions', (select count(*) from hq_questions where type <> 'poll'),
+        'questions', (select count(*) from hq_questions where type <> 'poll' and not practice),
         'answers', (select count(*) from hq_answers)) end,
     'drawn_at', s.drawn_at,
     'drawn', (select count(*) from hq_players where won),
@@ -1539,7 +1539,7 @@ insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hint
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'ox','연습 문제! 이 퀴즈는 빨리 맞힐수록 높은 점수를 획득한다','[]'::jsonb,0,'맞아요! 정답을 맞히면 기본 점수를 받고, 빨리 누를수록 점수가 더 붙어요.','연습 첫 문제예요! 폰에 뜬 보기 하나만 꾹 누르면 끝이에요. 빨리 맞힐수록 높은 점수를 획득해요!','pr_speed','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'ox','연습 문제! 한 번 낸 답은 바꿀 수 없다','[]'::jsonb,0,'한 번 누르면 못 바꿔요. 신중하게, 하지만 빠르게 눌러 주세요!','연습이니까 편하게 눌러 보세요!','pr_once','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'mc','연습 문제! 1 + 1 × 2 = ?','["6", "3", "4", "2"]'::jsonb,1,'곱셈을 먼저 하니까 1 더하기 2, 그래서 3이에요! 본게임에도 이런 함정 문제가 나오니까 조심하세요.','이번엔 산수 문제 하나 낼게요! 함정 조심하세요!','pr_math','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
-insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'mc','연습 문제! 오늘 우리가 하는 퀴즈 이름은?','["석잔 퀴즈", "한잔 퀴즈", "두잔 퀴즈", "막잔 퀴즈"]'::jsonb,1,'한잔 하면서 즐겁게 풀어 봐요!','다 같이 짠 하고 시작할게요!','pr_name','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'mc','연습 문제! 오늘 우리가 하는 퀴즈 이름은?','["퀴즈 석잔", "퀴즈 한잔", "퀴즈 두잔", "퀴즈 막잔"]'::jsonb,1,'한잔 하면서 즐겁게 풀어 봐요!','다 같이 짠 하고 시작할게요!','pr_name','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'survey','연습 문제(다수결)! 지금 내 기분은?','["최고", "좋음", "배고픔", "집에 가고 싶음"]'::jsonb,null,'본게임에도 이렇게 가장 많이 고른 답이 정답이 되는 문제가 나와요.','정해진 정답은 없고, 가장 많은 사람이 고른 답이 정답이 돼요. 지금 기분을 솔직하게 눌러 주세요.','pr_mood','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'minority','연습 문제(소수결)! 남들이 덜 고를 것 같은 숫자는?','["1", "2", "3", "4"]'::jsonb,null,'가장 적게 고른 답이 정답인 문제도 있어요','눈치 싸움 연습!','pr_num','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('숫자',2,'num','숫자 맞히기! 2026년 최저시급은 얼마일까요?','["원"]'::jsonb,10320,'2025년 10,030원에서 2.9% 올랐어요','내 시급 아니고 최저시급!','n_minwage','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;

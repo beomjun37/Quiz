@@ -378,7 +378,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
         : isNear(q) ? `정답은 ${numLabel(q, q.answer)}입니다! 가장 가깝게 맞힌 분은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}이에요! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님이에요!`
         : q.type === 'survey' ? `가장 많이 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명이 골랐어요. 이걸 고르신 분들이 정답이에요! ${dot(q.note)}`
         : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명만 골랐어요. 눈치 싸움에서 이기셨네요! ${dot(q.note)}`
-        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'입니다! ${correct}명이 맞혔어요. ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님이고, 누적 1등은 ${top[0]?.name ?? '-'}님이에요!`}`
+        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'입니다! ${correct ? `${correct}명이 맞혔어요.` : '아무도 못 맞혔어요!'} ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : `${view.round_top?.[0] ? ` 이번 문제 최고 득점은 ${view.round_top[0].name}님이고,` : ''}${top[0] ? ` 누적 1등은 ${top[0].name}님이에요!` : ''}`}`
       if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위를 발표할게요. 3등은 ${top[2]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님입니다! 남은 ${view.left_q}문제면 충분히 뒤집힐 수 있어요!`])
       if (view.next_x2) extra.push(['⚡ 이어서 · 다음은 점수 2배', '빔에 "다음 문제는 점수 2배!" 화면이 나와요. "자, 다음 문제는 점수 2배 문제입니다! 맞히면 점수가 두 배가 되는 대신, 그만큼 난이도도 있어요. 역전하실 분들은 집중해 주세요!"'])
       if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
@@ -413,10 +413,9 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
     {q && view.phase === 'q' && view.question?.music && <p className="host-hint"><Music size={14} style={{ verticalAlign: -2 }} /> 노래는 빔{view.song_phone_on ? '과 참가자 폰' : ''}에서 나와요. 진행자 폰에서는 소리가 나지 않아요.</p>}
 
-    {q && ['q', 'answer'].includes(view.phase) && !audios.includes(q.idx) && cur?.now?.media && !parseYouTube(cur.now.media) && <a className="music-btn" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(cur.now.media)}`} target="_blank" rel="noreferrer">
-      <Music size={22} /><span>노래 틀기: {cur.now.media}<small>유튜브가 열려요 · 앞부분 10초만 틀고 멈추세요</small></span></a>}
+    {q && view.phase === 'q' && !audios.includes(q.idx) && cur?.now?.media && !parseYouTube(cur.now.media) && <div className="warn"><AlertTriangle size={16} />이 노래 문제는 음원·유튜브 링크가 없어 빔에서 노래가 안 나와요. 문제 탭에서 음원을 올려 주세요.</div>}
     {q && view.phase === 'q' && cur?.now && !blind && <div className="host-ans"><Eye size={16} />
-      정답 <b>{label(q, cur.now.answer)}</b>{cur.now.note && <span> · {cur.now.note}</span>}</div>}
+      <span>정답 <b>{label(q, cur.now.answer)}</b></span></div>}
     {nx && ['lobby', 'answer', 'bet'].includes(view.phase) && <div className="host-next">
       <small>다음 {nx.idx + 1}번{nx.is_bet ? ' (베팅 문제)' : nx.x2 ? ' (⚡ 점수 2배)' : ''}</small>
       {blind ? <p>{nx.round} · 문제는 가려 뒀어요</p> : <>
@@ -499,8 +498,8 @@ function QrOverlay({ url, onClose }) {
 
 // 단톡방 공유: 폰의 공유 시트(카카오톡 등)를 열고, 안 되면 링크를 복사한다
 async function shareLink(url) {
-  const text = '한잔 퀴즈 입장 링크예요. 누르고 닉네임만 쓰면 바로 참여!'
-  try { if (navigator.share) { await navigator.share({ title: '한잔 퀴즈', text, url }); return } } catch { return }
+  const text = '퀴즈 한잔 입장 링크예요. 누르고 닉네임만 쓰면 바로 참여!'
+  try { if (navigator.share) { await navigator.share({ title: '퀴즈 한잔', text, url }); return } } catch { return }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); alert('링크를 복사했어요. 단톡방에 붙여 넣어 주세요') } catch { prompt('이 링크를 복사해 주세요', url) }
 }
 // QR 이미지: 제목과 주소를 넣은 PNG 를 만들어 공유(안 되면 내려받기)
@@ -510,13 +509,13 @@ async function shareQrImage(url) {
   const c = document.createElement('canvas'); c.width = 720; c.height = 900
   const g = c.getContext('2d')
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
-  g.fillStyle = '#111'; g.textAlign = 'center'; g.font = 'bold 44px Pretendard, sans-serif'; g.fillText('한잔 퀴즈 입장', 360, 80)
+  g.fillStyle = '#111'; g.textAlign = 'center'; g.font = 'bold 44px Pretendard, sans-serif'; g.fillText('퀴즈 한잔 입장', 360, 80)
   g.font = '26px Pretendard, sans-serif'; g.fillStyle = '#555'; g.fillText('카메라로 찍거나, 이미지를 길게 눌러 QR 인식', 360, 124)
   g.drawImage(img, 40, 150, 640, 640)
   g.font = '22px Pretendard, sans-serif'; g.fillText(url, 360, 850)
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'))
   const file = new File([blob], 'quiz-qr.png', { type: 'image/png' })
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '한잔 퀴즈 입장 QR' }); return } } catch { return }
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '퀴즈 한잔 입장 QR' }); return } } catch { return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'quiz-qr.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
