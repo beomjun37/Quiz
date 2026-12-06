@@ -222,3 +222,6 @@ alter table hq_bank_audio enable row level security;
 create table if not exists hq_saved_sets (name text primary key, qs jsonb not null, imgs jsonb not null default '[]', auds jsonb not null default '[]',
   credits text not null default '', created_at timestamptz not null default now());
 alter table hq_saved_sets enable row level security;
+
+-- 노래 문제: 진행자가 '노래 재생'을 누르기 전(타이머 멈춤)
+alter table hq_state add column if not exists song_wait boolean not null default false;

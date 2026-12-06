@@ -185,7 +185,9 @@ export default function Admin() {
           {!p.bot && <button className="kick" aria-label={`${p.name} 내보내기`} onClick={async () => (await ask(`'${p.name}' 님을 내보낼까요?\n점수와 답이 지워지고, 그 폰은 입장 화면으로 돌아가요.`, { ok: '내보내기', danger: true })) && run('kick', { name: p.name })}><Close size={14} /></button>}</div>)}
         {!view.players && <p className="lead" style={{ padding: '0 16px 14px', margin: 0 }}>아직 아무도 안 들어왔어요</p>}
       </details>
-      {next && view.phase !== 'draw' && <div className="host-dock"><button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button></div>}
+      {next && view.phase !== 'draw' && <div className="host-dock">{view.phase === 'q' && view.song_wait
+        ? <button className="go big song-go" disabled={busy} onClick={() => run('song_go')}><Music size={22} />노래 재생 · 타이머 시작</button>
+        : <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}</div>}
     </main>}
 
     {tab === 'questions' && <main className="tab-page">
@@ -316,7 +318,7 @@ export default function Admin() {
 // 진행 탭이 아닐 때 위에 붙는 작은 막대: 남은 시간과 다음 버튼만
 function MiniBar({ view, next, phaseKo, busy, run, onOpen }) {
   const q = view.question
-  const left = useCountdown(view.phase === 'q' ? view.q_started_at : null, q?.limit_sec ?? 15)
+  const left = useCountdown(view.phase === 'q' ? (view.song_wait ? 'hold' : view.q_started_at) : null, q?.limit_sec ?? 15)
   return <div className="minibar">
     <button className="mb-info" onClick={onOpen}><b>{phaseKo}</b>{view.phase === 'q' && <span className={`num ${left <= 5 ? 'hurry' : ''}`}>{Math.ceil(left)}초 · {view.submitted}/{view.players}</span>}</button>
     <button className="mb-go" onClick={onOpen}>진행 탭으로<ChevronRight size={16} /></button>
@@ -326,7 +328,7 @@ function MiniBar({ view, next, phaseKo, busy, run, onOpen }) {
 // 진행 탭의 큰 타이머
 function LiveTimer({ view }) {
   const q = view.question
-  const left = useCountdown(view.q_started_at, q.limit_sec)
+  const left = useCountdown(view.song_wait ? 'hold' : view.q_started_at, q.limit_sec)
   const all = view.players > 0 && view.submitted >= view.players
   return <div className={`live-timer ${left <= 5 ? 'hurry' : ''} ${left <= 0 ? 'over' : ''}`}>
     <b className="num">{left > 0 ? Math.ceil(left) : 0}</b>
@@ -354,6 +356,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰 꺼내 주세요. 화면 QR 찍고 닉네임만 쓰면 바로 입장! 밝기 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어왔어요! 빨리 맞힐수록 점수가 크고, 1등 하시면 선물 있습니다!`
       break
     case 'q':
+      if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 재생 버튼을 누르세요. 그때부터 노래와 타이머가 같이 시작돼요.'])
       say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
       break
     case 'answer':
@@ -719,9 +722,10 @@ function AutoRehearsal({ admin, view, setMsg }) {
         const v = live.current
         if (v.phase === 'end') break
         if (v.phase === 'draw') { await admin('draw', { n: 2 }); await wait(4500) }
-        await admin('next', { from_phase: v.phase, from_qi: v.qi })
+        if (v.phase === 'q' && v.song_wait) { await admin('song_go'); await wait(6000) }
+        await admin('next', { from_phase: v.phase, from_qi: live.current.qi })
         const ph = live.current.phase
-        await wait(ph === 'q' ? 6000 : ph === 'answer' ? 13000 : 2000)  // 정답 공개 뒤 장면(정답 → TOP 5 → 누적)을 볼 수 있게
+        await wait(ph === 'q' ? 6000 : ph === 'answer' ? 18000 : 2000)  // 정답 공개 뒤 장면(정답 → TOP 5 → 누적)을 볼 수 있게
       }
       if (!stop.current) { await wait(3000); await admin('reset'); setMsg('자동 리허설 완료! 새 게임으로 정리해 뒀어요') }
     } catch { /* admin() 이 메시지를 띄운다 */ } finally { setRunning(false) }
