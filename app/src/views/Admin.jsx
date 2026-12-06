@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { useGiftImg, shrinkGift } from '../lib/gift'
-import HostScript, { cornerLines } from './HostScript'
+import HostScript, { cornerLines, nowSense } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
@@ -98,7 +98,7 @@ export default function Admin() {
   const last = view.qi + 1 >= view.total_q
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : 'Q1 문제 열기',
-    answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_corner ? `'${view.next_corner.round}' 코너 첫 문제 열기` : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
+    answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_corner ? `'${view.next_corner.round}' 코너 첫 문제 열기` : view.next_x2 ? '⚡ 점수 2배 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
     bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: '추첨 끝 · 마무리 화면으로',
   }[view.phase]
   const phaseKo = { prize: '경품 추첨', lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
@@ -120,7 +120,7 @@ export default function Admin() {
       {blind && <p className="blind-chip"><EyeOff size={14} /> 나도 참여 모드 · 정답을 가렸어요</p>}
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
-      <HostCard view={view} admin={admin} audios={audios} blind={blind} onPreview={(q, idx) => openPreview(questions, idx)} />
+      <HostCard view={view} questions={questions} admin={admin} audios={audios} blind={blind} onPreview={(q, idx) => openPreview(questions, idx)} />
       <LiveSong view={view} questions={questions} audios={audios} admin={admin} onSaved={refreshQuestions} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
       <div className="live-actions">
@@ -340,7 +340,8 @@ function LiveTimer({ view }) {
 }
 
 // 진행자 카드: 지금 단계에서 읽을 멘트 + 정답(참가자보다 먼저) + 다음 문제 미리보기
-function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
+function HostCard({ view, questions = [], admin, audios = [], onPreview, blind = false }) {
+  const sense = useMemo(() => nowSense(view, questions), [view.phase, view.qi, view.mid_rank, view.next_corner?.round, view.practice_done, questions]) // eslint-disable-line
   const [cur, setCur] = useState(null)
   useEffect(() => { admin('current').then(setCur).catch(() => {}) }, [view.phase, view.qi]) // eslint-disable-line
   const q = view.question
@@ -358,6 +359,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
     case 'q':
       if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 재생 버튼을 누르세요. 그때부터 노래와 타이머가 같이 시작돼요.'])
       say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
+      if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배! 맞히면 두 배로 받습니다. 역전 찬스예요!"'])
       break
     case 'answer':
       if (q.practice) extra.push(['💡 연습 팁', q.type === 'survey' ? '다수결은 내 취향이 아니라 "다들 뭘 고를까"를 맞히는 거예요. 본게임에도 나와요!'
@@ -374,6 +376,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
         : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'! ${correct}명만 골랐어요. 눈치 싸움 승리! ${dot(q.note)}`
         : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`}`
       if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`])
+      if (view.next_x2) extra.push(['⚡ 이어서 · 다음은 점수 2배', '빔에 "다음 문제는 점수 2배!" 화면이 나와요. "자, 다음 문제는 점수 2배 문제입니다! 맞히면 점수가 두 배! 그만큼 난이도도 있어요. 역전하실 분들 집중!"'])
       if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
       break
     case 'bet':
@@ -395,9 +398,13 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
   }
 
   return <div className="host">
-    <div className="host-say"><Mic size={18} /><p>{say}</p></div>
-    {extra.map(([t, x]) => <div key={t} className="host-say sub"><p><b>{t}</b>{x}</p></div>)}
-    {view.phase === 'answer' && (view.mid_rank || view.next_corner) && (() => { const sc = revealScenes(view); const names = [sc.includes('bridge') && '본게임 시작 화면', sc.includes('mid') && '중간 순위 발표', sc.includes('corner') && '다음 코너 소개'].filter(Boolean); return <div className="host-hint">빔·폰에 {names.join(' → ') || '결과 화면'}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
+    {/* 멘트는 카드 하나에: 읽을 멘트 → 이어서 할 멘트 → 💡 애드립 */}
+    <div className="host-say"><Mic size={18} /><div className="hs-body">
+      <p>{say}</p>
+      {extra.map(([t, x]) => <p key={t} className="hs-more"><b>{t}</b>{x}</p>)}
+      {sense.length > 0 && <div className="hs-adlib"><b>💡 애드립</b>{sense.map((t) => <span key={t}>{t}</span>)}</div>}
+    </div></div>
+    {view.phase === 'answer' && (view.mid_rank || view.next_corner || view.next_x2) && (() => { const sc = revealScenes(view); const names = [sc.includes('bridge') && '본게임 시작 화면', sc.includes('mid') && '중간 순위 발표', sc.includes('corner') && '다음 코너 소개', sc.includes('x2') && '점수 2배 예고'].filter(Boolean); return <div className="host-hint">빔·폰에 {names.join(' → ') || '결과 화면'}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
     {q && ['q', 'answer'].includes(view.phase) && audios.includes(q.idx) && <ClipPlayer admin={admin} idx={q.idx} key={`c${q.idx}`} />}
@@ -407,7 +414,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
     {q && view.phase === 'q' && cur?.now && !blind && <div className="host-ans"><Eye size={16} />
       정답 <b>{label(q, cur.now.answer)}</b>{cur.now.note && <span> · {cur.now.note}</span>}</div>}
     {nx && ['lobby', 'answer', 'bet'].includes(view.phase) && <div className="host-next">
-      <small>다음 {nx.idx + 1}번{nx.is_bet ? ' (베팅 문제)' : ''}</small>
+      <small>다음 {nx.idx + 1}번{nx.is_bet ? ' (베팅 문제)' : nx.x2 ? ' (⚡ 점수 2배)' : ''}</small>
       {blind ? <p>{nx.round} · 문제는 가려 뒀어요</p> : <>
       <p>{nx.q}</p>
       <span><Eye size={14} /> 정답 {label(nx, nx.answer)}</span></>}

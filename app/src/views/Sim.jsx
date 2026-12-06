@@ -100,7 +100,7 @@ function SimDriver({ admin }) {
             if ((v.me?.answer != null && el > 2) || left < -1) await go()
             break
           }
-          case 'answer': setLabel('정답 · 이번 문제 TOP 5 · 누적 순위'); if (el > (v.question?.practice ? (v.practice_done ? 9 : 6) : 21) + (v.mid_rank ? 9 : 0) + (v.next_corner && !v.practice_done ? 6 : 0)) await go(); break
+          case 'answer': setLabel('정답 · 이번 문제 TOP 5 · 누적 순위'); if (el > (v.question?.practice ? (v.practice_done ? 9 : 6) : 21) + (v.mid_rank ? 9 : 0) + (v.next_corner && !v.practice_done ? 6 : 0) + (v.next_x2 ? 5 : 0)) await go(); break
           case 'bet': setLabel('베팅을 골라 주세요'); if ((v.me?.bet != null && el > 2) || el > 15) await go(); break
           case 'final': setLabel('최종 순위'); if (el > 7) await go(); break
           case 'draw':

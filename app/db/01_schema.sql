@@ -225,3 +225,6 @@ alter table hq_saved_sets enable row level security;
 
 -- 노래 문제: 진행자가 '노래 재생'을 누르기 전(타이머 멈춤)
 alter table hq_state add column if not exists song_wait boolean not null default false;
+
+-- 점수 2배 문제(찬스 카드 대신). 저장 세트 불러오기 때 빠진 값은 null → false 로 본다
+alter table hq_questions add column if not exists x2 boolean default false;
