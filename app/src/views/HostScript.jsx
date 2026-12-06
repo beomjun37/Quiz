@@ -80,8 +80,50 @@ function currentKey(view, steps) {
   return steps.find((s) => s.corner && qi >= s.from && qi <= s.until)?.key ?? null
 }
 
-// 지금 단계의 애드립(센스 멘트): 진행자 🎤 카드 안에 같이 보여 준다
-export function nowSense(view, questions) {
+// 지금 장면의 애드립: 문제를 푸는 중이면 연출·유형·제출 현황에 맞춰, 정답 공개 뒤면 정답률·함정·1등 변화에 맞춰 고른다.
+// 그 외 단계(입장·베팅·시상·추첨·마무리)는 식순 단계의 센스 멘트를 쓴다.
+const REVEAL_LINES = {
+  pixel: ['모자이크가 점점 걷히고 있어요! 누가 먼저 알아보실까요?', '벌써 알아보신 분 계신 것 같은데요? 손가락이 움찔하시네요~'],
+  zoom: ['사진이 점점 멀어지고 있어요! 조금씩 전체 얼굴이 드러납니다~', '아직 얼굴 일부만 보이는데, 벌써 누르신 분이 계시네요!'],
+  blur: ['흐릿하던 사진이 점점 선명해지고 있어요!', '실눈을 뜨고 보시면 더 잘 보입니다~'],
+  silhouette: ['그림자만 보이다가 점점 원래 색이 돌아와요!', '윤곽만 보고 맞히시면 진짜 고수입니다!'],
+}
+export function sceneAdlib(view, questions, { correct = null, trapHit = null } = {}) {
+  const q = view.question, ph = view.phase
+  const out = []
+  if (ph === 'q' && q) {
+    const mode = String(q.reveal ?? '').split('@')[0]
+    const rate = view.players ? view.submitted / view.players : 0
+    if (q.x2) out.push('점수 2배 문제예요! 여기서 순위가 크게 바뀔 수 있어요.')
+    if (q.is_bet) out.push('올인하신 분들, 지금 심장이 제일 빨리 뛰고 계실 거예요!')
+    if (REVEAL_LINES[mode]) out.push(...REVEAL_LINES[mode])
+    else if (q.music) out.push('노래 시작하자마자 누르신 분, 진짜 노래방 고수시네요!', '따라 부르셔도 됩니다. 대신 정답은 몰래 누르세요!')
+    else if (q.type === 'survey') out.push('내 취향 말고, 남들이 뭘 고를지 생각해 보세요!', '옆 사람 눈치 보셔도 괜찮아요~')
+    else if (q.type === 'minority') out.push('남들이 안 고를 답을 골라야 이겨요. 너무 뻔한 답은 피하세요!', '여기서 다들 머리 굴리는 소리가 들리네요~')
+    else if (q.practice) out.push('연습이니까 틀려도 괜찮아요. 편하게 눌러 보세요!')
+    else out.push('고민은 짧게, 누르는 건 빠르게 해 주세요!')
+    out.push(rate >= 0.7 ? '벌써 거의 다 내셨네요! 아직 안 내신 분, 서둘러 주세요!' : rate > 0 ? '벌써 누르신 분들, 자신감이 대단하시네요!' : '아직 아무도 안 누르셨어요. 첫 번째 주인공은 누구일까요?')
+    return out.slice(0, 3)
+  }
+  if (ph === 'answer' && q) {
+    if (q.practice) return view.practice_done ? ['이제 진짜 점수가 들어가니까 다들 손 풀어 두세요!', '연습 때 1등 하신 분, 본게임에서는 견제 들어갑니다~'] : ['연습인데도 벌써 손이 빠르시네요!', '본게임에서도 이 속도면 점수 왕창 받으세요!']
+    if (q.type === 'poll') return ['다들 생각이 비슷하시네요!']
+    const n = view.submitted ?? 0
+    const top = view.ranking ?? []
+    if (correct != null && n > 0) {
+      const r = correct / n
+      out.push(correct === 0 ? '이번 문제는 아무도 못 맞히셨어요! 출제자로서 살짝 뿌듯하네요~'
+        : r >= 0.8 ? '거의 다 맞히셨네요! 이번 문제는 너무 쉬웠나 봐요.'
+        : r <= 0.3 ? '정답자가 얼마 안 되네요! 맞히신 분들, 박수 한번 받으세요!'
+        : '반반 갈렸네요! 맞히신 분들 축하드려요!')
+    }
+    if (trapHit) out.push(`'${trapHit.label}' 고르신 분들, 저도 처음엔 헷갈렸어요~`)
+    if (q.x2) out.push('2배 문제 맞히신 분들, 점수가 확 뛰었어요! 순위표 꼭 확인해 보세요.')
+    else if (q.is_bet) out.push('올인하신 분들, 결과 확인해 보세요! 희비가 엇갈리네요~')
+    else if (top[0]) out.push(top[0].prev_rank != null && top[0].prev_rank !== 1 ? `${top[0].name}님이 1등으로 올라섰어요! 순위가 뒤집혔습니다!` : `${top[0].name}님, 1등 자리를 계속 지키고 계시네요! 견제 들어갑니다~`)
+    if (view.next_corner) { const [, sense] = cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo }); if (sense?.[0]) out.push(sense[0]) }
+    return out.slice(0, 3)
+  }
   const steps = buildScript(questions)
   const k = currentKey(view, steps)
   return steps.find((s) => s.key === k)?.sense ?? []
