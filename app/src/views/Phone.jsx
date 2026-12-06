@@ -102,7 +102,7 @@ function Join({ view, act, msg, busy, onJoined }) {
   const ref = useRef(null)
   const joinId = useRef(crypto.randomUUID())
   const [taken, setTaken] = useState(null)      // 이미 있는 닉네임 → '내 닉네임이에요, 이어서 하기'
-  const live = { lobby: '곧 시작해요', bet: '마지막 베팅 중', q: `${view.qi + 1}번 문제 푸는 중`, answer: `${view.qi + 1}번 정답 공개 중`, final: '최종 순위 발표 중', draw: '행운상 추첨 중', end: '게임이 끝났어요' }[view.phase]
+  const live = { lobby: '곧 시작해요', bet: '마지막 베팅 중', q: `${view.qi + 1}번 문제 푸는 중`, answer: `${view.qi + 1}번 정답 공개 중`, final: '퀴즈 시상 중', draw: '행운상 추첨 중', prize: '경품 추첨 중', end: '게임이 끝났어요' }[view.phase]
 
   function submit(e) {
     e.preventDefault()
