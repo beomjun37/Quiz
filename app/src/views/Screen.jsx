@@ -39,9 +39,9 @@ function SfxChip() {
   const [, re] = useState(0)
   useEffect(() => { const t = setInterval(() => re((n) => n + 1), 1500); return () => clearInterval(t) }, [])
   const ready = audioReady(), on = sfxOn()
-  if (!ready) return <button className="sfx-chip big" onClick={() => { unlockAudio(); setSfxOn(true); setTimeout(() => { fx.ding(); re((n) => n + 1) }, 80) }}><Volume2 size={18} />효과음 켜기</button>
+  if (!ready) return <button className="sfx-chip big" onClick={() => { unlockAudio(); setSfxOn(true); setTimeout(() => { fx.ding(); re((n) => n + 1) }, 80) }}><Volume2 size={18} />소리 켜기</button>
   return <button className={`sfx-chip ${on ? '' : 'off'}`} onClick={() => { setSfxOn(!on); re((n) => n + 1); if (!on) setTimeout(() => fx.ding(), 50) }}>
-    {on ? <Volume2 size={16} /> : <VolumeX size={16} />}효과음 {on ? '켬' : '끔'}</button>
+    {on ? <Volume2 size={16} /> : <VolumeX size={16} />}소리 {on ? '켬' : '끔 (음소거)'}</button>
 }
 
 // 단계가 바뀔 때 빔에서 나는 효과음(문제 시작·마지막 5초 째깍·땡·정답 공개·베팅·마무리·입장)
@@ -296,7 +296,7 @@ function End({ view }) {
     <div className="end-screen-msg">
       <div className="corner-emoji">🍻</div>
       <h1>{view.end_msg}</h1>
-      <p>오늘 함께해 주셔서 감사합니다!</p>
+      <p>퀴즈는 끝났지만 회식은 이제부터! 남은 시간도 즐거운 시간 보내세요 🍻</p>
     </div>
   </div>
 }

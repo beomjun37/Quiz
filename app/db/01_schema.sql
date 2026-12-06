@@ -89,7 +89,7 @@ update hq_state set winner_ids = '{}' where id = 1;
 -- 진행자 PIN 무차별 대입 방지: 10번 틀리면 5분 잠금
 alter table hq_config add column if not exists fails int not null default 0;
 alter table hq_config add column if not exists locked_until timestamptz;
-alter table hq_state add column if not exists end_msg text not null default '오늘 함께해 주셔서 감사합니다! 즐거운 저녁 되세요';
+alter table hq_state add column if not exists end_msg text not null default '2026년, 우리 모두가 정답이었습니다!';
 
 -- 사진 연출: '' | zoom(확대→축소) | blur(흐림→선명) | pixel(모자이크→선명) | silhouette(그림자→원본)
 alter table hq_questions add column if not exists reveal text not null default '';
@@ -228,3 +228,9 @@ alter table hq_state add column if not exists song_wait boolean not null default
 
 -- 점수 2배 문제(찬스 카드 대신). 저장 세트 불러오기 때 빠진 값은 null → false 로 본다
 alter table hq_questions add column if not exists x2 boolean default false;
+
+-- 단계가 실제로 바뀐 시각(정답 공개 장면·시상 연출의 기준). 설정만 바꿀 땐 그대로라 연출이 처음부터 다시 돌지 않는다
+alter table hq_state add column if not exists phase_at timestamptz not null default now();
+-- 소리 테스트: 대기 화면에서 진행자가 누르면 잠깐 동안 참가자 폰도 이 노래를 받을 수 있다
+alter table hq_state add column if not exists sound_test_idx int;
+alter table hq_state add column if not exists sound_test_at timestamptz;

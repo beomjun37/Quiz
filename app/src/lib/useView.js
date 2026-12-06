@@ -12,15 +12,22 @@ import { DEMO, useDemoView } from './demo'
 // 빠른 알림: 진행자가 버튼을 누르면 바로 'bump' 방송을 쏘고, 빔·폰은 받자마자 다시 읽는다.
 // (DB 변경 알림 postgres_changes 는 서버 사정에 따라 몇 초씩 늦게 오는 일이 있어서, 방송을 앞에 하나 더 둔다)
 const bumpers = new Set()
+const signals = new Set()     // 진행자가 보내는 그 밖의 신호(소리 테스트 등): (event, payload) => void
 let bumpCh = null
 function bumpChannel() {
   if (bumpCh) return bumpCh
   bumpCh = supabase.channel('hq_bump', { config: { broadcast: { self: false, ack: false } } })
     .on('broadcast', { event: 'bump' }, () => bumpers.forEach((f) => f()))
+    .on('broadcast', { event: 'signal' }, ({ payload }) => signals.forEach((f) => f(payload?.kind, payload)))
     .subscribe()
   return bumpCh
 }
 export function bump() { try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* 폴링·DB 알림이 받쳐 준다 */ } }
+export function signal(kind, payload = {}) { try { bumpChannel().send({ type: 'broadcast', event: 'signal', payload: { ...payload, kind } }) } catch { /* noop */ } }
+export function useSignal(fn) {
+  const ref = useRef(fn); ref.current = fn
+  useEffect(() => { bumpChannel(); const f = (k, p) => ref.current(k, p); signals.add(f); return () => signals.delete(f) }, [])
+}
 
 export function useView(playerId, pollMs = 3000) {
   if (DEMO) return useDemoView(playerId) // eslint-disable-line react-hooks/rules-of-hooks -- 페이지마다 고정값

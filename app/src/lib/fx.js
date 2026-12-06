@@ -1,6 +1,7 @@
 // 효과음·진동. 소리 파일 없이 Web Audio 로 바로 합성한다(로딩·저작권 걱정 없음).
 // 브라우저는 사용자가 한 번 누른 뒤에야 소리를 허락하므로 첫 터치(또는 '효과음 켜기')에서 unlock 한다.
 // 데모 페이지(#/demo) 안의 화면은 부모 페이지의 오디오를 빌려 쓴다(부모에서 '소리 켜기'를 누르면 같이 난다).
+import { useEffect as useEffectR, useState as useStateR } from 'react'
 import { DEMO } from './demo'
 
 const SKEY = 'hq-sfx'
@@ -23,7 +24,13 @@ export function unlockAudio() {
 }
 export const audioReady = () => audio()?.ctx?.state === 'running'
 export const sfxOn = () => localOn
-export function setSfxOn(v) { localOn = v; try { localStorage.setItem(SKEY, v ? 'on' : 'off') } catch { /* noop */ } }
+export function setSfxOn(v) { localOn = v; try { localStorage.setItem(SKEY, v ? 'on' : 'off') } catch { /* noop */ } try { dispatchEvent(new Event('hq-sfx')) } catch { /* noop */ } }
+// 음소거 버튼이 효과음과 노래를 같이 끄도록, 노래 재생 쪽에서 구독한다
+export function useSfxOn() {
+  const [on, setOn] = useStateR(localOn)
+  useEffectR(() => { const f = () => setOn(localOn); addEventListener('hq-sfx', f); return () => removeEventListener('hq-sfx', f) }, [])
+  return on
+}
 
 function C() {
   if (demoPhone) return null                 // 데모의 폰 화면은 조용히(빔 소리만)
@@ -170,6 +177,18 @@ export const fx = {
     g.gain.exponentialRampToValueAtTime(0.0001, t + D)
     src.connect(g); g.connect(dry).connect(out(ctx)); g.connect(rv).connect(wet).connect(out(ctx))
     src.start(t, 0); src.stop(t + D + 0.05)
+  },
+  // 1등 직전 웅장한 두구두구: 스네어 연타가 점점 커지고 낮은 북(팀파니)이 깔리다가 '쾅' + 심벌
+  epicRoll(dur = 4, start = 0) {
+    for (let s = 0; s < dur; s += 0.035) { const k = s / dur; noise(start + s, 0.045, 0.04 + 0.2 * k * k, { freq: 1800 + 800 * k, q: 0.8, attack: 0.002 }) }
+    for (let s = 0; s < dur; s += 0.5) { const k = s / dur; tone(55 + 20 * k, start + s, 0.45, 'sine', 0.25 + 0.3 * k) }
+    for (let s = 0; s < dur; s += 1.5) noise(start + s, Math.min(1.6, dur - s), 0.03 + 0.08 * (s / dur), { type: 'lowpass', freq: 220, q: 0.6, attack: 0.3 })
+  },
+  // 1등 공개: 쾅(낮은 북) + 큰 심벌 + 금관 팡파르 + 큰 박수
+  boom(start = 0) {
+    tone(49, start, 1.2, 'sine', 0.7, { to: 38 }); tone(98, start, 0.6, 'triangle', 0.35)
+    noise(start, 0.5, 0.25, { type: 'lowpass', freq: 400, q: 0.7, attack: 0.002 })
+    fx.crash(start, 0.22); fx.crash(start + 0.05, 0.12)
   },
   bigFanfare(start = 0) {                                                             // 1등·당첨: 금관 팡파르 + 심벌 + 박수
     const n = [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.9]]
