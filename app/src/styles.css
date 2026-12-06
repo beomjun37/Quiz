@@ -1022,12 +1022,21 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .hs-step:not(.now) .hs-say { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hs-sense { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 13.5px; color: var(--mute); }
 .hs-step:not(.now) .hs-sense { display: none; }
+/* 폰에선 지금 단계만, 전체 식순은 버튼으로 펼치기 */
+.hs-list:not(.all) .hs-step:not(.now) { display: none; }
+.hs-list:not(.all) { max-height: none; }
+.hs-step.now .hs-sense { font-size: 15px; color: var(--fg); }
+/* 진행 버튼: 화면 아래(탭 바 위)에 항상 고정 */
+.host-dock { grid-column: 1 / -1; position: sticky; bottom: 0; z-index: 7; margin: 0 -16px calc(-84px - env(safe-area-inset-bottom)); padding: 10px 16px calc(94px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--ink) 70%, transparent); }
+.host-say.sub { background: var(--ink-2, rgb(255 255 255 / 0.04)); border-color: var(--line); }
+.host-say.sub p { font-size: 16px; } .host-say.sub b { display: block; color: var(--beer); font-size: 13px; margin-bottom: 2px; }
 .hs-sos-btn { width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px; border-radius: 10px; background: var(--ink-3); color: var(--fg); font-weight: 700; font-size: 14px; }
 .hs-sos { margin: 0; padding: 0 16px 14px; list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
 .hs-sos b { display: block; color: var(--beer); font-size: 13px; }
 /* 노트북처럼 넓은 화면: 진행 화면 오른쪽에 대본을 고정 */
 @media (min-width: 1100px) {
   .host-app:has(.host-script) { max-width: 1200px; }
+  .hs-list:not(.all) .hs-step:not(.now) { display: block; } .hs-list:not(.all) { max-height: 62vh; } .hs-all-btn { display: none; }
   .tab-page:has(> .host-script) { grid-template-columns: minmax(0, 1fr) 440px; align-items: start; column-gap: 20px; }
   .tab-page:has(> .host-script) > * { grid-column: 1; }
   .tab-page > .host-script { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 12px; }

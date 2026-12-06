@@ -85,6 +85,7 @@ export default function HostScript({ view, questions }) {
   const now = currentKey(view, steps)
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('hq-script') !== '0' } catch { return true } })
   const [showSos, setShowSos] = useState(false)
+  const [all, setAll] = useState(false)
   const box = useRef(null)
   useEffect(() => {
     const el = box.current?.querySelector('.hs-step.now')
@@ -92,15 +93,16 @@ export default function HostScript({ view, questions }) {
   }, [now, open])
   const toggle = () => { setOpen(!open); try { localStorage.setItem('hq-script', open ? '0' : '1') } catch { /* noop */ } }
   return <aside className="host-script">
-    <button className="hs-head" onClick={toggle}><ScrollText size={18} /><b>진행 대본</b><small>식순 · 대사 · 센스 멘트</small><ChevronDown size={18} className={open ? 'up' : ''} /></button>
+    <button className="hs-head" onClick={toggle}><ScrollText size={18} /><b>진행 대본</b><small>지금 단계 · 센스 멘트</small><ChevronDown size={18} className={open ? 'up' : ''} /></button>
     {open && <>
-      <div className="hs-list" ref={box}>
+      <div className={`hs-list ${all ? 'all' : ''}`} ref={box}>
         {steps.map((s, i) => <div key={s.key} className={`hs-step ${s.key === now ? 'now' : ''}`}>
           <div className="hs-title"><span className="num">{i + 1}</span><b>{s.title}</b>{s.time && <em>{s.time}</em>}{s.key === now && <i>지금</i>}</div>
           <p className="hs-say">“{s.say}”</p>
           {s.sense?.length > 0 && <ul className="hs-sense">{s.sense.map((t) => <li key={t}>💡 {t}</li>)}</ul>}
         </div>)}
       </div>
+      <button className="hs-sos-btn hs-all-btn" onClick={() => setAll(!all)}>📋 전체 식순 {all ? '접기' : `보기 (${steps.length}단계)`}</button>
       <button className="hs-sos-btn" onClick={() => setShowSos(!showSos)}>🚨 돌발 상황 멘트 {showSos ? '접기' : '보기'}</button>
       {showSos && <ul className="hs-sos">
         <li><b>폰이 튕겼다는 분</b> “같은 닉네임으로 다시 들어오시면 점수 그대로 이어서 할 수 있어요!”</li>

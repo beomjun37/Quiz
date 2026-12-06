@@ -124,7 +124,6 @@ export default function Admin() {
       <LiveSong view={view} questions={questions} audios={audios} admin={admin} onSaved={refreshQuestions} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
       <div className="live-actions">
-        {next && view.phase !== 'draw' && <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
         {view.phase === 'end' && <EndControl view={view} run={run} busy={busy} admin={admin} />}
         {view.phase === 'prize' && <PrizePanel admin={admin} view={view} />}
@@ -180,12 +179,13 @@ export default function Admin() {
           <button className="as-btn as-cancel" onClick={() => setAccept(false)}>취소</button>
         </div>
       </div>}
-      <details className="group rank-fold" open={view.phase === 'lobby' || ['final', 'draw', 'end'].includes(view.phase)}>
+      <details className="group rank-fold" open={['final', 'draw', 'end'].includes(view.phase)}>
         <summary><Users size={18} />참가자 {view.players}명{view.humans != null && view.humans !== view.players ? ` (실제 ${view.humans} · 가상 ${view.players - view.humans})` : ''} · {view.phase === 'lobby' ? '명단' : '순위'}</summary>
         {(view.roster ?? []).map((p, i) => <div key={p.name} className="mini num"><b>{view.phase === 'lobby' ? i + 1 : p.rank}</b><span>{p.name}{p.bot && <em className="bot">가상</em>}</span><span>{view.phase === 'lobby' ? '' : fmt(p.score)}</span>
           {!p.bot && <button className="kick" aria-label={`${p.name} 내보내기`} onClick={async () => (await ask(`'${p.name}' 님을 내보낼까요?\n점수와 답이 지워지고, 그 폰은 입장 화면으로 돌아가요.`, { ok: '내보내기', danger: true })) && run('kick', { name: p.name })}><Close size={14} /></button>}</div>)}
         {!view.players && <p className="lead" style={{ padding: '0 16px 14px', margin: 0 }}>아직 아무도 안 들어왔어요</p>}
       </details>
+      {next && view.phase !== 'draw' && <div className="host-dock"><button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button></div>}
     </main>}
 
     {tab === 'questions' && <main className="tab-page">
@@ -348,6 +348,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
   const correct = q && view.dist && q.answer != null ? view.dist.reduce((a, n, i) => a + (isCorrect(q, i) ? n : 0), 0) : null
 
   let say
+  const extra = []
   switch (view.phase) {
     case 'lobby':
       say = `지금 ${view.players}명 들어왔어요! 링크 열고 닉네임만 쓰면 입장. 빨리 맞힐수록 고득점, 3연속이면 보너스! 시작합니다!`
@@ -363,8 +364,8 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
         : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}! ${(view.near?.top ?? [])[0]?.name ?? ''}님 승리! 지금 1등은 ${top[0]?.name ?? '-'}님!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
         : isNear(q) ? `정답은 ${numLabel(q, q.answer)}! 가장 가까운 사람은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
         : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${q.note || ''} 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`
-      if (view.mid_rank) say += ` ⏱️ [중간 순위] 벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`
-      if (view.next_corner) say += ` 🎬 [다음 코너] 다음은 '${view.next_corner.round}' 코너! ${cornerInfo(view.next_corner).desc}.`
+      if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`])
+      if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerInfo(view.next_corner).desc}.`])
       break
     case 'bet':
       say = '마지막 문제 전에 베팅 시간입니다! 지금 내 점수를 0%, 50%, 100% 중에 걸 수 있어요. 맞히면 건 만큼 더 받고, 틀리면 건 만큼 잃습니다. 하위권은 올인하면 역전도 가능합니다!'
@@ -385,6 +386,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
 
   return <div className="host">
     <div className="host-say"><Mic size={18} /><p>{say}</p></div>
+    {extra.map(([t, x]) => <div key={t} className="host-say sub"><p><b>{t}</b>{x}</p></div>)}
     {view.phase === 'answer' && (view.mid_rank || view.next_corner) && (() => { const sc = revealScenes(view); return <div className="host-hint">빔·폰에 {sc.includes('mid') ? '중간 순위 발표' : ''}{sc.includes('mid') && sc.includes('corner') ? ' → ' : ''}{sc.includes('corner') ? '다음 코너 소개' : ''}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
