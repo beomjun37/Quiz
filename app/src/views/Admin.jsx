@@ -354,16 +354,20 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       say = `지금 ${view.players}명 들어왔어요! 링크 열고 닉네임만 쓰면 입장. 빨리 맞힐수록 고득점, 3연속이면 보너스! 시작합니다!`
       break
     case 'q':
-      say = q.practice ? `연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요. ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
+      say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
       break
     case 'answer':
-      if (view.practice_done) { say = `연습 끝! 다들 감 잡으셨죠? 지금부터는 진짜 점수가 들어갑니다. 모두 0점에서 시작! 빨리 맞힐수록 고득점, 3연속이면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerInfo(view.next_corner).desc}.` : ''} 갑니다!`; break }
+      if (q.practice) extra.push(['💡 연습 팁', q.type === 'survey' ? '다수결은 내 취향이 아니라 "다들 뭘 고를까"를 맞히는 거예요. 본게임에도 나와요!'
+        : q.type === 'minority' ? '소수결은 남들이 안 고를 답을 골라야 이겨요. 본게임에도 나와요!'
+        : q.type === 'ox' ? '빨리 누를수록 점수가 커요! 3문제 연속으로 맞히면 보너스도 있어요.'
+        : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
+      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 진짜 점수가 들어갑니다. 모두 0점에서 시작! 빨리 맞힐수록 고득점, 3연속이면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerInfo(view.next_corner).desc}.` : ''} 갑니다!`; break }
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
         : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}! ${(view.near?.top ?? [])[0]?.name ?? ''}님 승리! 지금 1등은 ${top[0]?.name ?? '-'}님!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
         : isNear(q) ? `정답은 ${numLabel(q, q.answer)}! 가장 가까운 사람은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
-        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${q.note || ''} 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`
+        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${q.note || ''}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`}`
       if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`])
       if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerInfo(view.next_corner).desc}.`])
       break
@@ -387,7 +391,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
   return <div className="host">
     <div className="host-say"><Mic size={18} /><p>{say}</p></div>
     {extra.map(([t, x]) => <div key={t} className="host-say sub"><p><b>{t}</b>{x}</p></div>)}
-    {view.phase === 'answer' && (view.mid_rank || view.next_corner) && (() => { const sc = revealScenes(view); return <div className="host-hint">빔·폰에 {sc.includes('mid') ? '중간 순위 발표' : ''}{sc.includes('mid') && sc.includes('corner') ? ' → ' : ''}{sc.includes('corner') ? '다음 코너 소개' : ''}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
+    {view.phase === 'answer' && (view.mid_rank || view.next_corner) && (() => { const sc = revealScenes(view); const names = [sc.includes('bridge') && '본게임 시작 화면', sc.includes('mid') && '중간 순위 발표', sc.includes('corner') && '다음 코너 소개'].filter(Boolean); return <div className="host-hint">빔·폰에 {names.join(' → ') || '결과 화면'}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
     {q && ['q', 'answer'].includes(view.phase) && audios.includes(q.idx) && <ClipPlayer admin={admin} idx={q.idx} key={`c${q.idx}`} />}
