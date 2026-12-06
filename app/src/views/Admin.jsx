@@ -4,6 +4,7 @@ import { Volume2, ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye,
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
+import { makeXlsx } from '../lib/xlsx'
 import { useGiftImg, shrinkGift } from '../lib/gift'
 import HostScript, { cornerLines, sceneAdlib } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
@@ -452,22 +453,25 @@ function EndControl({ view, run, busy, admin }) {
     <label style={{ fontSize: 14, color: 'var(--mute)' }}>마무리 인사말</label>
     <input value={msg} maxLength={120} onChange={(e) => setMsgText(e.target.value)} style={{ margin: 0 }} />
     <button className="ghost" disabled={busy} onClick={() => run('end_msg', { msg })}><Save size={15} style={{ verticalAlign: -2 }} /> 인사말 바꾸기</button>
-    <button className="go" disabled={busy} onClick={() => saveResults(admin)}><Download size={18} />결과 저장 (엑셀로 열리는 CSV)</button>
+    <button className="go" disabled={busy} onClick={() => saveResults(admin)}><Download size={18} />결과 엑셀 파일 다운로드</button>
+    <button className="ghost" disabled={busy} onClick={() => saveResults(admin, true)}><Share2 size={15} style={{ verticalAlign: -2 }} /> 엑셀 파일 공유하기 (카톡 등)</button>
+    <small style={{ color: 'var(--mute)' }}>다운로드하면 폰의 '다운로드' 폴더(아이폰은 '파일' 앱)에 저장돼요. 카톡 '나와의 채팅'에는 거기서 파일로 첨부하면 돼요.</small>
   </div>
 }
 
-// 최종 순위 + 문제별 정답률을 CSV 로. 엑셀에서 한글이 안 깨지게 BOM 을 붙인다.
-async function saveResults(admin) {
+// 최종 순위 + 문제별 정답률을 엑셀(.xlsx) 파일로. 기본은 바로 다운로드, 공유는 고를 때만.
+async function saveResults(admin, share = false) {
   let r; try { r = await admin('results') } catch { return }
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const rows = [['순위', '닉네임', '점수', '맞힌 문제', '최고 연속 정답'], ...r.players.filter((p) => !p.bot).map((p) => [p.rank, p.name, p.score, p.correct, p.max_streak]),
-    [], ['번호', '회차', '문제', '응답 수', '정답 수', '정답률'],
-    ...r.questions.map((q) => [q.idx + 1, q.round, q.q, q.answered, q.type === 'poll' ? '-' : q.correct, q.answered && q.type !== 'poll' ? `${Math.round((q.correct / q.answered) * 100)}%` : '-'])]
-  const csv = '\ufeff' + rows.map((row) => row.map(esc).join(',')).join('\r\n')
-  const d = new Date(), name = `한잔퀴즈_결과_${d.getMonth() + 1}월${d.getDate()}일.csv`
-  const file = new File([csv], name, { type: 'text/csv' })
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '한잔 퀴즈 결과' }); return } } catch { return }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  const players = [['순위', '닉네임', '점수', '맞힌 문제', '최고 연속 정답'], ...r.players.filter((p) => !p.bot).map((p) => [p.rank, p.name, p.score, p.correct, p.max_streak])]
+  const qs = [['번호', '코너', '문제', '응답 수', '정답 수', '정답률(%)'],
+    ...r.questions.map((q, i) => [i + 1, q.round, q.q, q.answered, q.type === 'poll' ? '-' : q.correct, q.answered && q.type !== 'poll' ? Math.round((q.correct / q.answered) * 100) : '-'])]
+  const blob = makeXlsx([{ name: '최종 순위', rows: players, widths: [8, 22, 12, 12, 16] }, { name: '문제별 정답률', rows: qs, widths: [8, 16, 60, 10, 10, 12] }])
+  // 파일 이름은 영문·숫자로: 한글 이름은 일부 브라우저가 무시하고 'download'로 저장해 버린다
+  const d = new Date(), name = `quiz_result_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.xlsx`
+  const file = new File([blob], name, { type: blob.type })
+  if (share) { try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return } } catch { return } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name
+  a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href) }, 10000)
 }
 
 // 해설 끝에 마침표가 없으면 붙여서 다음 문장과 붙어 읽히지 않게
