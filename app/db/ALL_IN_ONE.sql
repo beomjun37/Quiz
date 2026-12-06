@@ -89,7 +89,7 @@ update hq_state set winner_ids = '{}' where id = 1;
 -- 진행자 PIN 무차별 대입 방지: 10번 틀리면 5분 잠금
 alter table hq_config add column if not exists fails int not null default 0;
 alter table hq_config add column if not exists locked_until timestamptz;
-alter table hq_state add column if not exists end_msg text not null default '오늘 함께해 주셔서 감사합니다! 즐거운 저녁 되세요';
+alter table hq_state add column if not exists end_msg text not null default '2026년, 우리 모두가 정답이었습니다!';
 
 -- 사진 연출: '' | zoom(확대→축소) | blur(흐림→선명) | pixel(모자이크→선명) | silhouette(그림자→원본)
 alter table hq_questions add column if not exists reveal text not null default '';
@@ -228,6 +228,12 @@ alter table hq_state add column if not exists song_wait boolean not null default
 
 -- 점수 2배 문제(찬스 카드 대신). 저장 세트 불러오기 때 빠진 값은 null → false 로 본다
 alter table hq_questions add column if not exists x2 boolean default false;
+
+-- 단계가 실제로 바뀐 시각(정답 공개 장면·시상 연출의 기준). 설정만 바꿀 땐 그대로라 연출이 처음부터 다시 돌지 않는다
+alter table hq_state add column if not exists phase_at timestamptz not null default now();
+-- 소리 테스트: 대기 화면에서 진행자가 누르면 잠깐 동안 참가자 폰도 이 노래를 받을 수 있다
+alter table hq_state add column if not exists sound_test_idx int;
+alter table hq_state add column if not exists sound_test_at timestamptz;
 -- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
@@ -289,7 +295,8 @@ begin
   select * into s from hq_state where id = 1;
   if not s.song_phone then return null; end if;
   k := coalesce(p_idx, s.qi);
-  if not ((s.phase = 'q' and k = s.qi) or (s.phase = 'answer' and k = s.qi + 1)) then return null; end if;
+  if not ((s.phase = 'q' and k = s.qi) or (s.phase = 'answer' and k = s.qi + 1)
+          or (s.phase = 'lobby' and k = s.sound_test_idx and s.sound_test_at > now() - interval '30 seconds')) then return null; end if;
   return to_jsonb((select data from hq_audio where idx = k));
 end $$;
 
@@ -430,7 +437,7 @@ begin
     'next_x2', revealed and coalesce(nq.x2, false) and not coalesce(nq.is_bet, false) and not coalesce(nq.practice, false),
     'practice_n', (select count(*) from hq_questions where practice),
     -- 지금 단계가 시작된 서버 시각: 정답 뒤 장면 전환을 모든 폰·빔이 같은 순간에 넘기려고
-    'phase_at', s.updated_at,
+    'phase_at', s.phase_at,
     -- 연습 문제가 끝나고 다음이 본게임이면 true (브릿지 화면)
     'practice_done', coalesce(q.practice, false) and not coalesce(nq.practice, false) and nq.idx is not null,
     -- 다음 문제가 새 코너(라운드 이름이 바뀜)면 코너 소개 장면용 정보. 연습 끝(첫 코너 소개)도 포함, 베팅 문제 앞은 베팅 화면이 대신한다
@@ -916,6 +923,10 @@ begin
       update hq_state set q_started_at = now(), song_wait = false, updated_at = now() where id = 1;
     end if;
 
+  elsif p_action = 'sound_test' then                -- {"idx":16} 대기 중 소리 테스트: 30초 동안 참가자 폰이 이 노래를 받을 수 있다
+    if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
+    update hq_state set sound_test_idx = (p_arg->>'idx')::int, sound_test_at = now() where id = 1;
+
   elsif p_action = 'song_phone' then               -- {"on":true} 올린 음원을 각자 폰에서 재생
     update hq_state set song_phone = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
 
@@ -1233,6 +1244,15 @@ begin
 end $$;
 drop trigger if exists hq_guard_questions on hq_questions;
 create trigger hq_guard_questions before insert or update or delete on hq_questions for each row execute function hq_guard_questions();
+
+-- 단계(phase·문제 번호·경품)가 바뀔 때만 phase_at 을 새로 찍는다
+create or replace function hq_state_phase_at() returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.phase is distinct from old.phase or new.qi is distinct from old.qi or new.prize_id is distinct from old.prize_id then new.phase_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists hq_state_phase_at on hq_state;
+create trigger hq_state_phase_at before update on hq_state for each row execute function hq_state_phase_at();
 -- 예시 문항 15개. 진행자 화면 [문항 편집]에서 바꾼다. R4 사진 퀴즈 2문제는 사진과 보기를 진행자가 채워야 한다.
 delete from hq_questions where true;
 delete from hq_images where true;

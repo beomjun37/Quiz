@@ -59,7 +59,8 @@ begin
   select * into s from hq_state where id = 1;
   if not s.song_phone then return null; end if;
   k := coalesce(p_idx, s.qi);
-  if not ((s.phase = 'q' and k = s.qi) or (s.phase = 'answer' and k = s.qi + 1)) then return null; end if;
+  if not ((s.phase = 'q' and k = s.qi) or (s.phase = 'answer' and k = s.qi + 1)
+          or (s.phase = 'lobby' and k = s.sound_test_idx and s.sound_test_at > now() - interval '30 seconds')) then return null; end if;
   return to_jsonb((select data from hq_audio where idx = k));
 end $$;
 
@@ -200,7 +201,7 @@ begin
     'next_x2', revealed and coalesce(nq.x2, false) and not coalesce(nq.is_bet, false) and not coalesce(nq.practice, false),
     'practice_n', (select count(*) from hq_questions where practice),
     -- 지금 단계가 시작된 서버 시각: 정답 뒤 장면 전환을 모든 폰·빔이 같은 순간에 넘기려고
-    'phase_at', s.updated_at,
+    'phase_at', s.phase_at,
     -- 연습 문제가 끝나고 다음이 본게임이면 true (브릿지 화면)
     'practice_done', coalesce(q.practice, false) and not coalesce(nq.practice, false) and nq.idx is not null,
     -- 다음 문제가 새 코너(라운드 이름이 바뀜)면 코너 소개 장면용 정보. 연습 끝(첫 코너 소개)도 포함, 베팅 문제 앞은 베팅 화면이 대신한다
@@ -686,6 +687,10 @@ begin
       update hq_state set q_started_at = now(), song_wait = false, updated_at = now() where id = 1;
     end if;
 
+  elsif p_action = 'sound_test' then                -- {"idx":16} 대기 중 소리 테스트: 30초 동안 참가자 폰이 이 노래를 받을 수 있다
+    if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
+    update hq_state set sound_test_idx = (p_arg->>'idx')::int, sound_test_at = now() where id = 1;
+
   elsif p_action = 'song_phone' then               -- {"on":true} 올린 음원을 각자 폰에서 재생
     update hq_state set song_phone = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
 
@@ -1003,3 +1008,12 @@ begin
 end $$;
 drop trigger if exists hq_guard_questions on hq_questions;
 create trigger hq_guard_questions before insert or update or delete on hq_questions for each row execute function hq_guard_questions();
+
+-- 단계(phase·문제 번호·경품)가 바뀔 때만 phase_at 을 새로 찍는다
+create or replace function hq_state_phase_at() returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.phase is distinct from old.phase or new.qi is distinct from old.qi or new.prize_id is distinct from old.prize_id then new.phase_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists hq_state_phase_at on hq_state;
+create trigger hq_state_phase_at before update on hq_state for each row execute function hq_state_phase_at();

@@ -5,14 +5,14 @@ import {
   MessageCircle, Minus, Volume2, VolumeX, Sparkles, Trophy, UserRound, Vote, Zap,
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
-import { useCountdown, useView } from '../lib/useView'
+import { useCountdown, useSignal, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
 import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
-import { fx, unlockAudio } from '../lib/fx'
+import { fx, unlockAudio, setSfxOn, useSfxOn, sfxOn as sfxOnNow } from '../lib/fx'
 
 const KEY = 'hq-player'
 
@@ -82,13 +82,46 @@ export default function Phone() {
       <div className="statusbar">
         <div className="me-chip"><UserRound size={20} color="var(--mute)" /><span>{me.name}</span>
           {me.streak >= 2 && <span className="streak"><Flame size={15} />{me.streak}</span>}</div>
+        <MuteFab />
         <button className="score-chip num" onClick={() => setRoster(true)} aria-label="참가자 명단과 순위 보기">{fmt(me.score)}<small>점 · {me.rank}위 · <Users size={13} style={{ verticalAlign: -2 }} />{view.players}</small></button>
       </div>
       {roster && <RosterSheet view={view} onClose={() => setRoster(false)} />}
       {body}
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
+      <SoundTest />
     </div>
   )
+}
+
+// 음소거: 효과음과 노래를 한 번에 끄고 켠다
+function MuteFab() {
+  const on = useSfxOn()
+  return <button className={`mute-fab ${on ? '' : 'off'}`} aria-label={on ? '소리 끄기' : '소리 켜기'} onClick={() => { unlockAudio(); setSfxOn(!on); if (!on) setTimeout(() => fx.ding(), 50) }}>{on ? <Volume2 size={20} /> : <VolumeX size={20} />}</button>
+}
+
+// 소리 테스트: 진행자가 대기 화면에서 누르면 이 폰에서도 노래 앞부분 6초가 나온다
+function SoundTest() {
+  const [msg, setMsg] = useState(null)
+  const on = useSfxOn()
+  const onRef = useRef(on); onRef.current = on
+  useSignal(async (kind, p) => {
+    if (kind !== 'sound_test') return
+    unlockAudio()
+    const c = window.__hqAudio?.ctx
+    if (!c || c.state !== 'running') { setMsg('화면을 한 번 눌러 주시면 소리가 나요'); setTimeout(() => setMsg(null), 5000); return }
+    if (!onRef.current) { setMsg('🔇 음소거 중이에요 · 오른쪽 아래 버튼으로 켜 주세요'); setTimeout(() => setMsg(null), 5000); return }
+    try {
+      const d = await rpc('hq_song', { p_idx: p.idx })
+      if (!d) { fx.fanfare(); setMsg('🔊 효과음 테스트 · 노래는 빔에서 나와요'); setTimeout(() => setMsg(null), 4000); return }
+      const raw = Uint8Array.from(atob(String(d).split(',')[1]), (ch) => ch.charCodeAt(0)).buffer
+      const buf = await new Promise((ok, no) => c.decodeAudioData(raw, ok, no))
+      const s = c.createBufferSource(), g = c.createGain()
+      s.buffer = buf; g.gain.setValueAtTime(1, c.currentTime); g.gain.setValueAtTime(1, c.currentTime + 5.5); g.gain.linearRampToValueAtTime(0, c.currentTime + 6)
+      s.connect(g).connect(c.destination); s.start(0, 0); s.stop(c.currentTime + 6.1)
+      setMsg('🔊 소리 테스트 중이에요 · 노래가 들리나요?'); setTimeout(() => setMsg(null), 6000)
+    } catch { setMsg('노래를 못 불러왔어요'); setTimeout(() => setMsg(null), 4000) }
+  })
+  return msg ? <div className="sound-test-toast" onClick={() => unlockAudio()}>{msg}</div> : null
 }
 
 function Waiting({ icon, title, text, children }) {
@@ -130,7 +163,7 @@ function Join({ view, act, msg, busy, onJoined }) {
       <div style={{ display: 'grid', gap: 10, marginTop: 24 }}>
         <div className="big-icon"><Beer size={38} /></div>
         <h1 className="title">한잔 퀴즈</h1>
-        <p className="lead">닉네임 하나면 바로 참여해요. 오늘은 개인전, 1등은 단 한 명!</p>
+        <p className="lead">닉네임 하나면 바로 참여해요. 오늘은 개인전! TOP {view.awards?.length || 5} 안에 들면 상품이 있어요.</p>
       </div>
       <label style={{ display: 'grid', gap: 8, marginTop: 8 }}>
         <span style={{ fontWeight: 700 }}>내 닉네임</span>
@@ -270,7 +303,7 @@ function PhoneSong({ view }) {
     if (off >= buf.current.duration - 0.3) return setSt('done')
     try { src.current?.stop() } catch { /* noop */ }
     const s = c.createBufferSource(), g = c.createGain()
-    s.buffer = buf.current; g.gain.value = vol ? 1 : 0
+    s.buffer = buf.current; g.gain.value = vol && sfxOnNow() ? 1 : 0
     s.connect(g).connect(c.destination); s.start(0, Math.max(0, off))
     s.onended = () => setSt((x) => (x === 'play' ? 'done' : x))
     src.current = s; gain.current = g; setSt('play')
@@ -290,7 +323,8 @@ function PhoneSong({ view }) {
     return () => { dead = true; try { src.current?.stop() } catch { /* noop */ } }
   }, [view.qi]) // eslint-disable-line
   useEffect(() => { if (!view.song_wait && buf.current && (st === 'wait' || st === 'load')) start() }, [view.song_wait, view.q_started_at]) // eslint-disable-line
-  useEffect(() => { if (gain.current) gain.current.gain.value = vol ? 1 : 0 }, [vol])
+  const sfx = useSfxOn()
+  useEffect(() => { if (gain.current) gain.current.gain.value = vol && sfx ? 1 : 0 }, [vol, sfx])
   if (st === 'tap') return <button className="music tap" onClick={start}><Volume2 size={20} />눌러서 노래 듣기</button>
   return <div className="music"><span className={`eq ${st === 'play' && vol ? '' : 'still'}`}><i /><i /><i /><i /></span>
     {st === 'wait' ? '노래 준비 완료! 곧 나와요' : st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 소리를 키워 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}

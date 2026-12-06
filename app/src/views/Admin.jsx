@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, X as Close } from 'lucide-react'
+import { Volume2, ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -9,7 +9,7 @@ import HostScript, { cornerLines, sceneAdlib } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
-import { bump, useCountdown, useView } from '../lib/useView'
+import { bump, signal, useCountdown, useView } from '../lib/useView'
 import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
@@ -129,6 +129,10 @@ export default function Admin() {
         {view.phase === 'final' && view.use_prize && !view.prize_n && <p className="lead" style={{ fontSize: 15 }}>랜덤 경품이 아직 없어요. 설정 → 게임 끝나고에서 경품을 넣으면 추첨할 수 있어요.</p>}
       </div>
       <HostScript view={view} questions={questions} />
+      {view.phase === 'lobby' && audios.length > 0 && <div className="group">
+        <button className="row-btn" disabled={busy} onClick={async () => { try { await admin('sound_test', { idx: audios[0] }); signal('sound_test', { idx: audios[0] }); setMsg('소리 테스트를 보냈어요. 빔과 참가자 폰에서 노래 앞부분 6초가 나와요') } catch { /* 메시지 표시됨 */ } }}>
+          <Volume2 size={20} /><span>소리 테스트 (빔 · 참가자 폰)<small>{audios[0] + 1}번 노래 앞부분 6초 · 진행자 폰에선 안 나와요{view.song_phone_on ? '' : ' · 지금은 폰 재생이 꺼져 있어 빔에서만'}</small></span><ChevronRight size={18} /></button>
+      </div>}
       {view.phase === 'lobby' && <div className="group">
         <button className="row-btn" onClick={() => setQr(true)}><QrCode size={20} /><span>입장 QR 크게 보기</span><ChevronRight size={18} /></button>
         <button className="row-btn" onClick={() => shareLink(base)}><Share2 size={20} /><span>참가 링크 공유 (단톡방용)<small>카카오톡 등 공유 창이 열려요</small></span><ChevronRight size={18} /></button>

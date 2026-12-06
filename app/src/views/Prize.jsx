@@ -32,6 +32,12 @@ function Drum({ names, mixing, size = 360 }) {
   </div>
 }
 
+// 1등 공개 순간 터지는 꽃가루(한 번만 떨어지고 끝)
+function Confetti() {
+  const bits = useMemo(() => Array.from({ length: 90 }, (_, i) => ({ l: Math.random() * 100, d: Math.random() * 0.6, t: 2.2 + Math.random() * 1.8, c: COLORS[i % COLORS.length], r: Math.random() * 360, w: 6 + Math.random() * 8 })), [])
+  return <div className="aw-confetti" aria-hidden>{bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, background: b.c, width: b.w, height: b.w * 0.45, animationDelay: `${b.d}s`, animationDuration: `${b.t}s`, transform: `rotate(${b.r}deg)` }} />)}</div>
+}
+
 // 코너가 바뀔 때 잠깐 보여 주는 큰 제목 화면(시상·경품 추첨 시작)
 function StageBridge({ phone, emoji, title, sub }) {
   return <div className={`stage-bridge ${phone ? 'phone' : ''}`}><span className="sb-emoji">{emoji}</span><h1>{title}</h1><p>{sub}</p></div>
@@ -93,7 +99,7 @@ export default function PrizeStage({ view, phone = false }) {
 // 퀴즈 시상(1~N등 + 선물). 선물이 먼저 보이고, N등부터 1등까지 이름이 하나씩 공개된다.
 // 최종 순위 단계에 들어간 시각(phase_at) 기준이라 빔·모든 폰이 같은 박자로 움직인다.
 export const AW_BRIDGE = 4000                                   // 시작 브릿지 '퀴즈 시상'
-export const AW_INTRO = AW_BRIDGE + 1800, AW_EACH = 2600, AW_LAST = 1800   // 1등은 한 박자 더 뜸 들인다
+export const AW_INTRO = AW_BRIDGE + 1800, AW_EACH = 2600, AW_LAST = 5000   // 2등 공개 뒤 1등까지 크게 뜸 들인다(두구두구)
 export const awardRevealAt = (n, i) => AW_INTRO + (n - 1 - i) * AW_EACH + (i === 0 ? AW_LAST : 0)   // i: 0=1등
 export function AwardStage({ view, phone = false }) {
   const awards = view.awards ?? []
@@ -107,8 +113,8 @@ export function AwardStage({ view, phone = false }) {
     if (last.current >= 0 && cnt > last.current) {
       const i = awards.length - cnt, p = view.ranking?.[i]
       if (phone) { if (p?.is_me) fx.fanfare() }
-      else if (i === 0) fx.bigFanfare()
-      else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7); if (i === 1) fx.drumroll((AW_EACH + AW_LAST) / 1000 - 1.4, 1.4) }
+      else if (i === 0) { fx.boom(); fx.bigFanfare(0.15) }
+      else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7); if (i === 1) fx.epicRoll((AW_EACH + AW_LAST) / 1000 - 1.6, 1.6) }
     }
     last.current = cnt
   }, [cnt]) // eslint-disable-line
@@ -117,6 +123,7 @@ export function AwardStage({ view, phone = false }) {
   if (!Number.isFinite(start)) return null
   if (el >= 0 && el < AW_BRIDGE) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${awards.length}명을 발표합니다!`} />
   return <div className={`award-stage ${phone ? 'phone' : ''}`}>
+    {opened[0] && <Confetti key="c" />}
     <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
     <div className="aw-list">{awards.map((gift, i) => {
       const p = view.ranking?.[i], on = opened[i]

@@ -3,7 +3,8 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { parseYouTube } from '../lib/ui'
 import { loadYT } from '../lib/ytplayer'
-import { unlockAudio } from '../lib/fx'
+import { unlockAudio, useSfxOn } from '../lib/fx'
+import { useSignal } from '../lib/useView'
 
 const KEY = 'hq-screen-pin'
 const PLAY_SEC = 20   // 문제가 열리면 시작 지점부터 20초
@@ -20,6 +21,21 @@ export default function ScreenSong({ view }) {
   const [state, setState] = useState('')       // '' | 준비 중 | 준비 완료 | 재생 중
   const box = useRef(null), yt = useRef(null), ytId = useRef(null), clip = useRef(null), stopT = useRef(null)
   const target = useRef(null)                  // { idx, kind: 'yt'|'clip', id, start, data }
+  const [toast, setToast] = useState(null)
+  // 음소거(왼쪽 아래 '소리 켬/끔')는 노래도 같이 끈다
+  const on = useSfxOn()
+  useEffect(() => { if (clip.current) clip.current.muted = !on; try { if (stateRef.current === '재생 중') { if (on) yt.current?.unMute(); else yt.current?.mute() } } catch { /* noop */ } }, [on])
+  // 소리 테스트: 진행자가 대기 화면에서 누르면 그 노래 앞부분 6초
+  useSignal(async (kind, p) => {
+    if (kind !== 'sound_test') return
+    const say = (m, ms = 6000) => { setToast(m); setTimeout(() => setToast(null), ms) }
+    if (!pin) return say("빔에서 노래가 나오려면 오른쪽 아래 '빔에서 노래 틀기'를 먼저 눌러 주세요", 8000)
+    if (!on) return say('🔇 빔이 음소거 중이에요 · 왼쪽 아래 소리 버튼을 켜 주세요', 8000)
+    const d = await rpc('hq_admin', { p_pin: pin, p_action: 'audio_get', p_arg: { idx: p.idx } }).catch(() => null)
+    const src = d?.data ?? d
+    if (!src) return say('테스트할 노래 음원을 못 불러왔어요')
+    const a = new Audio(src); a.play().then(() => { say('🔊 소리 테스트 중이에요 · 노래가 들리나요?'); setTimeout(() => a.pause(), 6000) }).catch(() => say("소리를 낼 수 없어요. '빔에서 노래 틀기'를 다시 눌러 주세요", 8000))
+  })
 
   async function enable() {
     const p = prompt('진행자 PIN을 입력하면 이 화면에서 노래가 나와요')
@@ -90,8 +106,8 @@ export default function ScreenSong({ view }) {
   function play() {
     const t = target.current
     clearTimeout(stopT.current)
-    if (t?.kind === 'clip' && clip.current) { clip.current.currentTime = 0; clip.current.play().catch(() => {}) }
-    else if (t?.kind === 'yt' && yt.current) { stateRef.current = '재생 중'; yt.current.unMute(); yt.current.setVolume(100); yt.current.seekTo(t.start, true); yt.current.playVideo() }
+    if (t?.kind === 'clip' && clip.current) { clip.current.muted = !on; clip.current.currentTime = 0; clip.current.play().catch(() => {}) }
+    else if (t?.kind === 'yt' && yt.current) { stateRef.current = '재생 중'; if (on) yt.current.unMute(); yt.current.setVolume(100); yt.current.seekTo(t.start, true); yt.current.playVideo() }
     else return
     setState('재생 중')
     stopT.current = setTimeout(stop, PLAY_SEC * 1000)
@@ -105,6 +121,7 @@ export default function ScreenSong({ view }) {
   const stateRef = useRef(state); if (state !== '재생 중' && state !== '준비 중') stateRef.current = stateRef.current === '정리' ? '정리' : state
 
   return <div className="screen-song">
+    {toast && <div className="sound-test-toast">{toast}</div>}
     <div ref={box} className="ss-player" style={{ display: pin && target.current?.kind === 'yt' ? 'block' : 'none' }} />
     {pin
       ? <span className="ss-chip"><Volume2 size={16} />빔에서 노래 재생{state ? ` · ${state}` : ''}</span>
