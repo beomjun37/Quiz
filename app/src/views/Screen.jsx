@@ -296,7 +296,7 @@ function End({ view }) {
     <div className="end-screen-msg">
       <div className="corner-emoji">🍻</div>
       <h1>{view.end_msg}</h1>
-      <p>퀴즈는 끝났지만 회식은 이제부터! 남은 시간도 즐거운 시간 보내세요 🍻</p>
+      <p>퀴즈는 끝났지만 본타임은 이제부터! 🍻</p>
     </div>
   </div>
 }
