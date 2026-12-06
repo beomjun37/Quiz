@@ -86,8 +86,8 @@ function useJoinQR() {
 function JoinQR({ view }) {
   const qr = useJoinQR()
   return <div className="join-qr">
-    {qr && <img src={qr} alt="입장 QR 코드" width={84} height={84} />}
-    <div><b>지금 들어와도 돼요</b><span className="num"><Users size={15} />{view.players}명 참여</span></div>
+    {qr && <img src={qr} alt="입장 QR 코드" width={96} height={96} />}
+    <div><b>지금 입장 OK</b><span className="num"><Users size={13} />{view.players}명</span></div>
   </div>
 }
 
