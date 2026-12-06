@@ -238,11 +238,11 @@ export default function Admin() {
             <button className="row-btn" onClick={async () => {
               const on = !questions.some((q) => q.practice)
               if (view.phase !== 'lobby') return setMsg('게임 시작 전(대기 화면)에만 바꿀 수 있어요. 연습 모드는 끝내기를 먼저 눌러 주세요')
-              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
+              try { await admin('practice', { on }); setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); refreshAudios(); setMsg(on ? '맨 앞에 연습 3문제를 넣었어요 (점수 없음)' : '연습 문제를 뺐어요') } catch { /* 메시지 표시됨 */ }
             }}><Dumbbell size={20} /><span>연습 3문제 (점수 없음)<small>맨 앞에 붙어요 · 켜고 끄면 바로 반영</small></span><i className={`ios-switch ${questions.some((q) => q.practice) ? 'on' : ''}`} /></button>
             <button className="row-btn" onClick={() => setQSheet('bank')}><Library size={20} /><span>문제 은행 둘러보기<small>골라서 한 문제씩 넣기</small></span><ChevronRight size={18} /></button>
           </div>}
-          {qSheet === 'shuffle' && <BankPanel admin={admin} view={view} phase={view.phase} practice={questions.some((q) => q.practice)} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); setQSheet(null) }} />}
+          {qSheet === 'shuffle' && <BankPanel admin={admin} view={view} phase={view.phase} practice={questions.some((q) => q.practice)} setMsg={setMsg} onDone={() => { setEditorKey((k) => k + 1); refreshImages(); refreshQuestions(); refreshAudios(); setQSheet(null) }} />}
           {qSheet === 'bank' && <BankBrowser admin={admin} phase={view.phase} setMsg={setMsg} onPreview={openPreview} open onAdded={() => { setEditorKey((k) => k + 1); refreshQuestions(); refreshImages(); refreshAudios() }} />}
           {qSheet === 'check' && <QuestionCheck admin={admin} images={images} auto />}
         </div>
