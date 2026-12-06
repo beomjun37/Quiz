@@ -56,7 +56,7 @@ export default function Phone() {
 
   if (!view) return (
     <div className="phone"><div className="center"><div className="big-icon"><Beer size={38} /></div>
-      <p className="title">한잔 퀴즈</p><p className="lead">{error ? '연결 중이에요…' : '불러오는 중…'}</p></div></div>
+      <p className="title">퀴즈 한잔</p><p className="lead">{error ? '연결 중이에요…' : '불러오는 중…'}</p></div></div>
   )
 
   if (!pid) return <Join view={view} act={act} busy={busy} onJoined={(id) => { setKicked(false); store(id); setPid(id) }}
@@ -162,7 +162,7 @@ function Join({ view, act, msg, busy, onJoined }) {
       <div className="live" style={{ paddingTop: 6 }}><i className="dot" /><span>지금 <b>{live}</b> · <b className="num">{view.players}</b>명 참여 중</span></div>
       <div style={{ display: 'grid', gap: 10, marginTop: 24 }}>
         <div className="big-icon"><Beer size={38} /></div>
-        <h1 className="title">한잔 퀴즈</h1>
+        <h1 className="title">퀴즈 한잔</h1>
         <p className="lead">닉네임 하나면 바로 참여해요. 오늘은 개인전! TOP {view.awards?.length || 5} 안에 들면 상품이 있어요.</p>
       </div>
       <label style={{ display: 'grid', gap: 8, marginTop: 8 }}>
@@ -325,6 +325,7 @@ function PhoneSong({ view }) {
   useEffect(() => { if (!view.song_wait && buf.current && (st === 'wait' || st === 'load')) start() }, [view.song_wait, view.q_started_at]) // eslint-disable-line
   const sfx = useSfxOn()
   useEffect(() => { if (gain.current) gain.current.gain.value = vol && sfx ? 1 : 0 }, [vol, sfx])
+  if (view.song_wait && st !== 'tap') return null   // 기다리는 동안엔 아래 '곧 노래가 나와요' 안내 하나만
   if (st === 'tap') return <button className="music tap" onClick={start}><Volume2 size={20} />눌러서 노래 듣기</button>
   return <div className="music"><span className={`eq ${st === 'play' && vol ? '' : 'still'}`}><i /><i /><i /><i /></span>
     {st === 'wait' ? '노래 준비 완료! 곧 나와요' : st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 소리를 키워 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}
@@ -360,7 +361,7 @@ function Question({ view, me, act, busy }) {
     {q.practice && <p className="practice-tag">연습 문제 · 점수 없음 · 방법만 익혀요</p>}
     <h1 className="title q-title">{q.q}</h1>
     {poll && <p className="lead" style={{ marginTop: -8 }}>정답 없는 투표예요. 점수엔 영향 없어요.</p>}
-    {q.music && (view.song_phone ? <PhoneSong view={view} /> : <div className="music"><span className="eq"><i /><i /><i /><i /></span>빔에서 노래가 나와요. 잘 들어 보세요!</div>)}
+    {q.music && (view.song_phone ? <PhoneSong view={view} /> : !view.song_wait && <div className="music"><span className="eq"><i /><i /><i /><i /></span>빔에서 노래가 나와요. 잘 들어 보세요!</div>)}
     {q.type === 'survey' && <p className="rule-hint"><Vote size={16} />다수결! 가장 많은 사람이 고른 답이 정답이에요</p>}
     {q.type === 'minority' && <p className="rule-hint"><Vote size={16} />소수결! 가장 적은 사람이 고른 답이 정답이에요</p>}
     <div className="qimg-wrap"><QImage q={q} left={left} /></div>
@@ -647,7 +648,7 @@ function Practice() {
   const opts = [['O', 'var(--o)'], ['X', 'var(--x)']]
   return <div className="panel practice">
     <p style={{ margin: '0 0 10px', fontWeight: 800 }}>연습 문제 · 점수 없음</p>
-    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 한잔 퀴즈다"</p>
+    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 퀴즈 한잔다"</p>
     {pick == null
       ? <div className="choices ox" style={{ marginTop: 0 }}>{opts.map(([l, c], i) => <button key={l} className="choice" style={{ background: c, minHeight: 90, fontSize: 44 }} onClick={() => { setPick(i); i === 0 ? fx.correct() : fx.wrong() }}>{l}</button>)}</div>
       : <div className={`verdict ${pick === 0 ? 'ok' : 'no'}`} style={{ padding: '18px 12px' }}>

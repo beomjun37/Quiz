@@ -52,7 +52,7 @@ export default function Demo() {
     } catch { /* 미지원 */ }
   }
   const frames = useRef(new Set())
-  useEffect(() => { document.title = '송년회 진행 미리보기 · 한잔 퀴즈'; loadDemo().then(setData) }, [])
+  useEffect(() => { document.title = '송년회 진행 미리보기 · 퀴즈 한잔'; loadDemo().then(setData) }, [])
   const steps = data?.steps ?? []
   const cur = steps[step]
   const send = (i, f) => { try { f.contentWindow.postMessage({ demoStep: i }, location.origin) } catch { /* noop */ } }
@@ -70,7 +70,7 @@ export default function Demo() {
 
   return <div className="demo">
     <header className="dm-hero">
-      <span className="dm-kicker">한잔 퀴즈 · CA 공유용 데모</span>
+      <span className="dm-kicker">퀴즈 한잔 · CA 공유용 데모</span>
       <h1>부서 송년회 진행, 한눈에 보기</h1>
       <p>{PEOPLE}명이 각자 폰으로 참여하는 실시간 퀴즈 → 1~5등 시상 → 랜덤 경품 추첨까지. 아래 화면은 실제 앱을 녹화해 그대로 재생한 거예요. 눌러도 실제 게임에는 영향이 없어요.</p>
       <div className="dm-stats">
@@ -165,6 +165,6 @@ export default function Demo() {
         </ul>
       </div>
     </section>
-    <footer className="dm-foot">한잔 퀴즈 · 이 페이지는 녹화된 데모예요. 실제 진행 링크는 행사 당일 따로 공유해요.</footer>
+    <footer className="dm-foot">퀴즈 한잔 · 이 페이지는 녹화된 데모예요. 실제 진행 링크는 행사 당일 따로 공유해요.</footer>
   </div>
 }

@@ -3,7 +3,7 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { parseYouTube } from '../lib/ui'
 import { loadYT } from '../lib/ytplayer'
-import { unlockAudio, useSfxOn } from '../lib/fx'
+import { unlockAudio, useSfxOn, setSfxOn } from '../lib/fx'
 import { useSignal } from '../lib/useView'
 
 const KEY = 'hq-screen-pin'
@@ -44,7 +44,7 @@ export default function ScreenSong({ view }) {
     if (!r?.ok) return alert('PIN이 맞지 않아요')
     try { sessionStorage.setItem(KEY, p) } catch { /* noop */ }
     new Audio().play().catch(() => {})       // 이 클릭으로 소리 재생 허락 받기
-    unlockAudio()
+    unlockAudio(); setSfxOn(true)   // 효과음도 같이 켠다(버튼 하나로 빔 소리 준비 끝)
     setPin(p)
   }
 
@@ -125,6 +125,6 @@ export default function ScreenSong({ view }) {
     <div ref={box} className="ss-player" style={{ display: pin && target.current?.kind === 'yt' ? 'block' : 'none' }} />
     {pin
       ? <span className="ss-chip"><Volume2 size={16} />빔에서 노래 재생{state ? ` · ${state}` : ''}</span>
-      : <button className="ss-chip" onClick={enable}><VolumeX size={16} />빔에서 노래 틀기</button>}
+      : <button className={`ss-chip ${view.phase === 'lobby' ? 'big' : ''}`} onClick={enable}><VolumeX size={view.phase === 'lobby' ? 20 : 16} />{view.phase === 'lobby' ? '빔 소리 준비: 눌러서 노래·효과음 켜기' : '빔에서 노래 틀기'}</button>}
   </div>
 }
