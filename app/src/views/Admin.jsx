@@ -351,7 +351,7 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
   const extra = []
   switch (view.phase) {
     case 'lobby':
-      say = `지금 ${view.players}명 들어왔어요! 링크 열고 닉네임만 쓰면 입장. 빨리 맞힐수록 고득점, 3연속이면 보너스! 시작합니다!`
+      say = `지금 ${view.players}명 들어왔어요! 화면 QR 찍고 닉네임만 쓰면 바로 입장! 빨리 맞힐수록 점수가 크고, 3문제 연속으로 맞히면 보너스! 곧 시작합니다!`
       break
     case 'q':
       say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 누를수록 점수가 높아요!`
@@ -361,24 +361,26 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
         : q.type === 'minority' ? '소수결은 남들이 안 고를 답을 골라야 이겨요. 본게임에도 나와요!'
         : q.type === 'ox' ? '빨리 누를수록 점수가 커요! 3문제 연속으로 맞히면 보너스도 있어요.'
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
-      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 진짜 점수가 들어갑니다. 모두 0점에서 시작! 빨리 맞힐수록 고득점, 3연속이면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerInfo(view.next_corner).desc}.` : ''} 갑니다!`; break }
+      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 빨리 맞힐수록 점수가 크고, 3문제 연속으로 맞히면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerInfo(view.next_corner).desc}.` : ''} 갑니다!`; break }
       say = q.type === 'poll'
         ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
         : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}! ${(view.near?.top ?? [])[0]?.name ?? ''}님 승리! 지금 1등은 ${top[0]?.name ?? '-'}님!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
         : isNear(q) ? `정답은 ${numLabel(q, q.answer)}! 가장 가까운 사람은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
-        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${q.note || ''}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`}`
+        : q.type === 'survey' ? `가장 많이 고른 답은 '${label(q, q.answer)}'! ${correct}명이 골랐어요. 이걸 고르신 분들이 정답! ${dot(q.note)}`
+        : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'! ${correct}명만 골랐어요. 눈치 싸움 승리! ${dot(q.note)}`
+        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`}`
       if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`])
       if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerInfo(view.next_corner).desc}.`])
       break
     case 'bet':
-      say = '마지막 문제 전에 베팅 시간입니다! 지금 내 점수를 0%, 50%, 100% 중에 걸 수 있어요. 맞히면 건 만큼 더 받고, 틀리면 건 만큼 잃습니다. 하위권은 올인하면 역전도 가능합니다!'
+      say = '마지막 문제 전에 베팅 시간입니다! 폰에서 안 걸기, 반만 걸기, 올인 중에 고르세요. 맞히면 건 점수만큼 더 받고, 틀리면 건 점수만큼 잃습니다. 하위권은 올인 한 방이면 역전도 가능합니다!'
       break
     case 'final':
       say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! 선물부터 보시죠. ${view.awards.length}등부터 한 명씩 이름이 열립니다. 1등은 두구두구!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과! 1등 ${top[0]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 3등 ${top[2]?.name ?? '-'}님! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
       break
     case 'draw':
-      say = '4등부터 꼴찌까지 모두 대상입니다. 폰 화면 보세요, 두근두근!'
+      say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면 보세요, 두근두근!'
       break
     case 'prize':
       say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분은 앞으로 나와 주세요. 자리에 안 계시면 다시 뽑습니다!' : `다음은 ${view.prize?.name ?? '경품'} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
@@ -454,6 +456,8 @@ async function saveResults(admin) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
+// 해설 끝에 마침표가 없으면 붙여서 다음 문장과 붙어 읽히지 않게
+const dot = (t) => (t ? (/[.!?~)」"』]$/.test(t.trim()) ? `${t.trim()}` : `${t.trim()}.`) : '')
 const trapText = (q, dist) => { const t = trap(q, dist); return t ? `'${t.label}'에 ${t.n}명이 속았네요! ` : '' }
 
 function QrOverlay({ url, onClose }) {
