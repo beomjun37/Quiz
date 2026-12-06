@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX } from 'lucide-react'
+import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import ScreenSong from './ScreenSong'
@@ -157,6 +157,7 @@ function QBoard({ view }) {
       if (scene === 'total') { fx.swoosh(); fx.swoosh(1.8); fx.countUp(1.85, 1.4) }
       if (scene === 'mid') { fx.swoosh(); fx.pop(0.5); fx.pop(1.7); fx.drumroll(1.1, 1.9) }
       if (scene === 'corner') { fx.open() }
+      if (scene === 'x2') { fx.swoosh(); fx.drumroll(0.3, 1.6) }
     }
     lastScene.current = scene
   }, [scene, revealed])
@@ -168,11 +169,19 @@ function QBoard({ view }) {
   </div>
   if (revealed && scene === 'mid') return <MidRank view={view} />
   if (revealed && scene === 'corner') return <Corner view={view} />
+  if (revealed && scene === 'x2') return <div className="screen bridge-screen corner-screen x2-screen">
+    <div className="bridge-badge">NEXT</div>
+    <div className="corner-emoji">⚡</div>
+    <h1>다음 문제는 점수 2배!</h1>
+    <p>맞히면 이번 문제 점수가 두 배! 난이도도 한 단계 올라가요</p>
+    <p className="corner-n">역전 찬스! 집중하세요</p>
+  </div>
   return <div className="screen">
-    <Head left={<>{q.is_bet && <Flame size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
+    <Head left={<>{q.is_bet && <Flame size={30} />}{q.x2 && <Zap size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
     <h1 className={revealed && step > 0 ? 'h-small' : ''}>{q.q}</h1>
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
+    {q.x2 && !revealed && <p className="screen-rule x2-rule"><Zap size={30} />점수 2배 문제! 맞히면 점수 두 배</p>}
     {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
     {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 소리 키우고 기다려 주세요' : '노래를 잘 들어 보세요!'}</p>}
     {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
@@ -280,13 +289,15 @@ function Draw({ view: v }) {
   </div>
 }
 
-// 마무리: 진행자가 쓴 인사말 + 최종 순위 + (있으면) 사진 출처 작은 글씨
+// 마무리: 진행자가 쓴 인사말만 크게 (순위는 시상에서 이미 발표)
 function End({ view }) {
   return <div className="screen">
     <Head left={<><Beer size={30} />한잔 퀴즈</>} right={`${view.players}명 참여`} />
-    <h1 style={{ textAlign: 'center', margin: '20px 0' }}>{view.end_msg}</h1>
-    <Board rows={view.ranking} limit={innerHeight < 800 ? 5 : 8} />
-    {view.end_credits && <p style={{ fontSize: 14, color: 'var(--mute)', whiteSpace: 'pre-wrap' }}>{view.end_credits}</p>}
+    <div className="end-screen-msg">
+      <div className="corner-emoji">🍻</div>
+      <h1>{view.end_msg}</h1>
+      <p>오늘 함께해 주셔서 감사합니다!</p>
+    </div>
   </div>
 }
 

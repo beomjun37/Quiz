@@ -1060,3 +1060,22 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .stage-bridge.phone { min-height: 60vh; } .stage-bridge.phone .sb-emoji { font-size: 84px; } .stage-bridge.phone h1 { font-size: 40px; } .stage-bridge.phone p { font-size: 18px; padding: 0 12px; }
 @keyframes sbIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes sbPop { 0% { transform: scale(0.3) rotate(-12deg); opacity: 0; } 60% { transform: scale(1.15) rotate(4deg); opacity: 1; } 100% { transform: none; } }
+
+/* 점수 2배 문제: 예고 화면 · 문제 중 표시 */
+.x2-screen .corner-emoji, .x2-bridge .corner-emoji { filter: drop-shadow(0 0 24px rgba(250, 204, 21, 0.7)); }
+.x2-screen h1, .x2-bridge h1 { color: #facc15; }
+.screen-rule.x2-rule { color: #facc15; font-weight: 800; }
+
+/* 마무리 화면(빔): 인사말만 크게 */
+.end-screen-msg { flex: 1; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; }
+.end-screen-msg .corner-emoji { font-size: clamp(90px, 10vw, 170px); }
+.end-screen-msg h1 { font-size: clamp(44px, 6vw, 96px); margin: 0; white-space: pre-wrap; animation: podIn 0.7s var(--ease) 0.3s both; }
+.end-screen-msg p { font-size: clamp(22px, 2.4vw, 40px); color: var(--mute); margin: 0; animation: podIn 0.6s var(--ease) 0.7s both; }
+
+/* 진행자 멘트 카드: 읽을 멘트 + 이어서 + 애드립을 한 카드에 */
+.host-say .hs-body { display: grid; gap: 10px; min-width: 0; }
+.host-say .hs-more { padding-top: 10px; border-top: 1px dashed rgb(255 181 71 / 0.3); }
+.host-say .hs-more b { display: block; color: var(--beer); font-size: 13px; margin-bottom: 2px; }
+.hs-adlib { display: grid; gap: 4px; padding-top: 10px; border-top: 1px dashed rgb(255 181 71 / 0.3); }
+.hs-adlib b { color: var(--beer); font-size: 13px; }
+.hs-adlib span { font-size: 15px; line-height: 1.5; color: var(--mute); }

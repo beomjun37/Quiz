@@ -196,6 +196,8 @@ begin
     'phase', s.phase, 'qi', s.qi, 'q_started_at', s.q_started_at, 'song_wait', s.phase = 'q' and s.song_wait,
     'total_q', (select count(*) from hq_questions),
     'next_is_bet', coalesce(nq.is_bet, false),
+    -- 다음 문제가 점수 2배 문제면 정답 공개 뒤 예고 화면
+    'next_x2', revealed and coalesce(nq.x2, false) and not coalesce(nq.is_bet, false) and not coalesce(nq.practice, false),
     'practice_n', (select count(*) from hq_questions where practice),
     -- 지금 단계가 시작된 서버 시각: 정답 뒤 장면 전환을 모든 폰·빔이 같은 순간에 넘기려고
     'phase_at', s.updated_at,
@@ -222,7 +224,7 @@ begin
         select name, score, is_bot, id, created_at, rank() over (order by score desc)::int as rank from hq_players) x) end,
     'me', me,
     'question', case when q.idx is null then null else jsonb_build_object(
-        'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'hints', q.hints, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet,
+        'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'hints', q.hints, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet, 'x2', coalesce(q.x2, false) and not q.practice,
         'has_image', exists (select 1 from hq_images where idx = q.idx), 'reveal', q.reveal, 'music', q.media <> '' or exists (select 1 from hq_audio where idx = q.idx),
         'answer', case when revealed then q.answer end,
         'alt', case when revealed then q.alt end,
@@ -639,9 +641,9 @@ begin
   elsif p_action = 'questions' then                 -- 문항 통째로 교체
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     delete from hq_questions where true;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints)
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2)
     select (ord - 1)::int, coalesce(e->>'round', ''), e->>'type', e->>'q', coalesce(e->'opts', '[]'), (e->>'answer')::int,
-           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]')
+           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false)
     from jsonb_array_elements(p_arg->'list') with ordinality as t(e, ord);
     delete from hq_images where idx >= (select count(*) from hq_questions);
     delete from hq_audio where idx >= (select count(*) from hq_questions);
@@ -714,7 +716,7 @@ begin
   elsif p_action = 'current' then                   -- 진행자 전용: 지금 문제와 다음 문제의 정답·해설·멘트 (참가자에겐 공개 전까지 안 내려간다)
     return jsonb_build_object(
       'now', (select jsonb_build_object('idx', idx, 'answer', answer, 'alt', alt, 'note', note, 'host', host, 'media', media) from hq_questions where idx = s.qi),
-      'next', (select jsonb_build_object('idx', idx, 'q', q, 'type', type, 'opts', opts, 'answer', answer, 'host', host, 'is_bet', is_bet,
+      'next', (select jsonb_build_object('idx', idx, 'q', q, 'type', type, 'opts', opts, 'answer', answer, 'host', host, 'is_bet', is_bet, 'x2', coalesce(x2, false),
                'round', round, 'note', note, 'limit_sec', limit_sec, 'media', media,
                'reveal', reveal, 'has_image', exists (select 1 from hq_images i where i.idx = hq_questions.idx))
                from hq_questions where idx = s.qi + 1),
@@ -948,7 +950,7 @@ begin
         'bet', case when c.stake > 0 then c.bet end, 'streak', case when c.correct then p.streak + 1 end))
     from (
       select x.*,
-             case when x.correct and x.card = 'double' and x.card_qi = s.qi then x.base else 0 end as dbl,
+             case when x.correct and (coalesce(q.x2, false) or (x.card = 'double' and x.card_qi = s.qi)) then x.base else 0 end as dbl,
              case when x.correct and x.prev_rank > cut and total >= 4 then round(x.base * 0.5)::int else 0 end as under,
              case when x.correct and x.streak + 1 >= 3 then 200 else 0 end as combo,
              case when x.stake = 0 then 0 when x.correct then x.stake else -x.stake end as bet

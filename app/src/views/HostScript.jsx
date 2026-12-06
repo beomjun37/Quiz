@@ -28,8 +28,8 @@ export function buildScript(questions = []) {
     say: '본게임 전에 연습 먼저! 점수 없으니까 편하게 눌러 보세요. 빨리 누를수록 점수가 높아요.',
     sense: ['연습인데 벌써 손이 떨리시는 분 계시네요~', '연습 때 1등 하시면 본게임 때 견제 들어옵니다!'] })
   if (practice.length) steps.push({ key: 'start', title: '본게임 시작', time: '',
-    say: '연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 3문제 연속으로 맞히면 보너스, 찬스 카드도 한 장씩 있어요.',
-    sense: ['찬스 카드는 어려운 문제에 아껴 두세요!'] })
+    say: '연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 3문제 연속으로 맞히면 보너스, 중간에 점수 2배 문제도 있어요!',
+    sense: ['점수 2배 문제에서 한 번에 뒤집힐 수 있어요!'] })
 
   // 코너: 연습·베팅을 뺀 문제를 라운드 이름이 같은 덩어리로 묶는다
   const main = questions.filter((q) => !q.practice && !q.is_bet)
@@ -40,7 +40,7 @@ export function buildScript(questions = []) {
     cur.items.push(q)
     if (q.idx === half) steps.push({ key: 'mid', title: '⏱️ 중간 순위 발표', time: '1분', after: q.idx,
       say: '벌써 절반 왔습니다! 중간 순위 발표! 3등… 2등… 그리고 지금 1등은…! 아직 남은 문제 많습니다, 충분히 뒤집혀요!',
-      sense: ['1등 하신 분, 지금부터 견제 들어갑니다~', '하위권 분들, 찬스 카드 아직 남아 있죠? 지금부터가 진짜입니다!'] })
+      sense: ['1등 하신 분, 지금부터 견제 들어갑니다~', '하위권 분들, 아직 점수 2배 문제 남았습니다. 지금부터가 진짜입니다!'] })
   })
   steps.forEach((s) => {
     if (!s.corner) return
@@ -80,6 +80,13 @@ function currentKey(view, steps) {
   return steps.find((s) => s.corner && qi >= s.from && qi <= s.until)?.key ?? null
 }
 
+// 지금 단계의 애드립(센스 멘트): 진행자 🎤 카드 안에 같이 보여 준다
+export function nowSense(view, questions) {
+  const steps = buildScript(questions)
+  const k = currentKey(view, steps)
+  return steps.find((s) => s.key === k)?.sense ?? []
+}
+
 export default function HostScript({ view, questions }) {
   const steps = useMemo(() => buildScript(questions), [questions])
   const now = currentKey(view, steps)
@@ -93,12 +100,11 @@ export default function HostScript({ view, questions }) {
   }, [now, open])
   const toggle = () => { setOpen(!open); try { localStorage.setItem('hq-script', open ? '0' : '1') } catch { /* noop */ } }
   return <aside className="host-script">
-    <button className="hs-head" onClick={toggle}><ScrollText size={18} /><b>진행 대본</b><small>식순 · 센스 멘트 (읽을 멘트는 위 🎤 카드)</small><ChevronDown size={18} className={open ? 'up' : ''} /></button>
+    <button className="hs-head" onClick={toggle}><ScrollText size={18} /><b>진행 대본</b><small>전체 식순 · 돌발 상황 멘트</small><ChevronDown size={18} className={open ? 'up' : ''} /></button>
     {open && <>
       <div className={`hs-list ${all ? 'all' : ''}`} ref={box}>
         {steps.map((s, i) => <div key={s.key} className={`hs-step ${s.key === now ? 'now' : ''}`}>
           <div className="hs-title"><span className="num">{i + 1}</span><b>{s.title}</b>{s.time && <em>{s.time}</em>}{s.key === now && <i>지금</i>}</div>
-          {s.sense?.length > 0 && <ul className="hs-sense">{s.sense.map((t) => <li key={t}>💡 {t}</li>)}</ul>}
         </div>)}
       </div>
       <button className="hs-sos-btn hs-all-btn" onClick={() => setAll(!all)}>📋 전체 식순 {all ? '접기' : `보기 (${steps.length}단계)`}</button>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Users, X as CloseIcon,
   AlertCircle, ArrowDown, ArrowUp, Beer, Check, Clock, Crown, Dices, Flame, Gift, LogIn, Medal,
-  MessageCircle, Minus, Volume2, VolumeX, Sparkles, Split, Trophy, UserRound, Vote, Zap,
+  MessageCircle, Minus, Volume2, VolumeX, Sparkles, Trophy, UserRound, Vote, Zap,
 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { useCountdown, useView } from '../lib/useView'
@@ -179,7 +179,7 @@ function Lobby({ view, me, act, busy, leave }) {
     {tab === 'rules' && <div className="panel rules">
       <div><Zap size={20} /><span><b>빨리 맞힐수록</b> 최대 1,000점</span></div>
       <div><Flame size={20} /><span><b>3연속 정답</b>부터 맞힐 때마다 +200</span></div>
-      <div><Sparkles size={20} /><span><b>찬스 카드 1장</b>: 50:50 또는 점수 2배</span></div>
+      <div><Sparkles size={20} /><span>중간에 <b>점수 2배 문제</b>가 나와요</span></div>
       <div><ArrowUp size={20} /><span>하위권이 맞히면 <b>역전 보너스</b> +50%</span></div>
       <div><Trophy size={20} /><span><b>1·2·3등</b> 상품 + 나머지 중 <b>행운상</b> 추첨</span></div>
     </div>}
@@ -313,10 +313,9 @@ function Question({ view, me, act, busy }) {
 
   const ox = q.type === 'ox', poll = q.type === 'poll'
   const hide = me.hide ?? []
-  const canCard = !me.card && !poll && !q.is_bet && !q.practice
   return <>
     <div className="qhead">
-      <span className="round">{q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)}/${view.total_q - (view.practice_n ?? 0)} · ${q.round}`}</span>
+      <span className="round">{q.x2 ? <Zap size={18} /> : q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)}/${view.total_q - (view.practice_n ?? 0)} · ${q.round}`}</span>
       {progress}
     </div>
     <div className={`timer ${left <= 5 ? 'hurry' : ''}`}>
@@ -330,12 +329,7 @@ function Question({ view, me, act, busy }) {
     {q.type === 'survey' && <p className="rule-hint"><Vote size={16} />다수결! 가장 많은 사람이 고른 답이 정답이에요</p>}
     {q.type === 'minority' && <p className="rule-hint"><Vote size={16} />소수결! 가장 적은 사람이 고른 답이 정답이에요</p>}
     <div className="qimg-wrap"><QImage q={q} left={left} /></div>
-    {me.double_now && <div className="badge-on"><Zap size={18} />2배 카드 사용 중</div>}
-    {canCard && <div className="cards">
-      {q.type === 'mc' && <button disabled={busy} onClick={() => act(() => rpc('hq_card', { p_player: me.id, p_kind: 'fifty' }))}><Split size={18} />50:50</button>}
-      <button disabled={busy} onClick={() => act(() => rpc('hq_card', { p_player: me.id, p_kind: 'double' }))}><Zap size={18} />점수 2배</button>
-      {q.idx <= 1 && !q.has_image && <small>찬스 카드는 게임 전체에서 딱 1장! 50:50은 오답 2개 지우기, 2배는 맞히면 점수 두 배.</small>}
-    </div>}
+    {q.x2 && <div className="badge-on"><Zap size={18} />점수 2배 문제! 맞히면 점수 두 배</div>}
     {(q.hints ?? []).length > 0 && <Hints q={q} left={left} />}
     {q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     q.type === 'num' || q.type === 'unique' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
@@ -422,7 +416,7 @@ function Result({ view, me }) {
   const b = me.bonus ?? {}
   const chips = [
     b.combo && [<Flame size={16} key="i" />, `${b.streak}연속 +${fmt(b.combo)}`],
-    b.double && [<Zap size={16} key="i" />, `2배 카드 +${fmt(b.double)}`],
+    b.double && [<Zap size={16} key="i" />, `점수 2배 +${fmt(b.double)}`],
     b.underdog && [<ArrowUp size={16} key="i" />, `역전 보너스 +${fmt(b.underdog)}`],
     b.bet != null && [<Flame size={16} key="i" />, `베팅 ${b.bet > 0 ? '+' : ''}${fmt(b.bet)}`],
   ].filter(Boolean)
@@ -438,6 +432,7 @@ function Result({ view, me }) {
   if (scene === 'bridge') return <Bridge view={view} />
   if (scene === 'mid') return <MidRank view={view} me={me} />
   if (scene === 'corner') return <Corner view={view} />
+  if (scene === 'x2') return <X2Bridge />
   // 장면은 시간에 따라 자동으로 넘어간다(아래 탭 없음). 지금 몇 번째 장면인지만 점으로
   const tabs = multi && <div className="step-dots">{scenes.map((k, i) => <i key={k} className={stepN === i ? "on" : ""} />)}</div>
   if (multi && step === 1) return <>
@@ -591,7 +586,6 @@ function End({ view, me }) {
       </div>
     </div>}
     <p className="lead" style={{ textAlign: 'center', fontSize: 15 }}>이 화면을 캡처해서 단톡방에 자랑해 보세요</p>
-    {view.end_credits && <details className="credits"><summary>사진 출처</summary>{view.end_credits}</details>}
   </>
 }
 
@@ -661,7 +655,7 @@ function Bridge({ view }) {
     <div className="bridge-rules">
       <span><Zap size={18} />빨리 맞힐수록 최대 1,000점</span>
       <span><Flame size={18} />3연속 정답부터 +200</span>
-      <span><Sparkles size={18} />찬스 카드 1장 (50:50 · 2배)</span>
+      <span><Sparkles size={18} />중간에 점수 2배 문제가 나와요</span>
     </div>
     {view.next_corner && <p className="bridge-first">첫 코너 · <b>{cornerInfo(view.next_corner).emoji} {view.next_corner.round}</b></p>}
     <p className="lead num">{view.players}명 · 진행자가 첫 문제를 열면 바로 시작!</p>
@@ -683,7 +677,18 @@ function MidRank({ view, me }) {
             {lead && <span><Zap size={18} />1등 {lead.name}님까지 {fmt(toTop)}점</span>}</>}
       <span><Sparkles size={18} />남은 문제 {view.left_q}개 · {me.rank <= 3 ? '방심 금지!' : '충분히 뒤집혀요!'}</span>
     </div>
-    {!me.card && <p className="lead">찬스 카드가 아직 남아 있어요. 승부처에서 쓰세요!</p>}
+  </div>
+}
+
+// 다음 문제가 점수 2배 문제: 예고 화면
+function X2Bridge() {
+  useEffect(() => { fx.pop() }, [])
+  return <div className="bridge x2-bridge">
+    <div className="bridge-badge">NEXT</div>
+    <div className="corner-emoji">⚡</div>
+    <h1>다음 문제는<br />점수 2배!</h1>
+    <p>맞히면 이번 문제 점수가 두 배! 난이도도 한 단계 올라가요</p>
+    <p className="lead">역전 찬스! 집중하세요</p>
   </div>
 }
 

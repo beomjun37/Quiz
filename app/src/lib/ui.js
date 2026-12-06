@@ -133,7 +133,7 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
 // 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
 //  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
 //  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
-export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: 10000, mid: 9000, corner: 5500, bridge: 4000 }
+export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: 10000, mid: 9000, corner: 5500, bridge: 4000, x2: 5000 }
 export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
@@ -141,6 +141,7 @@ export function revealScenes(view) {
   const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : ['ans', 'top', 'total']
   if (view.mid_rank) out.push('mid')
   if (view.next_corner) out.push('corner')
+  if (view.next_x2) out.push('x2')
   return out
 }
 export const scenesMs = (scenes) => scenes.slice(0, -1).map((k) => (k === 'ans' && scenes[1] === 'bridge' ? 4000 : SCENE_MS[k]))
