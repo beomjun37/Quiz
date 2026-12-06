@@ -354,46 +354,46 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
   const extra = []
   switch (view.phase) {
     case 'lobby':
-      say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰 꺼내 주세요. 화면 QR 찍고 닉네임만 쓰면 바로 입장! 밝기 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어왔어요! 빨리 맞힐수록 높은 점수를 획득하고, ${view.use_awards && view.awards?.length ? `TOP ${view.awards.length} 안에 드시면 상품 있습니다!` : 'TOP 5 안에 드시면 상품 있습니다!'}`
+      say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰을 꺼내 주세요. 화면의 QR을 찍고 닉네임만 쓰면 바로 입장돼요! 화면 밝기는 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어오셨어요! 빨리 맞힐수록 높은 점수를 획득하고, TOP ${view.use_awards && view.awards?.length ? view.awards.length : 5} 안에 드시면 상품이 있습니다!`
       break
     case 'q':
       if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 재생 버튼을 누르세요. 그때부터 노래와 타이머가 같이 시작돼요.'])
-      say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드립니다!` : (!blind && cur?.now?.host) || `Q${q.idx + 1 - (view.practice_n ?? 0)}!  ${q.limit_sec}초 드립니다. 빨리 맞힐수록 높은 점수를 획득해요!`
-      if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배! 맞히면 두 배로 받습니다. 역전 찬스예요!"'])
+      say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && cur?.now?.host) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
+      if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배 문제예요! 맞히면 점수를 두 배로 받습니다. 역전 찬스예요!"'])
       break
     case 'answer':
       if (q.practice) extra.push(['💡 연습 팁', q.type === 'survey' ? '다수결은 내 취향이 아니라 "다들 뭘 고를까"를 맞히는 거예요. 본게임에도 나와요!'
         : q.type === 'minority' ? '소수결은 남들이 안 고를 답을 골라야 이겨요. 본게임에도 나와요!'
         : q.type === 'ox' ? '빨리 맞힐수록 높은 점수를 획득해요! 3문제 연속으로 맞히면 보너스도 있어요.'
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
-      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ` : ''}연습 끝! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 갑니다!'}`; break }
+      if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ` : ''}연습은 여기까지예요! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발해요! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스도 있어요!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 그럼 시작할게요!'}`; break }
       say = q.type === 'poll'
-        ? `투표 결과 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'! ${q.note || ''}`
+        ? `투표 결과가 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ${q.note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
-        : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}! ${(view.near?.top ?? [])[0]?.name ?? ''}님 승리! 지금 1등은 ${top[0]?.name ?? '-'}님!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
-        : isNear(q) ? `정답은 ${numLabel(q, q.answer)}! 가장 가까운 사람은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님!`
-        : q.type === 'survey' ? `가장 많이 고른 답은 '${label(q, q.answer)}'! ${correct}명이 골랐어요. 이걸 고르신 분들이 정답! ${dot(q.note)}`
-        : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'! ${correct}명만 골랐어요. 눈치 싸움 승리! ${dot(q.note)}`
-        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'! ${correct}명이 맞혔습니다. ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님! 누적 1등은 ${top[0]?.name ?? '-'}님!`}`
-      if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위 발표! 3등 ${top[2]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님! 남은 ${view.left_q}문제면 충분히 뒤집힙니다!`])
-      if (view.next_x2) extra.push(['⚡ 이어서 · 다음은 점수 2배', '빔에 "다음 문제는 점수 2배!" 화면이 나와요. "자, 다음 문제는 점수 2배 문제입니다! 맞히면 점수가 두 배! 그만큼 난이도도 있어요. 역전하실 분들 집중!"'])
-      if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
+        : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}입니다! ${(view.near?.top ?? [])[0]?.name ?? ''}님이 이겼어요! 지금 1등은 ${top[0]?.name ?? '-'}님이에요!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
+        : isNear(q) ? `정답은 ${numLabel(q, q.answer)}입니다! 가장 가깝게 맞힌 분은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}이에요! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님이에요!`
+        : q.type === 'survey' ? `가장 많이 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명이 골랐어요. 이걸 고르신 분들이 정답이에요! ${dot(q.note)}`
+        : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명만 골랐어요. 눈치 싸움에서 이기셨네요! ${dot(q.note)}`
+        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'입니다! ${correct}명이 맞혔어요. ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : ` 이번 문제 최고 득점은 ${view.round_top?.[0]?.name ?? '-'}님이고, 누적 1등은 ${top[0]?.name ?? '-'}님이에요!`}`
+      if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위를 발표할게요. 3등은 ${top[2]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님입니다! 남은 ${view.left_q}문제면 충분히 뒤집힐 수 있어요!`])
+      if (view.next_x2) extra.push(['⚡ 이어서 · 다음은 점수 2배', '빔에 "다음 문제는 점수 2배!" 화면이 나와요. "자, 다음 문제는 점수 2배 문제입니다! 맞히면 점수가 두 배가 되는 대신, 그만큼 난이도도 있어요. 역전하실 분들은 집중해 주세요!"'])
+      if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
       break
     case 'bet':
       say = '마지막 문제 전에 베팅 시간입니다! 폰에서 안 걸기, 반만 걸기, 올인 중에 고르세요. 맞히면 건 점수만큼 더 받고, 틀리면 건 점수만큼 잃습니다. 마지막 문제라 난이도가 꽤 어려울 수 있어요. 신중하게 거세요! 하위권은 올인 한 방이면 역전도 가능합니다. 안 고르신 분은 안 거는 걸로 할게요!'
       if (view.humans != null) extra.push([view.bets_humans >= view.humans ? '✅ 모두 골랐어요' : '⏳ 베팅 고르는 중', view.bets_humans >= view.humans ? `${view.humans}명 전원이 베팅을 골랐어요. 바로 아래 버튼으로 마지막 문제를 여세요!` : `${view.bets_humans ?? 0} / ${view.humans}명이 골랐어요. 다 안 골라도 아래 버튼을 누르면 안 고른 분은 '안 걸기'로 넘어가요.`])
       break
     case 'final':
-      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! 선물부터 보시죠. ${view.awards.length}등부터 한 명씩 이름이 열립니다. 1등은 두구두구!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과! 1등 ${top[0]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 3등 ${top[2]?.name ?? '-'}님! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
+      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! 선물부터 보시죠. ${view.awards.length}등부터 한 명씩 이름이 열립니다. 1등은 마지막에 두구두구 하고 공개할게요!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
       break
     case 'draw':
-      say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면 보세요, 두근두근!'
+      say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'
       break
     case 'prize':
       say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분은 앞으로 나와 주세요. 자리에 안 계시면 다시 뽑습니다!' : `다음은 ${view.prize?.name ?? '경품'} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
-      say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`
+      say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니까 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`
       break
   }
 
