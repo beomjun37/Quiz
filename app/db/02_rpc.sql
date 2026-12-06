@@ -445,7 +445,7 @@ begin
     end if;
     -- 같은 영역 → (없으면) 아무 영역. 이미 세트에 있는 문제·주제, 교체된 문제는 뺀다. 사진 문제는 사진까지 함께 가져온다.
     select b.id, b.cat into n, c_round from hq_bank b
-      where not b.flagged and (b.cat = '베팅') = nq.is_bet
+      where not b.flagged and b.type not in ('num', 'stop', 'unique') and (b.cat = '베팅') = nq.is_bet
         and (s.pack = 'mixed' or b.pack in (s.pack, 'all'))
         and not exists (select 1 from hq_questions x where x.q = b.q and x.media = b.media)
       order by (b.cat = coalesce(c_cat, '')) desc, b.used, random() limit 1;
@@ -768,7 +768,7 @@ begin
       select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.type = 'stop' then u.answer / 1000 + 8 when u.type = 'unique' then 20 when jsonb_array_length(u.hints) > 0 then 22 when u.media <> '' or u.reveal <> '' or exists (select 1 from hq_bank_audio a where a.bank_id = u.id) then 25 else 15 end, u.reveal, false, u.id, nullif(u.topic, ''), u.media, u.hints
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
             from hq_bank b0
-            where b0.cat = c_cat and not b0.flagged and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
+            where b0.cat = c_cat and not b0.flagged and b0.type not in ('num', 'stop', 'unique') and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
               and (b0.topic = '' or b0.topic not in (select topic from _pick where topic is not null))
             order by case when b0.topic = '' then b0.id::text else b0.topic end, exists (select 1 from hq_bank_audio a where a.bank_id = b0.id) desc, b0.used, random()) u
       -- 음원을 올려 둔 노래 문제를 먼저 고른다(유튜브 링크만 있는 문제보다)

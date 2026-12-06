@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Square } from 'lucide-react'
 import Phone from './Phone'
-import { useView } from '../lib/useView'
+import { bump, useView } from '../lib/useView'
 import { ScreenSfx } from './Screen'
 import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
@@ -19,7 +19,7 @@ export default function Sim() {
   const [started, setStarted] = useState(false)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
-  const admin = (action, arg = {}) => rpc('hq_admin', { p_pin: pin, p_action: action, p_arg: arg })
+  const admin = (action, arg = {}) => rpc('hq_admin', { p_pin: pin, p_action: action, p_arg: arg }).then((r) => { bump(); return r })
 
   async function start() {
     setBusy(true); setMsg(null)
