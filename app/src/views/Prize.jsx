@@ -32,8 +32,15 @@ function Drum({ names, mixing, size = 360 }) {
   </div>
 }
 
+// 코너가 바뀔 때 잠깐 보여 주는 큰 제목 화면(시상·경품 추첨 시작)
+function StageBridge({ phone, emoji, title, sub }) {
+  return <div className={`stage-bridge ${phone ? 'phone' : ''}`}><span className="sb-emoji">{emoji}</span><h1>{title}</h1><p>{sub}</p></div>
+}
+
 export default function PrizeStage({ view, phone = false }) {
   const pz = view.prize
+  const [intro, setIntro] = useState(() => pz?.idx === 1 && !pz?.drawn_at)
+  useEffect(() => { if (!intro) return; const t = setTimeout(() => setIntro(false), 4000); return () => clearTimeout(t) }, []) // eslint-disable-line
   const el = usePrizeClock(pz?.drawn_at)
   const winners = pz?.winners ?? []
   const shown = el < MIX ? 0 : Math.min(winners.length, 1 + Math.floor((el - MIX) / EACH))
@@ -56,6 +63,7 @@ export default function PrizeStage({ view, phone = false }) {
     last.current = shown
   }, [shown]) // eslint-disable-line
   if (!pz) return null
+  if (intro && !pz.drawn_at) return <StageBridge phone={phone} emoji="🎁" title="랜덤 경품 추첨" sub="퀴즈 성적과 상관없이 모두에게 기회가 있어요! 폰 화면을 봐 주세요" />
 
   if (phone && iWonShown) return <div className="prize-win">
     <div className="pw-badge"><Sparkles size={20} />당첨!</div>
@@ -84,7 +92,8 @@ export default function PrizeStage({ view, phone = false }) {
 
 // 퀴즈 시상(1~N등 + 선물). 선물이 먼저 보이고, N등부터 1등까지 이름이 하나씩 공개된다.
 // 최종 순위 단계에 들어간 시각(phase_at) 기준이라 빔·모든 폰이 같은 박자로 움직인다.
-export const AW_INTRO = 1800, AW_EACH = 2600, AW_LAST = 1800   // 1등은 한 박자 더 뜸 들인다
+export const AW_BRIDGE = 4000                                   // 시작 브릿지 '퀴즈 시상'
+export const AW_INTRO = AW_BRIDGE + 1800, AW_EACH = 2600, AW_LAST = 1800   // 1등은 한 박자 더 뜸 들인다
 export const awardRevealAt = (n, i) => AW_INTRO + (n - 1 - i) * AW_EACH + (i === 0 ? AW_LAST : 0)   // i: 0=1등
 export function AwardStage({ view, phone = false }) {
   const awards = view.awards ?? []
@@ -106,6 +115,7 @@ export function AwardStage({ view, phone = false }) {
   const mine = (view.ranking ?? []).findIndex((p, i) => i < awards.length && p.is_me)
   const drum = !opened[0] && opened[1]   // 2등까지 나오고 1등 직전
   if (!Number.isFinite(start)) return null
+  if (el >= 0 && el < AW_BRIDGE) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${awards.length}명을 발표합니다!`} />
   return <div className={`award-stage ${phone ? 'phone' : ''}`}>
     <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
     <div className="aw-list">{awards.map((gift, i) => {
