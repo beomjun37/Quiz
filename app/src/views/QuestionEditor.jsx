@@ -137,8 +137,8 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
         <textarea className="qe-q" rows={2} placeholder="문제" value={e.q} onChange={(ev) => edit(i, { q: ev.target.value })} />
         {e.type === 'stop' && <div className="qe-num"><label>목표 초 (예: 10)<input inputMode="decimal" value={e.answer != null ? e.answer / 1000 : ''} onChange={(ev) => { const t = parseFloat(ev.target.value); edit(i, { answer: Number.isFinite(t) ? Math.round(t * 1000) : null, limit_sec: Number.isFinite(t) ? Math.ceil(t) + 8 : e.limit_sec }) }} /></label>
           <p className="lead" style={{ fontSize: 13, margin: 0 }}>각자 폰에서 시간을 재요. 숫자는 3초 뒤 사라지고, 가장 가까운 사람이 정답</p></div>}
-        {e.type === 'mc' && <label className="qe-hints">연상 퀴즈 힌트 (선택 · 한 줄에 하나, 시간에 따라 하나씩 공개)
-          <textarea rows={3} value={(e.hints ?? []).join('\n')} placeholder={'빨간색\n뉴턴\n백설공주'} onChange={(ev) => edit(i, { hints: ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6), limit_sec: ev.target.value.trim() ? Math.max(e.limit_sec, 20) : e.limit_sec })} /></label>}
+        {e.type === 'mc' && !e.media && !audios.includes(i) && <label className="qe-hints">연상 퀴즈 힌트 (선택 · 한 줄에 하나, 시간에 따라 하나씩 공개)
+          <textarea rows={3} value={(e.hints ?? []).join('\n')} placeholder="비워 두면 힌트 없음" onChange={(ev) => edit(i, { hints: ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6), limit_sec: ev.target.value.trim() ? Math.max(e.limit_sec, 20) : e.limit_sec })} /></label>}
         {e.type === 'unique' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>눈치 숫자: 1~100 중 하나를 내고, 아무도 안 겹친 숫자 중 가장 작은 숫자를 낸 사람이 승리(정답은 공개할 때 정해져요)</p>}
         {e.type === 'stop' || e.type === 'unique' ? null : e.type === 'num'
           ? <div className="qe-num"><label>정답 숫자<input inputMode="numeric" value={e.answer ?? ''} onChange={(ev) => { const t = ev.target.value.replace(/[^0-9-]/g, ''); edit(i, { answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
