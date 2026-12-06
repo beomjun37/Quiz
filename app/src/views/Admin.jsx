@@ -9,7 +9,7 @@ import HostScript, { cornerLines, sceneAdlib } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
-import { useCountdown, useView } from '../lib/useView'
+import { bump, useCountdown, useView } from '../lib/useView'
 import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
@@ -75,7 +75,7 @@ export default function Admin() {
 
   async function admin(action, arg = {}) {
     setBusy(true); setMsg(null); setRetry(null)
-    try { const r = await rpc('hq_admin', { p_pin: pin, p_action: action, p_arg: arg }); await refetch(); return r }
+    try { const r = await rpc('hq_admin', { p_pin: pin, p_action: action, p_arg: arg }); bump(); await refetch(); return r }
     catch (e) {
       console.error('[hq_admin]', action, e.message)
       const known = /^[A-Z_]{4,}$/.test(String(e.message).trim()) && errText(e.message) !== '처리 중 문제가 생겼어요'
@@ -121,7 +121,6 @@ export default function Admin() {
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
       <HostCard view={view} questions={questions} admin={admin} audios={audios} blind={blind} onPreview={(q, idx) => openPreview(questions, idx)} />
-      <LiveSong view={view} questions={questions} audios={audios} admin={admin} onSaved={refreshQuestions} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
       <div className="live-actions">
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
@@ -186,7 +185,7 @@ export default function Admin() {
         {!view.players && <p className="lead" style={{ padding: '0 16px 14px', margin: 0 }}>아직 아무도 안 들어왔어요</p>}
       </details>
       {next && view.phase !== 'draw' && <div className="host-dock">{view.phase === 'q' && view.song_wait
-        ? <button className="go big song-go" disabled={busy} onClick={() => run('song_go')}><Music size={22} />노래 재생 · 타이머 시작</button>
+        ? <button className="go big song-go" disabled={busy} onClick={() => run('song_go')}><Music size={22} />노래 시작 · 타이머 시작</button>
         : <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}</div>}
     </main>}
 
@@ -265,7 +264,7 @@ export default function Admin() {
         <button className="row-btn" onClick={async () => blind ? (await ask('문제와 정답을 다시 볼까요?', { ok: '보기' })) && setBlind(false) : setBlind(true)}>
           <EyeOff size={20} /><span>나도 참여 모드<small>정답·문제 목록을 가리고 같이 풀기</small></span><i className={`ios-switch ${blind ? 'on' : ''}`} /></button>
         <button className="row-btn" disabled={busy} onClick={() => run('song_phone', { on: !view.song_phone_on })}>
-          <Music size={20} /><span>노래를 각자 폰에서 틀기<small>{view.song_phone_on ? '올려 둔 음원이 모든 폰에서 동시에 나와요' : '빔(노트북 스피커)에서만 나와요'} · 유튜브 링크만 있는 노래는 빔에서</small></span><i className={`ios-switch ${view.song_phone_on ? 'on' : ''}`} /></button>
+          <Music size={20} /><span>참가자 폰에서도 노래 틀기<small>{view.song_phone_on ? '빔과 모든 참가자 폰에서 같이 나와요' : '빔(노트북 스피커)에서만 나와요'} · 진행자 폰에선 안 나와요 · 유튜브 링크만 있는 노래는 빔에서만</small></span><i className={`ios-switch ${view.song_phone_on ? 'on' : ''}`} /></button>
         <button className="row-btn" disabled={busy} onClick={async () => (await ask('한 판 더 할까요?\n닉네임은 그대로, 점수만 0점이 돼요. (가상 참가자는 빠져요)', { ok: '한 판 더' })) && run('restart')}>
           <RotateCcw size={20} /><span>한 판 더<small>닉네임 유지 · 점수만 0점</small></span><ChevronRight size={18} /></button>
       </div>
@@ -357,7 +356,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰을 꺼내 주세요. 화면의 QR을 찍고 닉네임만 쓰면 바로 입장돼요! 화면 밝기는 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어오셨어요! 빨리 맞힐수록 높은 점수를 획득하고, TOP ${view.use_awards && view.awards?.length ? view.awards.length : 5} 안에 드시면 상품이 있습니다!`
       break
     case 'q':
-      if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 재생 버튼을 누르세요. 그때부터 노래와 타이머가 같이 시작돼요.'])
+      if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 시작 버튼을 누르세요. 빔과 참가자 폰에서 노래가 나오고, 타이머도 같이 시작돼요.'])
       say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && cur?.now?.host) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
       if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배 문제예요! 맞히면 점수를 두 배로 받습니다. 역전 찬스예요!"'])
       break
@@ -407,7 +406,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
     {view.phase === 'answer' && (view.mid_rank || view.next_corner || view.next_x2) && (() => { const sc = revealScenes(view); const names = [sc.includes('bridge') && '본게임 시작 화면', sc.includes('mid') && '중간 순위 발표', sc.includes('corner') && '다음 코너 소개', sc.includes('x2') && '점수 2배 예고'].filter(Boolean); return <div className="host-hint">빔·폰에 {names.join(' → ') || '결과 화면'}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
-    {q && ['q', 'answer'].includes(view.phase) && audios.includes(q.idx) && <ClipPlayer admin={admin} idx={q.idx} key={`c${q.idx}`} />}
+    {q && view.phase === 'q' && view.question?.music && <p className="host-hint"><Music size={14} style={{ verticalAlign: -2 }} /> 노래는 빔{view.song_phone_on ? '과 참가자 폰' : ''}에서 나와요. 진행자 폰에서는 소리가 나지 않아요.</p>}
 
     {q && ['q', 'answer'].includes(view.phase) && !audios.includes(q.idx) && cur?.now?.media && !parseYouTube(cur.now.media) && <a className="music-btn" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(cur.now.media)}`} target="_blank" rel="noreferrer">
       <Music size={22} /><span>노래 틀기: {cur.now.media}<small>유튜브가 열려요 · 앞부분 10초만 틀고 멈추세요</small></span></a>}
