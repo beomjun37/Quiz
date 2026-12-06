@@ -28,10 +28,12 @@ export function startScreenFit() {
   const run = () => {
     const el = document.querySelector('.screen')
     if (!el) return
-    el.style.zoom = '1'; el.style.height = `${innerHeight}px`
+    // 1280×720 기준으로 짜인 화면을 큰 화면(1080p 등)에선 그만큼 키워서 꽉 차게
+    const base = Math.min(1.6, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 720)))
+    el.style.zoom = String(base); el.style.minHeight = '0'; el.style.height = `${innerHeight / base}px`
     for (let i = 0; i < 3; i++) {
       if (el.scrollHeight <= el.clientHeight + 1) break
-      const z = Math.max(0.6, (parseFloat(el.style.zoom) || 1) * (el.clientHeight / el.scrollHeight) * 0.99)
+      const z = Math.max(0.6 * base, (parseFloat(el.style.zoom) || 1) * (el.clientHeight / el.scrollHeight) * 0.99)
       el.style.zoom = String(z); el.style.height = `${innerHeight / z}px`
     }
   }
