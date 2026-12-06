@@ -470,6 +470,7 @@ begin
     'dist', case when revealed then (
         select jsonb_agg(coalesce((select count(*) from hq_answers a where a.qi = s.qi and a.choice = i), 0) order by i)
         from generate_series(0, hq_nopts(q) - 1) i) end,
+    'bets_humans', case when s.phase = 'bet' then (select count(*) from hq_bets b join hq_players pl on pl.id = b.player_id where not pl.is_bot) end,
     'bets', case when s.phase = 'bet' then (
         select jsonb_build_object('0', count(*) filter (where pct = 0), '50', count(*) filter (where pct = 50), '100', count(*) filter (where pct = 100)) from hq_bets) end,
     -- 개인 순위 TOP 10. prev_rank 로 순위 변동 화살표를 그린다.
@@ -819,13 +820,12 @@ begin
       return jsonb_build_object('ok', true, 'skipped', true);   -- 재전송·연타
     end if;
     -- 다시 뽑기: 지난 당첨자는 won 그대로 두어 다시 안 뽑힌다(자리에 없던 사람 제외 효과)
+    -- 후보: 아직 안 뽑힌 사람 중 퀴즈 시상자(시상 등수만큼, 선물 미정이면 1~3등, 시상을 안 하면 0명)를 뺀 전원.
+    -- 가상 참가자는 뽑을 실제 참가자가 남아 있으면 빼고, 다 뽑혔을 때만 넣는다(리허설에서 실제 1명뿐이어도 계속 추첨되게)
     update hq_prizes p set drawn_at = now(), winners = coalesce((select array_agg(id) from (
-        select id from (select id, won, is_bot, row_number() over (order by active desc, score desc, created_at) rk from hq_players) r
-        where not r.won
-          -- 퀴즈 시상자(1~N등, 시상 목록이 없으면 1~3등)는 랜덤 경품에서 뺀다
-          -- 퀴즈 시상을 받은 사람(시상 등수만큼, 선물 미정이면 시상대 1~3등)은 빼고. 시상을 안 하면 아무도 안 뺀다
-          and r.rk > case when not s.use_awards then 0 else coalesce(nullif(jsonb_array_length(s.awards), 0), 3) end
-          and (not r.is_bot or not exists (select 1 from hq_players where not is_bot))   -- 실제 참가자가 있으면 가상 참가자는 빼고
+        with r as (select id, won, is_bot, row_number() over (order by active desc, score desc, created_at) rk from hq_players),
+             e as (select * from r where not r.won and r.rk > case when not s.use_awards then 0 else coalesce(nullif(jsonb_array_length(s.awards), 0), 3) end)
+        select id from e where not e.is_bot or not exists (select 1 from e e2 where not e2.is_bot)
         order by random() limit p.cnt) z), '{}')
     where p.id = (p_arg->>'id')::int;
     update hq_players set won = true where id = any(select unnest(winners) from hq_prizes where id = (p_arg->>'id')::int);

@@ -127,6 +127,7 @@ function BetBoard({ view }) {
   return <div className="screen">
     <Head left={<><Flame size={30} />마지막 베팅</>} right={`${view.players}명`} />
     <h1>마지막 문제, 얼마나 거시겠습니까?</h1>
+    <p className="screen-rule"><Flame size={30} />마지막 문제라 난이도가 높을 수 있어요. 신중하게 거세요!</p>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18 }}>
       {[['100', '올인', 'var(--x)'], ['50', '반만', 'var(--beer)'], ['0', '안 걸기', 'var(--mute)']].map(([k, l, c]) => (
         <div key={k} className="panel" style={{ textAlign: 'center', fontSize: 34, fontWeight: 700 }}>{l}

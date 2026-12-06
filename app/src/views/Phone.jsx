@@ -492,6 +492,7 @@ function Bet({ me, act, busy }) {
     <div className="round"><Flame size={18} />마지막 베팅</div>
     <h1 className="title">내 점수, 얼마나 걸까요?</h1>
     <div className="panel bet-explain">
+      <p><b>⚠️ 마지막 문제라 난이도가 높을 수 있어요. 신중하게 거세요!</b></p>
       <p>마지막 문제를 맞히면 <b>건 점수만큼 더</b> 받고, 틀리거나 못 풀면 <b>건 점수만큼 잃어요.</b> 문제 점수(최대 1,000)는 따로 받아요.</p>
       <p className="num">예) 지금 {fmt(me.score)}점에서 올인 → 맞히면 <b className="up">{fmt(me.score * 2)}점 + 문제 점수</b>, 틀리면 <b className="down">0점</b></p>
     </div>

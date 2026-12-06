@@ -123,38 +123,53 @@ export const fx = {
     tone(1500, start + 0.6, 0.05, 'triangle', 0.16); noise(start + 0.6, 0.03, 0.08, { freq: 2500, q: 3 })
     fx.ding(start + 0.68)
   },
-  // 박수: 수십 명이 제각각 치는 손뼉을 미리 소리 조각으로 만들어 두고 틀어 준다(진짜 객석 느낌)
+  // 박수: 실제 손뼉처럼 '짝' 하는 울림(공명 대역 잡음, 아주 짧은 감쇠)을 50명분 제각각 치게 만들고
+  // 방 울림(리버브)을 얹어 객석 박수처럼 들리게 한다. 소리 조각은 처음 한 번만 만든다.
   applause(dur = 4, start = 0, level = 1) {
     const ctx = C(); if (!ctx) return
     const a = audio()
-    if (!a.clap) {
+    if (!a.clap2) {
       const sr = ctx.sampleRate, len = Math.floor(sr * 7), b = ctx.createBuffer(2, len, sr)
       for (let ch = 0; ch < 2; ch++) {
         const d = b.getChannelData(ch)
-        for (let p = 0; p < 34; p++) {                       // 34명
-          const rate = 3.2 + Math.random() * 2.2, amp = 0.35 + Math.random() * 0.65, decay = sr * (0.004 + Math.random() * 0.004)
-          for (let t = Math.random() * 0.4; t < 7; t += (1 / rate) * (0.85 + Math.random() * 0.3)) {
-            const i0 = Math.floor(t * sr), L = Math.floor(decay * 6)
-            let lp = 0
-            for (let i = 0; i < L && i0 + i < len; i++) { const x = (Math.random() * 2 - 1) * Math.exp(-i / decay) * amp; lp += 0.55 * (x - lp); d[i0 + i] += x - lp * 0.6 }
+        for (let p = 0; p < 50; p++) {
+          // 사람마다 손 모양(울림 높이)·세기·박자가 다르다
+          const f0 = 900 + Math.random() * 1700, Q = 1.2 + Math.random() * 1.6
+          const amp = 0.3 + Math.random() * 0.7, rate = 2.6 + Math.random() * 2.4, pan = ch === 0 ? Math.random() : 1 - Math.random()
+          const w = 2 * Math.PI * f0 / sr, al = Math.sin(w) / (2 * Q), a0 = 1 + al
+          const b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0
+          for (let t = Math.random() * 0.5; t < 6.9; t += (1 / rate) * (0.8 + Math.random() * 0.4)) {
+            const i0 = Math.floor(t * sr), tau = sr * (0.005 + Math.random() * 0.008), L = Math.floor(tau * 7)
+            const g = amp * (0.6 + Math.random() * 0.4) * (0.5 + pan)
+            let x1 = 0, x2 = 0, y1 = 0, y2 = 0
+            for (let i = 0; i < L && i0 + i < len; i++) {
+              const env = i < 24 ? i / 24 : Math.exp(-(i - 24) / tau)
+              const x = (Math.random() * 2 - 1) * env
+              const y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2
+              x2 = x1; x1 = x; y2 = y1; y1 = y
+              d[i0 + i] += y * g * 3
+            }
           }
         }
         let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]))
-        for (let i = 0; i < len; i++) d[i] /= peak * 1.1
+        for (let i = 0; i < len; i++) d[i] /= peak * 1.05
       }
-      a.clap = b
+      a.clap2 = b
+      // 방 울림: 1.3초 동안 사라지는 잡음 응답
+      const rl = Math.floor(sr * 1.3), ir = ctx.createBuffer(2, rl, sr)
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < rl; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rl, 3.2) }
+      a.room = ir
     }
     const t = ctx.currentTime + start, D = Math.min(dur, 6.8)
-    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain()
-    src.buffer = a.clap; f.type = 'peaking'; f.frequency.value = 1800; f.gain.value = 4
+    const src = ctx.createBufferSource(), g = ctx.createGain(), dry = ctx.createGain(), wet = ctx.createGain(), rv = ctx.createConvolver()
+    src.buffer = a.clap2; rv.buffer = a.room
+    dry.gain.value = 0.85; wet.gain.value = 0.22
     g.gain.setValueAtTime(0.0001, t)
-    g.gain.exponentialRampToValueAtTime(0.5 * level, t + 0.35)
-    g.gain.setValueAtTime(0.5 * level, t + D * 0.55)
+    g.gain.exponentialRampToValueAtTime(0.55 * level, t + 0.3)
+    g.gain.setValueAtTime(0.55 * level, t + D * 0.6)
     g.gain.exponentialRampToValueAtTime(0.0001, t + D)
-    src.connect(f).connect(g).connect(out(ctx))
+    src.connect(g); g.connect(dry).connect(out(ctx)); g.connect(rv).connect(wet).connect(out(ctx))
     src.start(t, 0); src.stop(t + D + 0.05)
-    // 환호 '와~': 낮게 깔리는 사람 소리 느낌(모음처럼 걸러 낸 잡음)
-    noise(start + 0.1, D * 0.7, 0.05 * level, { freq: 650, q: 2.5, attack: 0.3 })
   },
   bigFanfare(start = 0) {                                                             // 1등·당첨: 금관 팡파르 + 심벌 + 박수
     const n = [[392, 0, 0.16], [523, 0.16, 0.16], [659, 0.32, 0.16], [784, 0.48, 0.9]]

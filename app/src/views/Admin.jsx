@@ -377,7 +377,8 @@ function HostCard({ view, admin, audios = [], onPreview, blind = false }) {
       if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
       break
     case 'bet':
-      say = '마지막 문제 전에 베팅 시간입니다! 폰에서 안 걸기, 반만 걸기, 올인 중에 고르세요. 맞히면 건 점수만큼 더 받고, 틀리면 건 점수만큼 잃습니다. 하위권은 올인 한 방이면 역전도 가능합니다!'
+      say = '마지막 문제 전에 베팅 시간입니다! 폰에서 안 걸기, 반만 걸기, 올인 중에 고르세요. 맞히면 건 점수만큼 더 받고, 틀리면 건 점수만큼 잃습니다. 마지막 문제라 난이도가 꽤 어려울 수 있어요. 신중하게 거세요! 하위권은 올인 한 방이면 역전도 가능합니다. 안 고르신 분은 안 거는 걸로 할게요!'
+      if (view.humans != null) extra.push([view.bets_humans >= view.humans ? '✅ 모두 골랐어요' : '⏳ 베팅 고르는 중', view.bets_humans >= view.humans ? `${view.humans}명 전원이 베팅을 골랐어요. 바로 아래 버튼으로 마지막 문제를 여세요!` : `${view.bets_humans ?? 0} / ${view.humans}명이 골랐어요. 다 안 골라도 아래 버튼을 누르면 안 고른 분은 '안 걸기'로 넘어가요.`])
       break
     case 'final':
       say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! 선물부터 보시죠. ${view.awards.length}등부터 한 명씩 이름이 열립니다. 1등은 두구두구!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과! 1등 ${top[0]?.name ?? '-'}님, 2등 ${top[1]?.name ?? '-'}님, 3등 ${top[2]?.name ?? '-'}님! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
