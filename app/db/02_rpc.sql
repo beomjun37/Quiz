@@ -6,7 +6,7 @@
 create or replace function hq_points(p_correct boolean, p_started timestamptz, p_at timestamptz, p_limit int)
 returns int language sql immutable set search_path = public as $$
   select case when not coalesce(p_correct, false) then 0
-    else round(500 + 500 * greatest(0, p_limit - extract(epoch from (p_at - p_started))) / p_limit)::int end
+    else round(500 + 500 * least(p_limit, greatest(0, p_limit - extract(epoch from (p_at - p_started)))) / p_limit)::int end
 $$;
 
 create or replace function hq_nopts(q hq_questions)
@@ -378,7 +378,13 @@ begin
         active = prev_active, last_gain = 0, last_bonus = '{}' where true;
       update hq_questions set answer = null, alt = '[]' where idx = s.qi and type in ('survey', 'minority', 'unique');
       delete from hq_reactions where qi = s.qi;
-      update hq_state set phase = 'q', q_started_at = now(), updated_at = now() where id = 1;  -- 다시 풀 수 있게 시간도 새로
+      -- 남은 시간부터 이어서 푼다(최소 10초 보장). 이미 낸 답은 그 시각을 같이 옮겨 점수가 그대로 유지된다
+      i := coalesce((select limit_sec from hq_questions where idx = s.qi), 15);
+      update hq_answers set at = least(now(), at + ((now() - least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0)))) - coalesce(s.q_started_at, now())))
+       where qi = s.qi and at <= coalesce(s.phase_at, now());
+      update hq_state set phase = 'q', song_wait = false, updated_at = now(),
+        q_started_at = now() - least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0)))
+      where id = 1;
     elsif s.phase = 'bet' then
       update hq_state set phase = case when s.qi < 0 then 'lobby' else 'answer' end, updated_at = now() where id = 1;
     elsif s.phase = 'final' then
