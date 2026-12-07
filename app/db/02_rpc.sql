@@ -61,7 +61,11 @@ begin
   k := coalesce(p_idx, s.qi);
   if not ((s.phase = 'q' and k = s.qi) or (s.phase = 'answer' and k = s.qi + 1)
           or (s.phase = 'lobby' and k = s.sound_test_idx and s.sound_test_at > now() - interval '30 seconds')) then return null; end if;
-  return to_jsonb((select data from hq_audio where idx = k));
+  -- 폰은 문제 시간 동안만 튼다: 긴 음원(정답 공개 중 후렴까지 빔에서 트는 곡)은 앞부분만 보낸다.
+  -- mp3 는 앞에서부터 잘라도 그대로 재생된다. base64 4글자 단위로 자른다(26만 자 ≈ 190KB, 32kbps 기준 약 48초).
+  return to_jsonb((select case when length(data) <= 260000 then data
+                               else left(data, position(',' in data) + ((260000 - position(',' in data)) / 4) * 4) end
+                   from hq_audio where idx = k));
 end $$;
 
 create or replace function hq_answer(p_player uuid, p_choice int)
