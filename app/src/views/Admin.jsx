@@ -11,6 +11,7 @@ import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
 import { bump, signal, useCountdown, useView } from '../lib/useView'
+import { serverNow } from '../lib/clock'
 import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
@@ -106,7 +107,7 @@ export default function Admin() {
   const base = location.href.split('#')[0]
 
   const undo = async () => {
-    const what = { q: '문제 열기를 취소할까요? 이 문제에 낸 답은 지워져요.', answer: '정답 공개를 취소할까요? 점수가 공개 전으로 돌아가요.', bet: '베팅 단계를 취소할까요?', final: '최종 순위를 닫고 정답 공개 화면으로 돌아갈까요?', draw: '추첨 화면을 닫을까요? (이미 뽑힌 사람은 그대로예요)', end: '마무리 화면을 닫고 추첨으로 돌아갈까요?' }[view.phase]
+    const what = { q: '이전으로 갈까요?\n이 문제 열기를 취소해요. 이 문제에 낸 답은 지워지고, 다시 열 수 있어요.', answer: '정답 공개 전으로 돌아갈까요?\n점수는 공개 전으로 돌아가고, 남은 시간부터 다시 풀어요. 이미 낸 답은 그대로예요.', bet: '베팅 단계를 취소할까요?', final: '최종 순위를 닫고 정답 공개 화면으로 돌아갈까요?', draw: '추첨 화면을 닫을까요? (이미 뽑힌 사람은 그대로예요)', prize: '경품 추첨 화면을 닫고 최종 순위로 돌아갈까요? (이미 뽑힌 사람은 그대로예요)', end: '마무리 화면을 닫고 추첨으로 돌아갈까요?' }[view.phase]
     if (await ask(what, { ok: '되돌리기' })) run('back', { from_phase: view.phase, from_qi: view.qi })
   }
   const openPreview = (list, idx, extra = {}) => setPreview({ list, idx, ...extra })
@@ -189,9 +190,11 @@ export default function Admin() {
           {!p.bot && <button className="kick" aria-label={`${p.name} 내보내기`} onClick={async () => (await ask(`'${p.name}' 님을 내보낼까요?\n점수와 답이 지워지고, 그 폰은 입장 화면으로 돌아가요.`, { ok: '내보내기', danger: true })) && run('kick', { name: p.name })}><Close size={14} /></button>}</div>)}
         {!view.players && <p className="lead" style={{ padding: '0 16px 14px', margin: 0 }}>아직 아무도 안 들어왔어요</p>}
       </details>
-      {next && view.phase !== 'draw' && <div className="host-dock">{view.phase === 'q' && view.song_wait
+      {next && view.phase !== 'draw' && <div className="host-dock">
+        {view.phase !== 'lobby' && <button className="dock-prev" disabled={busy} onClick={undo} aria-label="이전 단계로"><ChevronLeft size={22} />이전</button>}
+        {view.phase === 'q' && view.song_wait
         ? <button className="go big song-go" disabled={busy} onClick={() => run('song_go')}><Music size={22} />노래 시작 · 타이머 시작</button>
-        : <button className="go big" disabled={busy} onClick={() => run('next', { from_phase: view.phase, from_qi: view.qi })}>{next}<ChevronRight size={22} /></button>}</div>}
+        : <NextBtn view={view} busy={busy} label={next} onGo={() => run('next', { from_phase: view.phase, from_qi: view.qi })} />}</div>}
     </main>}
 
     {tab === 'questions' && <main className="tab-page">
@@ -320,6 +323,20 @@ export default function Admin() {
 }
 
 // 진행 탭이 아닐 때 위에 붙는 작은 막대: 남은 시간과 다음 버튼만
+// 다음 버튼: 정답 공개 뒤 중간 순위·코너 소개·2배 예고·본게임 시작 화면이 아직 남았으면 남은 초를 보여 주고, 누르면 한 번 더 묻는다
+function NextBtn({ view, busy, label, onGo }) {
+  const [, tick] = useState(0)
+  const sc = view.phase === 'answer' ? revealScenes(view) : []
+  const key = sc.find((k) => ['bridge', 'mid', 'corner', 'x2'].includes(k))
+  const left = key && view.phase_at ? Math.ceil(scenesTotalSec(sc) - (serverNow() - Date.parse(view.phase_at)) / 1000) : 0
+  useEffect(() => { if (left > 0) { const t = setTimeout(() => tick((x) => x + 1), 1000); return () => clearTimeout(t) } }, [left])
+  const what = { bridge: '본게임 시작 화면', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면' }[key]
+  return <button className={`go big ${left > 0 ? 'waiting' : ''}`} disabled={busy} onClick={async () => {
+    if (left > 0 && !(await ask(`아직 빔에 ${what}이 안 나왔어요(${left}초 남음).\n그래도 바로 넘어갈까요?`, { ok: '바로 넘어가기' }))) return
+    onGo()
+  }}>{left > 0 ? <span className="next-wait">{label}<small className="num">{what} 나오는 중 · {left}초</small></span> : label}<ChevronRight size={22} /></button>
+}
+
 function MiniBar({ view, next, phaseKo, busy, run, onOpen }) {
   const q = view.question
   const left = useCountdown(view.phase === 'q' ? (view.song_wait ? 'hold' : view.q_started_at) : null, q?.limit_sec ?? 15)

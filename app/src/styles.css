@@ -1033,7 +1033,7 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .hs-list:not(.all) { max-height: none; }
 .hs-step.now .hs-sense { font-size: 15px; color: var(--fg); }
 /* 진행 버튼: 화면 아래(탭 바 위)에 항상 고정 */
-.host-dock { grid-column: 1 / -1; position: sticky; bottom: 0; z-index: 7; margin: 0 -16px calc(-84px - env(safe-area-inset-bottom)); padding: 10px 16px calc(94px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--ink) 70%, transparent); }
+.host-dock { display: flex; gap: 8px; align-items: stretch; grid-column: 1 / -1; position: sticky; bottom: 0; z-index: 7; margin: 0 -16px calc(-84px - env(safe-area-inset-bottom)); padding: 10px 16px calc(94px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--ink) 70%, transparent); }
 .host-say.sub { background: var(--ink-2, rgb(255 255 255 / 0.04)); border-color: var(--line); }
 .host-say.sub p { font-size: 16px; } .host-say.sub b { display: block; color: var(--beer); font-size: 13px; margin-bottom: 2px; }
 .hs-sos-btn { width: calc(100% - 20px); margin: 0 10px 10px; padding: 10px; border-radius: 10px; background: var(--ink-3); color: var(--fg); font-weight: 700; font-size: 14px; }
@@ -1102,3 +1102,9 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .ss-chip.big { padding: 12px 20px; font-size: 18px; background: var(--beer); color: #1a1200; border: 0; box-shadow: 0 8px 30px rgb(255 181 71 / 0.35); animation: blink 1.6s ease-in-out infinite; }
 
 @media (max-width: 380px) { .score-chip { font-size: 19px; } .score-chip small { font-size: 13px; } .me-chip { font-size: 16px; } .statusbar { gap: 6px; } }
+
+/* 진행자 하단: 이전 · 다음 */
+.host-dock > .go { flex: 1; min-width: 0; }
+.dock-prev { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 14px 0 8px; border-radius: 16px; background: var(--ink-3); color: var(--fg); font-weight: 700; font-size: 16px; }
+.go.waiting { opacity: 0.75; }
+.next-wait { display: grid; text-align: left; line-height: 1.25; } .next-wait small { font-size: 13px; font-weight: 600; opacity: 0.85; }
