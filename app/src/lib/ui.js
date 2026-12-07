@@ -153,7 +153,7 @@ export function cornerInfo(c) {
   if (!c) return null
   const r = c.round ?? ''
   const [emoji, desc] = /몸풀기/.test(r) ? ['🔥', '가볍게 몸 풀어요 · 빨리 맞힐수록 높은 점수']
-    : /머리 쓰기/.test(r) ? ['🧠', '소수결·함정 추리, 머리 좀 써 볼까요?']
+    : /머리 쓰기/.test(r) ? ['🧠', '이번엔 머리를 좀 써야 해요!']
     : c.music ? ['🎵', '노래가 나와요! 폰 소리를 키워 주세요']
     : c.photo ? ['📸', '사진이 점점 드러나요 · 먼저 알아볼수록 고득점']
     : c.type === 'survey' ? ['🙋', '다수결! 가장 많은 사람이 고른 답이 정답']
