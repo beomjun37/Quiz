@@ -19,7 +19,7 @@ const PLAY_SEC = 20   // 문제가 열리면 시작 지점부터 20초
 export default function ScreenSong({ view }) {
   const [pin, setPin] = useState(() => { try { return sessionStorage.getItem(KEY) } catch { return null } })
   const [state, setState] = useState('')       // '' | 준비 중 | 준비 완료 | 재생 중
-  const box = useRef(null), yt = useRef(null), ytId = useRef(null), clip = useRef(null), stopT = useRef(null)
+  const box = useRef(null), yt = useRef(null), ytId = useRef(null), clip = useRef(null), stopT = useRef(null), live = useRef(null)
   const target = useRef(null)                  // { idx, kind: 'yt'|'clip', id, start, data }
   const [toast, setToast] = useState(null)
   // 음소거(왼쪽 아래 '소리 켬/끔')는 노래도 같이 끈다
@@ -79,7 +79,8 @@ export default function ScreenSong({ view }) {
   }, [pin, view.phase, view.qi, view.song_wait]) // eslint-disable-line
 
   // 정답 공개 등으로 문제가 끝나면 정지
-  useEffect(() => { if (view.phase !== 'q') stop() }, [view.phase]) // eslint-disable-line
+  // 올린 음원은 정답 공개 화면에서도 끝까지 이어서 튼다(후렴 떼창). 유튜브·다른 단계는 정지
+  useEffect(() => { if (view.phase !== 'q' && !(view.phase === 'answer' && live.current && !live.current.paused)) stop() }, [view.phase]) // eslint-disable-line
 
   async function prepareYT() {
     const t = target.current
@@ -106,7 +107,9 @@ export default function ScreenSong({ view }) {
   function play() {
     const t = target.current
     clearTimeout(stopT.current)
-    if (t?.kind === 'clip' && clip.current) { clip.current.muted = !on; clip.current.currentTime = 0; clip.current.play().catch(() => {}) }
+    if (live.current && live.current !== clip.current) live.current.pause()   // 앞 곡이 정답 공개 중에 아직 나오고 있으면 끈다
+    live.current = null
+    if (t?.kind === 'clip' && clip.current) { clip.current.muted = !on; clip.current.currentTime = 0; clip.current.play().catch(() => {}); live.current = clip.current }
     else if (t?.kind === 'yt' && yt.current) { stateRef.current = '재생 중'; if (on) yt.current.unMute(); yt.current.setVolume(100); yt.current.seekTo(t.start, true); yt.current.playVideo() }
     else return
     setState('재생 중')
@@ -117,7 +120,7 @@ export default function ScreenSong({ view }) {
   function stop() {
     clearTimeout(stopT.current)
     try { yt.current?.pauseVideo() } catch { /* noop */ }
-    clip.current?.pause()
+    clip.current?.pause(); live.current?.pause(); live.current = null
     if (stateRef.current === '재생 중') { stateRef.current = ''; setState(target.current ? '준비 완료' : '') }
   }
   const stateRef = useRef(state); if (state !== '재생 중' && state !== '준비 중') stateRef.current = stateRef.current === '정리' ? '정리' : state
