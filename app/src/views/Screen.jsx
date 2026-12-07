@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
+import { BetTag } from '../lib/bettag'
 import ScreenSong from './ScreenSong'
 import { DEMO } from '../lib/demo'
 import PrizeStage, { AwardStage } from './Prize'
@@ -114,8 +115,8 @@ function Board({ rows, limit = 10, motion = null }) {
     const d = p.prev_rank ? p.prev_rank - p.rank : 0
     return <div key={p.name} className={`row ${p.rank === 1 ? 'first' : ''} ${motion && m.moved && d > 0 ? 'rise-up' : ''}`} style={motion ? { ...m.style(p), animation: 'none' } : { animationDelay: `${i * 40}ms` }}>
       <span className="rk num">{p.rank}</span>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
-      <span className="gain num">{p.gain > 0 ? `+${fmt(p.gain)}` : ''}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
+      <span className={`gain num ${p.gain < 0 ? 'neg' : ''}`}>{p.gain > 0 ? `+${fmt(p.gain)}` : p.gain < 0 ? fmt(p.gain) : ''}</span>
       <span className="sc num">{motion ? <CountUp from={p.score - (p.gain ?? 0)} to={p.score} /> : fmt(p.score)}</span>
     </div>
   })}</div>
@@ -309,8 +310,8 @@ function TotalSwap({ view }) {
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 280) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
-        <span className="gain num">{r.phase === 'after' && p.gain > 0 ? `+${fmt(p.gain)}` : ''}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <span className={`gain num ${p.gain < 0 ? 'neg' : ''}`}>{r.phase === 'after' && p.gain ? `${p.gain > 0 ? '+' : ''}${fmt(p.gain)}` : ''}</span>
         <span className="sc num">{r.score}</span>
       </div>} />
   </>
