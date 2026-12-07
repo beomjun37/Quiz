@@ -210,7 +210,7 @@ function QBoard({ view }) {
     </div>)}
     {revealed && <>
       {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답</div>}
-      {q.practice && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />연습이라 점수는 그대로예요. 이제 진짜 시작!</div>}
+      {q.practice && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />{view.practice_done ? '연습 끝! 이제 진짜 시작해요' : '연습이라 점수는 그대로예요. 연습 한 문제 더!'}</div>}
       {q.note && <div className="screen-note"><MessageCircle size={36} color="var(--beer)" />{q.note}</div>}
     </>}
     </div>
