@@ -110,7 +110,9 @@ export default function ScreenSong({ view }) {
     else if (t?.kind === 'yt' && yt.current) { stateRef.current = '재생 중'; if (on) yt.current.unMute(); yt.current.setVolume(100); yt.current.seekTo(t.start, true); yt.current.playVideo() }
     else return
     setState('재생 중')
-    stopT.current = setTimeout(stop, PLAY_SEC * 1000)
+    // 올린 음원은 그 길이만큼(후렴을 길게 자른 곡도 끝까지), 유튜브는 20초
+    const d = t.kind === 'clip' && Number.isFinite(clip.current?.duration) ? clip.current.duration : PLAY_SEC
+    stopT.current = setTimeout(stop, d * 1000 + 300)
   }
   function stop() {
     clearTimeout(stopT.current)
