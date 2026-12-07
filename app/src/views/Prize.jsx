@@ -8,6 +8,7 @@ import { GiftImg } from '../lib/gift'
 //   0 ~ MIX초: 추첨통 속 이름 공이 빠르게 섞인다
 //   그다음 EACH초마다 공이 하나씩 굴러 나와 당첨자 이름이 크게 공개
 const MIX = 3200, EACH = 2600
+export const prizeEndMs = (n) => MIX + Math.max(n - 1, 0) * EACH + 1200   // 당첨자 n명 공개가 다 끝나는 시각(추첨 순간부터)
 const COLORS = ['#ffb547', '#4c8dff', '#ff5a5f', '#3ddc97', '#c084fc', '#f472b6', '#22d3ee', '#facc15']
 const short = (n) => (n.length > 5 ? `${n.slice(0, 5)}…` : n)
 
@@ -96,46 +97,72 @@ export default function PrizeStage({ view, phone = false }) {
   </div>
 }
 
-// 퀴즈 시상(1~N등 + 선물). 선물이 먼저 보이고, N등부터 1등까지 이름이 하나씩 공개된다.
+// 퀴즈 시상(1~N등 + 선물). N등부터 1등까지 한 명씩: 선물 사진을 크게 띄우고(클로즈업) 잠시 뒤 아래에 받는 사람 이름이 뜬다.
+// 1등은 선물을 띄운 채 두구두구로 뜸을 들인다. 다 끝나면 전체 수상자 목록.
 // 최종 순위 단계에 들어간 시각(phase_at) 기준이라 빔·모든 폰이 같은 박자로 움직인다.
 export const AW_BRIDGE = 4000                                   // 시작 브릿지 '퀴즈 시상'
-export const AW_INTRO = AW_BRIDGE + 1800, AW_EACH = 2600, AW_LAST = 5000   // 2등 공개 뒤 1등까지 크게 뜸 들인다(두구두구)
-export const awardRevealAt = (n, i) => AW_INTRO + (n - 1 - i) * AW_EACH + (i === 0 ? AW_LAST : 0)   // i: 0=1등
+export const AW_INTRO = AW_BRIDGE + 1000, AW_STEP = 6500, AW_NAME = 2400, AW_DRUM = 5500, AW_SUMMARY = 5500
+const awStart = (n, i) => AW_INTRO + (n - 1 - Math.max(i, 1)) * AW_STEP + (i === 0 ? AW_STEP : 0)     // i: 0=1등. 선물이 뜨는 시각
+export const awardRevealAt = (n, i) => awStart(n, i) + (i === 0 ? AW_DRUM : AW_NAME)                  // 이름이 뜨는 시각
+export const awardsEndAt = (n) => awardRevealAt(n, 0) + AW_SUMMARY                                     // 전체 목록으로 바뀌는 시각
 export function AwardStage({ view, phone = false }) {
   const awards = view.awards ?? []
+  const n = awards.length
   const start = Date.parse(view.phase_at)
   const el = usePrizeClock(view.phase_at)
-  const last = useRef(-1)
-  const opened = Array.from({ length: awards.length }, (_, i) => el >= awardRevealAt(awards.length, i))
+  const opened = Array.from({ length: n }, (_, i) => el >= awardRevealAt(n, i))
   const cnt = opened.filter(Boolean).length
-  // 소리(빔): 한 명 공개마다 뿅·띵, 2등 뒤 두구두구, 1등에 팡파르+박수 / 폰: 내 이름이 나올 때만
+  let spot = -1                                       // 지금 클로즈업 중인 등수(0=1등)
+  for (let i = n - 1; i >= 0; i--) if (el >= awStart(n, i)) spot = i
+  const summary = el >= awardsEndAt(n)
+  // 소리(빔): 선물이 뜰 때 휙, 이름이 뜰 때 뿅·띵·박수, 1등 선물이 뜨면 두구두구, 1등 이름에 팡! / 폰: 내 이름이 나올 때만
+  const lastCnt = useRef(-1), lastSpot = useRef(-2)
   useEffect(() => {
-    if (last.current >= 0 && cnt > last.current) {
-      const i = awards.length - cnt, p = view.ranking?.[i]
+    if (lastCnt.current >= 0 && cnt > lastCnt.current) {
+      const i = n - cnt, p = view.ranking?.[i]
       if (phone) { if (p?.is_me) fx.fanfare() }
       else if (i === 0) { fx.boom(); fx.bigFanfare(0.15) }
-      else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7); if (i === 1) fx.epicRoll((AW_EACH + AW_LAST) / 1000 - 1.6, 1.6) }
+      else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7) }
     }
-    last.current = cnt
+    lastCnt.current = cnt
   }, [cnt]) // eslint-disable-line
-  const mine = (view.ranking ?? []).findIndex((p, i) => i < awards.length && p.is_me)
-  const drum = !opened[0] && opened[1]   // 2등까지 나오고 1등 직전
+  useEffect(() => {
+    if (!phone && lastSpot.current !== -2 && spot !== lastSpot.current && spot >= 0) { fx.swoosh(); if (spot === 0) fx.epicRoll(AW_DRUM / 1000 - 0.3, 0.3) }
+    lastSpot.current = spot
+  }, [spot]) // eslint-disable-line
+  const mine = (view.ranking ?? []).findIndex((p, i) => i < n && p.is_me)
   if (!Number.isFinite(start)) return null
-  if (el >= 0 && el < AW_BRIDGE) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${awards.length}명을 발표합니다!`} />
+  if (el >= 0 && el < AW_BRIDGE) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${n}명을 발표합니다!`} />
+  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}앞으로 나와 주세요</span></div>
+
+  if (!summary && spot >= 0) {
+    const p = view.ranking?.[spot], on = opened[spot]
+    return <div className={`award-stage spot ${phone ? 'phone' : ''}`}>
+      {opened[0] && <Confetti key="c" />}
+      <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
+      <div key={spot} className={`aw-spot r${spot + 1} ${on ? 'on' : ''} ${on && p?.is_me ? 'me' : ''}`}>
+        <span className="aws-rank num">{spot + 1}<small>등</small></span>
+        <div className="aws-photo">{view.awards_img?.[spot] ? <GiftImg k={`a:${spot + 1}`} ver={view.awards_img[spot]} className="aws-img" alt={awards[spot]} /> : <Gift size={phone ? 90 : 200} />}</div>
+        <span className="aws-gift">{awards[spot] || `${spot + 1}등 선물`}</span>
+        <span className={`aws-name ${on ? 'on' : spot === 0 ? 'rolling' : ''}`}>{on ? <>{p?.name ?? '—'}{!phone && p && <small className="num">{p.score.toLocaleString('ko-KR')}점</small>}</> : spot === 0 ? '두구두구…' : '과연 누구?'}</span>
+      </div>
+      {myBox}
+    </div>
+  }
   return <div className={`award-stage ${phone ? 'phone' : ''}`}>
     {opened[0] && <Confetti key="c" />}
     <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
     <div className="aw-list">{awards.map((gift, i) => {
       const p = view.ranking?.[i], on = opened[i]
-      return <div key={i} className={`aw-row r${i + 1} ${on ? 'on' : ''} ${i === 0 && drum ? 'drum' : ''} ${on && p?.is_me ? 'me' : ''}`}>
+      return <div key={i} className={`aw-row r${i + 1} ${on ? 'on' : ''} ${on && p?.is_me ? 'me' : ''}`}>
         <span className="aw-rank num">{i + 1}<small>등</small></span>
         <span className="aw-gift">{view.awards_img?.[i] ? <GiftImg k={`a:${i + 1}`} ver={view.awards_img[i]} className="aw-img" alt={gift} /> : <Gift size={phone ? 15 : 22} />}{gift}</span>
-        <span className="aw-name">{on ? (p?.name ?? '—') : i === 0 && drum ? '두구두구…' : '?'}</span>
+        <span className="aw-name">{on ? (p?.name ?? '—') : '?'}</span>
         {!phone && <span className="aw-score num">{on && p ? `${p.score.toLocaleString('ko-KR')}점` : ''}</span>}
       </div>
     })}</div>
-    {phone && mine >= 0 && opened[mine] && <div className="aw-mine">{view.awards_img?.[mine] && <GiftImg k={`a:${mine + 1}`} ver={view.awards_img[mine]} className="aw-mine-img" alt={awards[mine]} />}<b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}앞으로 나와 주세요</span></div>}
-    {phone && mine < 0 && cnt === awards.length && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
-    {!phone && cnt === awards.length && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
+    {myBox}
+    {phone && mine < 0 && cnt === n && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
+    {!phone && cnt === n && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
   </div>
 }

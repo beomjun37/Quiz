@@ -1108,3 +1108,31 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .dock-prev { flex: none; display: flex; align-items: center; gap: 2px; padding: 0 14px 0 8px; border-radius: 16px; background: var(--ink-3); color: var(--fg); font-weight: 700; font-size: 16px; }
 .go.waiting { opacity: 0.75; }
 .next-wait { display: grid; text-align: left; line-height: 1.25; } .next-wait small { font-size: 13px; font-weight: 600; opacity: 0.85; }
+
+/* 올인 베팅 태그 */
+.bet-tag { display: inline-block; font-style: normal; font-weight: 800; font-size: 0.62em; padding: 0.15em 0.55em; border-radius: 999px; vertical-align: 0.18em; margin-left: 0.2em; white-space: nowrap; }
+.bet-tag.all { background: var(--x, #ff5a5f); color: #fff; }
+.bet-tag.half { background: var(--beer); color: #1a1200; }
+.bet-tag.none { background: rgb(255 255 255 / 0.14); color: var(--mute); }
+.gain.neg, small.neg { color: var(--x, #ff5a5f) !important; }
+
+/* 퀴즈 시상: 선물 클로즈업 + 아래에 받는 사람 */
+.aw-spot { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; flex: 1; justify-content: center; width: 100%; animation: podIn 0.6s var(--ease) both; }
+.aws-rank { font-weight: 900; font-size: clamp(44px, 8vh, 96px); line-height: 1; color: var(--fg); } .aws-rank small { font-size: 0.5em; margin-left: 4px; }
+.aw-spot.r1 .aws-rank { color: var(--beer); text-shadow: 0 0 40px rgb(255 181 71 / 0.5); }
+.aws-photo { width: min(46vh, 80vw); aspect-ratio: 1; border-radius: 28px; overflow: hidden; display: grid; place-items: center; background: var(--ink-2); color: var(--beer); box-shadow: 0 20px 60px rgb(0 0 0 / 0.45); animation: awZoom 6s ease-out both; }
+.aw-spot.r1 .aws-photo { border: 3px solid var(--beer); box-shadow: 0 0 80px rgb(255 181 71 / 0.35); }
+.aws-img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes awZoom { from { transform: scale(0.82); opacity: 0; } 12% { opacity: 1; } to { transform: scale(1.04); opacity: 1; } }
+.aws-gift { font-weight: 800; color: var(--beer); font-size: clamp(22px, 3.6vh, 44px); text-align: center; }
+.aws-name { font-weight: 900; font-size: clamp(36px, 7vh, 88px); color: var(--mute); display: flex; align-items: baseline; gap: 0.4em; min-height: 1.2em; }
+.aws-name small { font-size: 0.4em; color: var(--mute); font-weight: 700; }
+.aws-name.on { color: #fff; animation: pop 0.6s var(--ease); }
+.aw-spot.r1 .aws-name.on { color: var(--beer); }
+.aws-name.rolling { color: var(--fg); animation: blink 0.6s ease-in-out infinite; }
+.aw-spot.me .aws-name.on { color: var(--soju); }
+.award-stage.phone .aw-spot { gap: 10px; }
+.award-stage.phone .aws-rank { font-size: 40px; }
+.award-stage.phone .aws-photo { width: min(62vw, 260px); border-radius: 20px; }
+.award-stage.phone .aws-gift { font-size: 18px; }
+.award-stage.phone .aws-name { font-size: 30px; }

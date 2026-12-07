@@ -12,6 +12,7 @@ import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
 import { bump, signal, useCountdown, useView } from '../lib/useView'
 import { serverNow } from '../lib/clock'
+import { awardsEndAt, prizeEndMs } from './Prize'
 import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
@@ -101,7 +102,7 @@ export default function Admin() {
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : 'Q1 문제 열기',
     answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_corner ? `'${view.next_corner.round}' 코너 첫 문제 열기` : view.next_x2 ? '⚡ 점수 2배 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
-    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: '추첨 끝 · 마무리 화면으로',
+    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: !view.prize ? '마무리 화면으로' : !view.prize.drawn_at ? `🎁 ${view.prize.name} 추첨!` : view.prize.next_name ? `다음 경품: ${view.prize.next_name}` : '추첨 끝 · 마무리 화면으로',
   }[view.phase]
   const phaseKo = { prize: '경품 추첨', lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
   const base = location.href.split('#')[0]
@@ -327,12 +328,15 @@ export default function Admin() {
 function NextBtn({ view, busy, label, onGo }) {
   const [, tick] = useState(0)
   const sc = view.phase === 'answer' ? revealScenes(view) : []
-  const key = sc.find((k) => ['bridge', 'mid', 'corner', 'x2'].includes(k))
-  const left = key && view.phase_at ? Math.ceil(scenesTotalSec(sc) - (serverNow() - Date.parse(view.phase_at)) / 1000) : 0
+  const since = (t) => (serverNow() - Date.parse(t)) / 1000
+  let key = sc.find((k) => ['bridge', 'mid', 'corner', 'x2'].includes(k)), left = 0
+  if (key && view.phase_at) left = Math.ceil(scenesTotalSec(sc) - since(view.phase_at))
+  else if (view.phase === 'final' && view.awards?.length && view.phase_at) { key = 'award'; left = Math.ceil(awardsEndAt(view.awards.length) / 1000 - since(view.phase_at)) }
+  else if (view.phase === 'prize' && view.prize?.drawn_at) { key = 'prize'; left = Math.ceil(prizeEndMs(view.prize.cnt) / 1000 - since(view.prize.drawn_at)) }
   useEffect(() => { if (left > 0) { const t = setTimeout(() => tick((x) => x + 1), 1000); return () => clearTimeout(t) } }, [left])
-  const what = { bridge: '본게임 시작 화면', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면' }[key]
+  const what = { bridge: '본게임 시작 화면', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면', award: '시상 발표', prize: '당첨자 발표' }[key]
   return <button className={`go big ${left > 0 ? 'waiting' : ''}`} disabled={busy} onClick={async () => {
-    if (left > 0 && !(await ask(`아직 빔에 ${what}이 안 나왔어요(${left}초 남음).\n그래도 바로 넘어갈까요?`, { ok: '바로 넘어가기' }))) return
+    if (left > 0 && !(await ask(`아직 빔에서 ${what} 진행 중이에요(${left}초 남음).\n그래도 바로 넘어갈까요?`, { ok: '바로 넘어가기' }))) return
     onGo()
   }}>{left > 0 ? <span className="next-wait">{label}<small className="num">{what} 나오는 중 · {left}초</small></span> : label}<ChevronRight size={22} /></button>
 }
@@ -1129,7 +1133,7 @@ function AwardsEditor({ admin, view }) {
 
 // 경품 추첨(로또식)
 //  - 정하기(setup): 경품 이름·인원을 바로 고친다(자동 저장). 행사가 끝나도 목록은 남아서 다음엔 고치기만.
-//  - 진행(prize 단계): 위에서부터 '추첨!' → 자리에 없으면 '다시 뽑기'
+//  - 진행(prize 단계): 아래 큰 버튼 한 번에 한 단계(무대에 올리기 → 추첨 → 다음 경품) · 자리에 없으면 '다시 뽑기'
 //  - 추첨 대상: 입장한 사람 전원 − 퀴즈 시상자(설정한 시상 등수만큼) − 이미 당첨된 사람
 function PrizePanel({ admin, view, setup = false }) {
   const [list, setList] = useState([])
@@ -1145,13 +1149,13 @@ function PrizePanel({ admin, view, setup = false }) {
   }
   const rule = `입장한 사람 전원${excl ? ` · 퀴즈 시상 ${excl}명 제외` : ''} · 한 사람은 한 번만`
   if (!setup) return <div className="prize-panel">
-    <p className="group-label">🎁 랜덤 경품 추첨 <small>{rule}</small></p>
+    <p className="group-label">🎁 랜덤 경품 추첨 <small>아래 버튼으로 하나씩 · {rule}</small></p>
     <div className="group">
       {list.map((p) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
         <div className="pz-main"><b>{p.name}</b> <small className="num">{p.cnt}명</small>
           {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
         <div className="pz-btns">
-          {!p.drawn ? <button className="go" onClick={() => draw(p)}>추첨!</button> : <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
+          {!p.drawn ? <small className="pz-win">{cur === p.id ? '지금 차례' : '대기'}</small> : <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
         </div>
       </div>)}
     </div>

@@ -491,16 +491,22 @@ begin
     -- 개인 순위 TOP 10. prev_rank 로 순위 변동 화살표를 그린다.
     -- 이번 문제에서 점수를 가장 많이 얻은 5명(정답 공개 때만)
     'round_top', case when s.phase = 'answer' then (select coalesce(jsonb_agg(x order by x.gain desc, x.created_at), '[]') from (
-        select name, last_gain as gain, created_at, id = p_player as is_me from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
+        select name, last_gain as gain, created_at, id = p_player as is_me,
+               case when coalesce(q.is_bet, false) then (select pct from hq_bets b where b.player_id = hq_players.id) end as bet
+          from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
     'ranking', (select coalesce(jsonb_agg(x order by x.rank, x.created_at), '[]') from (
         select name, score, last_gain as gain, prev_rank, streak, created_at, id = p_player as is_me,
-               rank() over (order by score desc)::int as rank
+               rank() over (order by score desc)::int as rank,
+               -- 올인 베팅 문제 동안: 이 사람이 건 비율(100 올인 / 50 반만 / 0 안 걸기)
+               case when s.phase = 'bet' or (s.phase in ('q', 'answer') and coalesce(q.is_bet, false))
+                    then (select pct from hq_bets b where b.player_id = hq_players.id) end as bet
         from hq_players where active order by score desc, created_at limit 10) x),
     'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'is_me', id = p_player)), '[]') from hq_players where id = any(select unnest(winner_ids) from hq_draw where id = 1)),
     'lucky_all', case when s.phase in ('draw','end') then (select coalesce(jsonb_agg(name order by name), '[]') from hq_players where won) end,
     'prize', case when s.phase = 'prize' then (select jsonb_build_object('id', pz.id, 'name', pz.name, 'cnt', pz.cnt, 'drawn_at', pz.drawn_at,
         'img', (select ver from hq_gift_img where key = 'p:' || pz.id),
         'idx', (select count(*) from hq_prizes x where (x.ord, x.id) <= (pz.ord, pz.id)), 'total', (select count(*) from hq_prizes),
+        'next_name', (select name from hq_prizes x where x.drawn_at is null and x.id <> pz.id order by ord, id limit 1),
         'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
         'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
@@ -574,7 +580,14 @@ begin
         update hq_state set phase = 'end', updated_at = now() where id = 1;
       end if;
     elsif s.phase = 'prize' then
-      update hq_state set phase = 'end', updated_at = now() where id = 1;
+      -- 버튼 한 번에 한 단계씩: 지금 경품이 아직이면 추첨 → 다 뽑혔으면 다음 경품을 무대에 → 남은 게 없으면 마무리
+      if exists (select 1 from hq_prizes where id = s.prize_id and drawn_at is null) then
+        perform hq_admin(p_pin, 'prize_draw', jsonb_build_object('id', s.prize_id));
+      elsif exists (select 1 from hq_prizes where drawn_at is null) then
+        update hq_state set prize_id = (select id from hq_prizes where drawn_at is null order by ord, id limit 1), updated_at = now() where id = 1;
+      else
+        update hq_state set phase = 'end', updated_at = now() where id = 1;
+      end if;
     elsif s.phase = 'draw' then
       update hq_state set phase = 'end', updated_at = now() where id = 1;
     end if;
