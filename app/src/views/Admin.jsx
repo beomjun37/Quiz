@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Volume2, ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, X as Close } from 'lucide-react'
+import { Volume2, ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, Search, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
@@ -1061,13 +1061,16 @@ function FlowExtras({ admin, view, setMsg, open: open0 = false }) {
       {(view.use_awards || view.use_prize) && <button type="button" className="row-btn" onClick={() => setOpen((o) => !o)}><SlidersHorizontal size={20} />
         <span>선물 · 경품 정하기<small>등수별 선물, 경품 이름과 인원</small></span><ChevronRight size={18} style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }} /></button>}
     </div>
+    {open && <p className="host-hint gift-howto">📷 사진 넣기: <Search size={13} /> 누르기 → 사진 길게 눌러 저장 → <ImagePlus size={13} /> 눌러 앨범에서 고르기</p>}
     {open && view.use_awards && <AwardsEditor admin={admin} view={view} />}
     {open && view.use_prize && <PrizePanel admin={admin} view={view} setup />}
   </>
 }
 
 // 선물·경품 사진 칸: 누르면 사진 고르기, 있으면 작은 × 로 지우기
-function GiftPick({ admin, k, ver, onDone }) {
+// 🔍 는 네이버 이미지 검색을 새 탭으로 연다 → 사진을 길게 눌러 저장 → 사진 칸을 눌러 앨범에서 고른다(폰에서 그대로 됨)
+const giftSearchUrl = (name) => `https://m.search.naver.com/search.naver?where=image&query=${encodeURIComponent(name.replace(/^\s*\d+등\s*[·:-]?\s*/, '').trim())}`
+function GiftPick({ admin, k, ver, onDone, name = '' }) {
   const src = useGiftImg(k, ver)
   const [busy, setBusy] = useState(false)
   async function pick(file) {
@@ -1076,6 +1079,7 @@ function GiftPick({ admin, k, ver, onDone }) {
     try { await admin('gift_img', { key: k, data: await shrinkGift(file) }); onDone?.() } catch { /* 메시지 표시됨 */ } finally { setBusy(false) }
   }
   return <span className="gift-pick-wrap">
+    {name.trim() && <a className="gift-search" href={giftSearchUrl(name)} target="_blank" rel="noreferrer" aria-label={`${name} 사진 검색`}><Search size={16} /></a>}
     <label className="gift-pick" aria-label="선물 사진 고르기">{src ? <img src={src} alt="" /> : busy ? '…' : <ImagePlus size={18} />}
       <input type="file" accept="image/*" onChange={(e) => pick(e.target.files?.[0])} /></label>
     {src && <button type="button" className="gift-del" aria-label="사진 지우기" onClick={() => admin('gift_img', { key: k }).then(() => onDone?.()).catch(() => {})}><Close size={12} /></button>}
@@ -1095,7 +1099,7 @@ function AwardsEditor({ admin, view }) {
       {list.map((g, i) => <div key={i} className="aw-edit-row"><b className="num">{i + 1}등</b>
         <input value={g} maxLength={30} placeholder="선물 이름 (비워도 돼요)" aria-label={`${i + 1}등 선물`}
           onChange={(e) => setList((l) => l.map((x, k) => (k === i ? e.target.value : x)))} onBlur={() => save(list)} />
-        <GiftPick admin={admin} k={`a:${i + 1}`} ver={view.awards_img?.[i]} /></div>)}
+        <GiftPick admin={admin} k={`a:${i + 1}`} ver={view.awards_img?.[i]} name={g} /></div>)}
       <div className="aw-edit-foot">
         <span className="lead" style={{ fontSize: 15, margin: 0 }}>시상 인원</span>
         <div className="stepper sm"><button type="button" aria-label="시상 인원 줄이기" disabled={list.length <= 1} onClick={() => resize(list.length - 1)}>−</button>
@@ -1139,7 +1143,7 @@ function PrizePanel({ admin, view, setup = false }) {
     <p className="group-label">🎁 랜덤 경품 <small>이름·사진·인원 · 모두 {people}명 · 위에서부터 차례로 추첨</small></p>
     <div className="group pz-edit">
       {list.map((p) => <div key={p.id} className="pz-edit-row">
-        <GiftPick admin={admin} k={`p:${p.id}`} ver={p.img} onDone={load} />
+        <GiftPick admin={admin} k={`p:${p.id}`} ver={p.img} onDone={load} name={p.name} />
         <input defaultValue={p.name} maxLength={30} disabled={p.drawn} aria-label="경품 이름" onBlur={(e) => e.target.value.trim() && e.target.value !== p.name && save(p, { name: e.target.value })} />
         <div className="stepper sm"><button type="button" disabled={p.drawn || p.cnt <= 1} aria-label="인원 줄이기" onClick={() => save(p, { cnt: p.cnt - 1 })}>−</button>
           <b className="num">{p.cnt}명</b><button type="button" disabled={p.drawn || p.cnt >= 20} aria-label="인원 늘리기" onClick={() => save(p, { cnt: p.cnt + 1 })}>+</button></div>

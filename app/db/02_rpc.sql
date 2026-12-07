@@ -837,7 +837,8 @@ begin
       (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_images),
       (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_audio),
       coalesce(s.end_credits, ''), s.awards,
-      (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'cnt', cnt) order by ord, id), '[]') from hq_prizes), now())
+      (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'cnt', p.cnt, 'img', g.data) order by p.ord, p.id), '[]')
+         from hq_prizes p left join hq_gift_img g on g.key = 'p:' || p.id), now())
     on conflict (name) do update set qs = excluded.qs, imgs = excluded.imgs, auds = excluded.auds, credits = excluded.credits,
       awards = excluded.awards, prizes = excluded.prizes, created_at = now();
     return jsonb_build_object('ok', true, 'n', (select count(*) from hq_questions));
@@ -856,10 +857,19 @@ begin
       update hq_state set awards = (select awards from hq_saved_sets where name = p_arg->>'name') where id = 1;
     end if;
     if (select prizes from hq_saved_sets where name = p_arg->>'name') is not null then
-      delete from hq_gift_img where key like 'p:%';
-      delete from hq_prizes where true;
-      insert into hq_prizes (ord, name, cnt) select (o - 1)::int, left(e->>'name', 30), least(greatest(coalesce((e->>'cnt')::int, 1), 1), 20)
-        from hq_saved_sets, jsonb_array_elements(prizes) with ordinality t(e, o) where name = p_arg->>'name';
+      declare old_img jsonb;   -- 지금 경품 사진(이름별). 세트에 사진이 없으면 같은 이름 경품의 사진을 그대로 쓴다
+      begin
+        select coalesce(jsonb_object_agg(p.name, g.data), '{}') into old_img from hq_prizes p join hq_gift_img g on g.key = 'p:' || p.id;
+        delete from hq_gift_img where key like 'p:%';
+        delete from hq_prizes where true;
+        insert into hq_prizes (ord, name, cnt) select (o - 1)::int, left(e->>'name', 30), least(greatest(coalesce((e->>'cnt')::int, 1), 1), 20)
+          from hq_saved_sets, jsonb_array_elements(prizes) with ordinality t(e, o) where name = p_arg->>'name';
+        insert into hq_gift_img (key, data, ver)
+          select 'p:' || p.id, coalesce(e->>'img', old_img->>p.name), (extract(epoch from now()) * 1000)::bigint
+            from hq_saved_sets ss, jsonb_array_elements(ss.prizes) with ordinality t(e, o)
+            join hq_prizes p on p.ord = o - 1
+           where ss.name = p_arg->>'name' and coalesce(e->>'img', old_img->>p.name) is not null;
+      end;
       update hq_players set won = false where true;
     end if;
     return jsonb_build_object('ok', true, 'total', (select count(*) from hq_questions));
