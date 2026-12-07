@@ -488,7 +488,7 @@ function Result({ view, me }) {
       : <div className={`verdict compact ${none ? 'none' : ok ? 'ok' : 'no'}`}>
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
           {q.answer != null && <div className="answer-pill"><Check size={20} /><span className="ap-label">{q.type === 'unique' ? '승리 숫자' : '정답'}</span> <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}
-          {q.practice && <p className="verdict-sub">연습이라 점수는 그대로예요. 진짜 게임은 곧 시작!</p>}
+          {q.practice && <p className="verdict-sub">{view.practice_done ? '연습 끝! 이제 진짜 게임이 시작돼요' : '연습이라 점수는 그대로예요. 연습 한 문제 더 있어요'}</p>}
           {q.type === 'unique' && !none && <p className="verdict-sub">내 숫자: {me.answer}{ok ? ' · 혼자 고른 가장 작은 숫자!' : (view.near?.dup ?? []).some((d) => d.v === me.answer) ? ' · 다른 사람과 겹쳤어요' : ''}</p>}
           {num && q.type !== 'unique' && !none && <p className="verdict-sub">내 답: {numLabel(q, me.answer)} ({q.type === 'stop' ? `${(Math.abs(me.answer - q.answer) / 1000).toFixed(2)}초` : Math.abs(me.answer - q.answer).toLocaleString('ko-KR')} 차이){ok ? ' · 가장 가까웠어요!' : ''}</p>}
           {!num && !ok && !none && q.answer != null && <p className="verdict-sub">내 답: {options(q)[me.answer][0]}</p>}
