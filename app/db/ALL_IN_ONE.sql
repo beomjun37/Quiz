@@ -222,6 +222,9 @@ alter table hq_bank_audio enable row level security;
 create table if not exists hq_saved_sets (name text primary key, qs jsonb not null, imgs jsonb not null default '[]', auds jsonb not null default '[]',
   credits text not null default '', created_at timestamptz not null default now());
 alter table hq_saved_sets enable row level security;
+-- 세트에 퀴즈 시상(등수별 선물)·럭키드로우 경품도 같이 저장. null 이면 불러올 때 지금 값 그대로 둔다
+alter table hq_saved_sets add column if not exists awards jsonb;
+alter table hq_saved_sets add column if not exists prizes jsonb;
 
 -- 노래 문제: 진행자가 '노래 재생'을 누르기 전(타이머 멈춤)
 alter table hq_state add column if not exists song_wait boolean not null default false;
@@ -1068,12 +1071,14 @@ begin
   elsif p_action = 'set_save' then                  -- 지금 세트를 이름 붙여 저장(같은 이름이면 덮어쓰기). {"name":"2026 4Q 송년회"}
     if coalesce(trim(p_arg->>'name'), '') = '' then raise exception 'BAD_NAME'; end if;
     if not exists (select 1 from hq_questions) then raise exception 'EMPTY_SET'; end if;
-    insert into hq_saved_sets (name, qs, imgs, auds, credits, created_at) values (trim(p_arg->>'name'),
+    insert into hq_saved_sets (name, qs, imgs, auds, credits, awards, prizes, created_at) values (trim(p_arg->>'name'),
       (select jsonb_agg(to_jsonb(x) order by x.idx) from hq_questions x),
       (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_images),
       (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_audio),
-      coalesce(s.end_credits, ''), now())
-    on conflict (name) do update set qs = excluded.qs, imgs = excluded.imgs, auds = excluded.auds, credits = excluded.credits, created_at = now();
+      coalesce(s.end_credits, ''), s.awards,
+      (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'cnt', cnt) order by ord, id), '[]') from hq_prizes), now())
+    on conflict (name) do update set qs = excluded.qs, imgs = excluded.imgs, auds = excluded.auds, credits = excluded.credits,
+      awards = excluded.awards, prizes = excluded.prizes, created_at = now();
     return jsonb_build_object('ok', true, 'n', (select count(*) from hq_questions));
 
   elsif p_action = 'set_load' then                  -- 저장한 세트를 그대로 불러오기(대기 단계에서만)
@@ -1085,6 +1090,17 @@ begin
     insert into hq_audio (idx, data) select (e->>'idx')::int, e->>'data' from hq_saved_sets, jsonb_array_elements(auds) e where name = p_arg->>'name';
     update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');
     update hq_state set end_credits = (select credits from hq_saved_sets where name = p_arg->>'name') where id = 1;
+    -- 세트에 저장된 시상·경품이 있으면 같이 불러온다(경품 사진은 지움: 경품 id 가 새로 매겨지므로)
+    if (select awards from hq_saved_sets where name = p_arg->>'name') is not null then
+      update hq_state set awards = (select awards from hq_saved_sets where name = p_arg->>'name') where id = 1;
+    end if;
+    if (select prizes from hq_saved_sets where name = p_arg->>'name') is not null then
+      delete from hq_gift_img where key like 'p:%';
+      delete from hq_prizes where true;
+      insert into hq_prizes (ord, name, cnt) select (o - 1)::int, left(e->>'name', 30), least(greatest(coalesce((e->>'cnt')::int, 1), 1), 20)
+        from hq_saved_sets, jsonb_array_elements(prizes) with ordinality t(e, o) where name = p_arg->>'name';
+      update hq_players set won = false where true;
+    end if;
     return jsonb_build_object('ok', true, 'total', (select count(*) from hq_questions));
 
   elsif p_action = 'set_delete' then
