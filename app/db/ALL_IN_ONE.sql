@@ -512,7 +512,7 @@ begin
         'idx', (select count(*) from hq_prizes x where (x.ord, x.id) <= (pz.ord, pz.id)), 'total', (select count(*) from hq_prizes),
         'next_name', (select name from hq_prizes x where x.drawn_at is null and x.id <> pz.id order by ord, id limit 1),
         'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', pl.name, 'is_me', pl.id = p_player) order by array_position(pz.winners, pl.id)), '[]') from hq_players pl where pl.id = any(pz.winners)),
-        'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not is_bot or not exists (select 1 from hq_players where not is_bot) order by random() limit 40) z))
+        'pool', (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players where not won order by md5(id::text || pz.id::text) limit 40) z))
       from hq_prizes pz where pz.id = s.prize_id) end,
     'awards', case when s.use_awards then s.awards else '[]'::jsonb end,
     'awards_list', s.awards,
@@ -884,12 +884,11 @@ begin
     end if;
     -- 다시 뽑기: 지난 당첨자는 won 그대로 두어 다시 안 뽑힌다(자리에 없던 사람 제외 효과)
     -- 후보: 아직 안 뽑힌 사람 중 퀴즈 시상자(시상 등수만큼, 선물 미정이면 1~3등, 시상을 안 하면 0명)를 뺀 전원.
-    -- 가상 참가자는 뽑을 실제 참가자가 남아 있으면 빼고, 다 뽑혔을 때만 넣는다(리허설에서 실제 1명뿐이어도 계속 추첨되게)
+    -- 가상 참가자(리허설)도 같이 뽑는다: 실제 1명 + 가상 동료로 연습해도 인원수대로 추첨된다. 실제 행사엔 가상 참가자가 없다
     update hq_prizes p set drawn_at = now(), winners = coalesce((select array_agg(id) from (
         with r as (select id, won, is_bot, row_number() over (order by active desc, score desc, created_at) rk from hq_players),
              e as (select * from r where not r.won and r.rk > case when not s.use_awards then 0 else coalesce(nullif(jsonb_array_length(s.awards), 0), 3) end)
-        select id from e where not e.is_bot or not exists (select 1 from e e2 where not e2.is_bot)
-        order by random() limit p.cnt) z), '{}')
+        select id from e order by random() limit p.cnt) z), '{}')
     where p.id = (p_arg->>'id')::int;
     update hq_players set won = true where id = any(select unnest(winners) from hq_prizes where id = (p_arg->>'id')::int);
     update hq_state set phase = 'prize', prize_id = (p_arg->>'id')::int, updated_at = now() where id = 1;

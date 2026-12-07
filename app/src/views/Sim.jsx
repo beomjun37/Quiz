@@ -7,6 +7,7 @@ import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { errText } from '../lib/ui'
 import { ask, ConfirmHost } from '../lib/confirm'
+import { awardNameMs, prizeEndMs } from './Prize'
 
 /**
  * #/sim — 진행자 연습 모드. 지금 문제 구성 그대로, 진행자가 참가자가 되어 처음부터 마무리(경품 추첨)까지 풀어 본다.
@@ -67,6 +68,15 @@ function SimDriver({ admin }) {
     const v = last.current; if (!v || jumpingRef.current) return
     jumpingRef.current = true; setJumping(true)
     try {
+      // 시상·경품 추첨 중에는 ›/‹ 가 진행자 버튼처럼 한 단계씩(다음/이전)
+      if (['final', 'prize', 'end'].includes(v.phase)) {
+        if (d > 0 && v.phase !== 'end') await admin('next', { from_phase: v.phase, from_qi: v.qi })
+        if (d < 0) await admin('back', { from_phase: v.phase, from_qi: v.qi })
+        since.current = { key: '', at: Date.now(), drawn: false }
+        const me = (() => { try { return localStorage.getItem(KEY) } catch { return null } })()
+        last.current = await rpc('hq_view', { p_player: me })
+        return
+      }
       const cur = v.phase === 'lobby' ? -1 : v.phase === 'bet' ? v.qi + 1 : ['final', 'draw', 'end'].includes(v.phase) ? v.total_q : v.qi
       const to = cur + d
       if (to < 0) return
@@ -87,7 +97,7 @@ function SimDriver({ admin }) {
         const me = (() => { try { return localStorage.getItem(KEY) } catch { return null } })()
         const v = await rpc('hq_view', { p_player: me })
         last.current = v
-        const key = `${v.phase}:${v.qi}`
+        const key = `${v.phase}:${v.qi}:${v.award_step ?? 0}:${v.prize?.id ?? ''}:${v.prize?.drawn_at ? 1 : 0}`
         if (since.current.key !== key) since.current = { key, at: Date.now(), drawn: false }
         const el = (Date.now() - since.current.at) / 1000
         const go = () => admin('next', { from_phase: v.phase, from_qi: v.qi })
@@ -102,7 +112,23 @@ function SimDriver({ admin }) {
           }
           case 'answer': setLabel('정답 · 이번 문제 TOP 5 · 누적 순위'); if (el > (v.question?.practice ? (v.practice_done ? 9 : 6) : 21) + (v.mid_rank ? 9 : 0) + (v.next_corner && !v.practice_done ? 6 : 0) + (v.next_x2 ? 5 : 0)) await go(); break
           case 'bet': setLabel('베팅을 골라 주세요'); if ((v.me?.bet != null && el > 2) || el > 15) await go(); break
-          case 'final': setLabel('최종 순위'); if (el > 7) await go(); break
+          case 'final': {
+            // 퀴즈 시상: 진행자처럼 한 등수씩(선물 → 이름이 뜬 뒤 몇 초 보고 다음), 마지막에 전체 목록
+            const n = v.awards?.length ?? 0, st = v.award_step ?? 0
+            if (!n) { setLabel('최종 순위'); if (el > 7) await go(); break }
+            if (st === 0) { setLabel('퀴즈 시상 시작'); if (el > 4) await go() }
+            else if (st <= n) { const i = n - st; setLabel(`퀴즈 시상 · ${i + 1}등`); if (el > awardNameMs(i) / 1000 + (i === 0 ? 5 : 3)) await go() }
+            else { setLabel('퀴즈 시상 · 전체 수상자'); if (el > 6) await go() }
+            break
+          }
+          case 'prize': {
+            // 랜덤 경품: 무대에 올리기 → 추첨 → 당첨자 다 나오면 다음 경품
+            const pz = v.prize
+            if (!pz) { if (el > 2) await go(); break }
+            if (!pz.drawn_at) { setLabel(`경품 추첨 · ${pz.name}`); if (el > (pz.idx === 1 ? 6 : 3)) await go() }
+            else { setLabel(`경품 추첨 · ${pz.name} 발표`); if (el > prizeEndMs(pz.cnt) / 1000 + 3) await go() }
+            break
+          }
           case 'draw':
             setLabel('행운상 추첨')
             if (!since.current.drawn && el > 2) { since.current.drawn = true; await admin('draw', { n: 2 }) }
