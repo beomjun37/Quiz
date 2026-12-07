@@ -237,6 +237,10 @@ alter table hq_state add column if not exists phase_at timestamptz not null defa
 -- 소리 테스트: 대기 화면에서 진행자가 누르면 잠깐 동안 참가자 폰도 이 노래를 받을 수 있다
 alter table hq_state add column if not exists sound_test_idx int;
 alter table hq_state add column if not exists sound_test_at timestamptz;
+
+-- 퀴즈 시상을 진행자 버튼으로 한 등수씩: award_step 0=시상 시작 화면, 1..N=N등부터 차례로 클로즈업, N+1=전체 목록
+alter table hq_state add column if not exists award_step int not null default 0;
+alter table hq_state add column if not exists award_at timestamptz;
 -- 퀴즈 한잔 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
@@ -514,6 +518,7 @@ begin
     'awards_list', s.awards,
     'awards_img', (select coalesce(jsonb_agg((select ver from hq_gift_img where key = 'a:' || n) order by n), '[]') from generate_series(1, greatest(jsonb_array_length(s.awards), 1)) n),
     'use_awards', s.use_awards,
+    'award_step', s.award_step, 'award_at', s.award_at,
     'use_prize', s.use_prize,
     'prize_n', (select count(*) from hq_prizes),
     'prize_people', (select coalesce(sum(cnt), 0) from hq_prizes),
@@ -573,8 +578,11 @@ begin
     elsif s.phase = 'q' then
       perform hq_reveal();
     elsif s.phase = 'final' then
+      -- 퀴즈 시상: 버튼 한 번에 한 등수씩(N등 → 1등), 그다음 전체 목록
+      if s.use_awards and jsonb_array_length(s.awards) > 0 and s.award_step <= jsonb_array_length(s.awards) then
+        update hq_state set award_step = award_step + 1, award_at = now(), updated_at = now() where id = 1;
       -- 랜덤 경품 추첨을 켰고 경품이 있으면 첫 경품을 무대에 올린다. 아니면 바로 마무리
-      if s.use_prize and exists (select 1 from hq_prizes) then
+      elsif s.use_prize and exists (select 1 from hq_prizes) then
         update hq_state set phase = 'prize', prize_id = (select id from hq_prizes order by drawn_at is not null, ord, id limit 1), updated_at = now() where id = 1;
       else
         update hq_state set phase = 'end', updated_at = now() where id = 1;
@@ -624,6 +632,7 @@ begin
         phase = case when exists (select 1 from hq_questions where idx = s.qi and is_bet) then 'bet'
                      when s.qi = 0 then 'lobby' else 'answer' end
       where id = 1;
+      update hq_state set phase_at = now() - interval '120 seconds' where id = 1 and phase = 'answer';   -- 직전 정답 화면의 마지막 장면으로
     elsif s.phase = 'answer' then
       -- 정답 공개 취소: 점수·연속 기록을 공개 직전으로 되돌리고 다시 '문제 푸는 중'으로
       update hq_players set score = prev_score, streak = prev_streak, max_streak = prev_max_streak,
@@ -640,14 +649,34 @@ begin
     elsif s.phase = 'bet' then
       update hq_state set phase = case when s.qi < 0 then 'lobby' else 'answer' end, updated_at = now() where id = 1;
     elsif s.phase = 'final' then
-      update hq_state set phase = 'answer', updated_at = now() where id = 1;
+      if s.award_step > 0 then                       -- 시상 한 등수 되돌리기(이름은 바로 보이게)
+        update hq_state set award_step = award_step - 1, award_at = now() - interval '60 seconds', updated_at = now() where id = 1;
+      else
+        update hq_state set phase = 'answer', updated_at = now() where id = 1;
+        update hq_state set phase_at = now() - interval '120 seconds' where id = 1;   -- 정답 공개 장면은 처음부터 다시 돌지 않게
+      end if;
     elsif s.phase = 'draw' then
       update hq_state set phase = 'final', winner_ids = '{}', updated_at = now() where id = 1;
       update hq_draw set winner_ids = '{}' where id = 1;
     elsif s.phase = 'prize' then
-      update hq_state set phase = 'final', updated_at = now() where id = 1;
+      if exists (select 1 from hq_prizes where id = s.prize_id and drawn_at is not null) then
+        -- 방금 한 추첨 취소: 당첨을 지우고 이 경품 대기 화면으로(다시 누르면 새로 뽑는다)
+        update hq_players set won = false where id = any(select unnest(winners) from hq_prizes where id = s.prize_id);
+        update hq_prizes set winners = '{}', drawn_at = null where id = s.prize_id;
+        update hq_state set updated_at = now() where id = 1;
+      elsif exists (select 1 from hq_prizes where drawn_at is not null) then
+        -- 다음 경품을 너무 일찍 올렸으면: 직전에 뽑은 경품 결과 화면으로
+        update hq_state set prize_id = (select id from hq_prizes where drawn_at is not null order by drawn_at desc limit 1), updated_at = now() where id = 1;
+        update hq_state set phase_at = now() - interval '120 seconds' where id = 1;
+      else
+        update hq_state set phase = 'final', updated_at = now() where id = 1;
+        update hq_state set award_step = coalesce(jsonb_array_length(awards), 0) + 1, award_at = now() - interval '60 seconds',
+          phase_at = now() - interval '120 seconds' where id = 1;   -- 시상은 전체 목록 화면으로 바로
+      end if;
     elsif s.phase = 'end' then
       update hq_state set phase = case when s.use_prize and exists (select 1 from hq_prizes) then 'prize' else 'final' end, updated_at = now() where id = 1;
+      update hq_state set award_step = coalesce(jsonb_array_length(awards), 0) + 1, award_at = now() - interval '60 seconds',
+        phase_at = now() - interval '120 seconds' where id = 1 and phase = 'final';
     end if;
 
   elsif p_action = 'skip' then                      -- 문제 건너뛰기: 이 문제 답안을 지우고 점수 없이 다음 단계로
@@ -1294,6 +1323,7 @@ create trigger hq_guard_questions before insert or update or delete on hq_questi
 create or replace function hq_state_phase_at() returns trigger language plpgsql set search_path = public as $$
 begin
   if new.phase is distinct from old.phase or new.qi is distinct from old.qi or new.prize_id is distinct from old.prize_id then new.phase_at := now(); end if;
+  if new.phase = 'final' and old.phase is distinct from 'final' then new.award_step := 0; new.award_at := null; end if;
   return new;
 end $$;
 drop trigger if exists hq_state_phase_at on hq_state;

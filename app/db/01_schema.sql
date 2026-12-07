@@ -237,3 +237,7 @@ alter table hq_state add column if not exists phase_at timestamptz not null defa
 -- 소리 테스트: 대기 화면에서 진행자가 누르면 잠깐 동안 참가자 폰도 이 노래를 받을 수 있다
 alter table hq_state add column if not exists sound_test_idx int;
 alter table hq_state add column if not exists sound_test_at timestamptz;
+
+-- 퀴즈 시상을 진행자 버튼으로 한 등수씩: award_step 0=시상 시작 화면, 1..N=N등부터 차례로 클로즈업, N+1=전체 목록
+alter table hq_state add column if not exists award_step int not null default 0;
+alter table hq_state add column if not exists award_at timestamptz;

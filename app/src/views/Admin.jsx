@@ -12,7 +12,7 @@ import YTPlayer, { withStart } from '../lib/ytplayer'
 import { rpc } from '../lib/supabase'
 import { bump, signal, useCountdown, useView } from '../lib/useView'
 import { serverNow } from '../lib/clock'
-import { awardsEndAt, prizeEndMs } from './Prize'
+import { awardNameMs, prizeEndMs } from './Prize'
 import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
@@ -102,13 +102,14 @@ export default function Admin() {
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : 'Q1 문제 열기',
     answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_corner ? `'${view.next_corner.round}' 코너 첫 문제 열기` : view.next_x2 ? '⚡ 점수 2배 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
-    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: !view.prize ? '마무리 화면으로' : !view.prize.drawn_at ? `🎁 ${view.prize.name} 추첨!` : view.prize.next_name ? `다음 경품: ${view.prize.next_name}` : '추첨 끝 · 마무리 화면으로',
+    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.awards?.length && (view.award_step ?? 0) < view.awards.length ? `🏆 ${view.awards.length - (view.award_step ?? 0)}등 공개${view.awards[view.awards.length - 1 - (view.award_step ?? 0)] ? ` · ${view.awards[view.awards.length - 1 - (view.award_step ?? 0)]}` : ''}`
+      : view.awards?.length && view.award_step === view.awards.length ? '수상자 전체 보기' : view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: !view.prize ? '마무리 화면으로' : !view.prize.drawn_at ? `🎁 ${view.prize.name} 추첨!` : view.prize.next_name ? `다음 경품: ${view.prize.next_name}` : '추첨 끝 · 마무리 화면으로',
   }[view.phase]
   const phaseKo = { prize: '경품 추첨', lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
   const base = location.href.split('#')[0]
 
   const undo = async () => {
-    const what = { q: '이전으로 갈까요?\n이 문제 열기를 취소해요. 이 문제에 낸 답은 지워지고, 다시 열 수 있어요.', answer: '정답 공개 전으로 돌아갈까요?\n점수는 공개 전으로 돌아가고, 남은 시간부터 다시 풀어요. 이미 낸 답은 그대로예요.', bet: '베팅 단계를 취소할까요?', final: '최종 순위를 닫고 정답 공개 화면으로 돌아갈까요?', draw: '추첨 화면을 닫을까요? (이미 뽑힌 사람은 그대로예요)', prize: '경품 추첨 화면을 닫고 최종 순위로 돌아갈까요? (이미 뽑힌 사람은 그대로예요)', end: '마무리 화면을 닫고 추첨으로 돌아갈까요?' }[view.phase]
+    const what = { q: '이전으로 갈까요?\n이 문제 열기를 취소해요. 이 문제에 낸 답은 지워지고, 다시 열 수 있어요.', answer: '정답 공개 전으로 돌아갈까요?\n점수는 공개 전으로 돌아가고, 남은 시간부터 다시 풀어요. 이미 낸 답은 그대로예요.', bet: '베팅 단계를 취소할까요?', final: view.award_step > 0 ? '시상을 한 등수 되돌릴까요?' : '최종 순위를 닫고 정답 공개 화면으로 돌아갈까요?', draw: '추첨 화면을 닫을까요? (이미 뽑힌 사람은 그대로예요)', prize: view.prize?.drawn_at ? `방금 한 '${view.prize.name}' 추첨을 취소할까요?\n당첨이 없던 일이 되고, 다시 누르면 새로 뽑아요.` : '이전 화면으로 돌아갈까요? (이미 뽑힌 사람은 그대로예요)', end: '마무리 화면을 닫고 추첨으로 돌아갈까요?' }[view.phase]
     if (await ask(what, { ok: '되돌리기' })) run('back', { from_phase: view.phase, from_qi: view.qi })
   }
   const openPreview = (list, idx, extra = {}) => setPreview({ list, idx, ...extra })
@@ -331,10 +332,10 @@ function NextBtn({ view, busy, label, onGo }) {
   const since = (t) => (serverNow() - Date.parse(t)) / 1000
   let key = sc.find((k) => ['bridge', 'mid', 'corner', 'x2'].includes(k)), left = 0
   if (key && view.phase_at) left = Math.ceil(scenesTotalSec(sc) - since(view.phase_at))
-  else if (view.phase === 'final' && view.awards?.length && view.phase_at) { key = 'award'; left = Math.ceil(awardsEndAt(view.awards.length) / 1000 - since(view.phase_at)) }
+  else if (view.phase === 'final' && view.awards?.length && view.award_at && view.award_step >= 1 && view.award_step <= view.awards.length) { key = 'award'; left = Math.ceil(awardNameMs(view.awards.length - view.award_step) / 1000 - since(view.award_at)) }
   else if (view.phase === 'prize' && view.prize?.drawn_at) { key = 'prize'; left = Math.ceil(prizeEndMs(view.prize.cnt) / 1000 - since(view.prize.drawn_at)) }
   useEffect(() => { if (left > 0) { const t = setTimeout(() => tick((x) => x + 1), 1000); return () => clearTimeout(t) } }, [left])
-  const what = { bridge: '본게임 시작 화면', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면', award: '시상 발표', prize: '당첨자 발표' }[key]
+  const what = { bridge: '본게임 시작 화면', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면', award: '수상자 이름 공개', prize: '당첨자 발표' }[key]
   return <button className={`go big ${left > 0 ? 'waiting' : ''}`} disabled={busy} onClick={async () => {
     if (left > 0 && !(await ask(`아직 빔에서 ${what} 진행 중이에요(${left}초 남음).\n그래도 바로 넘어갈까요?`, { ok: '바로 넘어가기' }))) return
     onGo()
@@ -409,7 +410,14 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       if (view.humans != null) extra.push([view.bets_humans >= view.humans ? '✅ 모두 골랐어요' : '⏳ 베팅 고르는 중', view.bets_humans >= view.humans ? `${view.humans}명 전원이 베팅을 골랐어요. 바로 아래 버튼으로 마지막 문제를 여세요!` : `${view.bets_humans ?? 0} / ${view.humans}명이 골랐어요. 다 안 골라도 아래 버튼을 누르면 안 고른 분은 '안 걸기'로 넘어가요.`])
       break
     case 'final':
-      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! 선물부터 보시죠. ${view.awards.length}등부터 한 명씩 이름이 열립니다. 1등은 마지막에 두구두구 하고 공개할게요!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
+      if (view.use_awards && view.awards?.length && view.award_step >= 1) {
+        const n = view.awards.length, st = view.award_step, i = n - st, g = view.awards[i]
+        say = st > n ? `오늘의 퀴즈왕 ${n}분, 다시 한번 큰 박수 부탁드립니다! 수상자분들은 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 이어서 랜덤 경품 추첨입니다!' : ''}`
+          : i === 0 ? `대망의 1등입니다! 1등 선물은${g ? ` 바로 ${g}` : ''}! 오늘의 퀴즈왕은… 두구두구… ${top[0]?.name ?? '-'}님입니다! 축하드립니다!`
+          : `${i + 1}등 선물은${g ? ` ${g}` : ' 이거예요'}! 과연 누가 받을까요? ${i + 1}등은… ${top[i]?.name ?? '-'}님입니다! 축하드려요!`
+        break
+      }
+      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! ${view.awards.length}등부터 한 명씩, 선물을 먼저 보여 드리고 받는 분을 공개할게요. 1등은 마지막에 두구두구 하고 공개합니다!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 앞으로 나와 주세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
       break
     case 'draw':
       say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'

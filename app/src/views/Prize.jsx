@@ -12,14 +12,15 @@ export const prizeEndMs = (n) => MIX + Math.max(n - 1, 0) * EACH + 1200   // 당
 const COLORS = ['#ffb547', '#4c8dff', '#ff5a5f', '#3ddc97', '#c084fc', '#f472b6', '#22d3ee', '#facc15']
 const short = (n) => (n.length > 5 ? `${n.slice(0, 5)}…` : n)
 
+// 기준 시각부터 지난 ms. 렌더할 때마다 새로 계산해서(기준이 바뀐 첫 화면에도 옛 값이 남지 않게) 0.1초마다 다시 그린다
 function usePrizeClock(drawnAt) {
-  const [el, setEl] = useState(() => (drawnAt ? serverNow() - Date.parse(drawnAt) : -1))
+  const [, setT] = useState(0)
   useEffect(() => {
-    if (!drawnAt) { setEl(-1); return }
-    const t = setInterval(() => setEl(serverNow() - Date.parse(drawnAt)), 100)
+    if (!drawnAt) return
+    const t = setInterval(() => setT((x) => x + 1), 100)
     return () => clearInterval(t)
   }, [drawnAt])
-  return el
+  return drawnAt ? serverNow() - Date.parse(drawnAt) : -1
 }
 
 // 추첨통: 이름 공이 둥둥 떠다니다가(대기) 추첨 순간 빠르게 섞인다
@@ -97,72 +98,66 @@ export default function PrizeStage({ view, phone = false }) {
   </div>
 }
 
-// 퀴즈 시상(1~N등 + 선물). N등부터 1등까지 한 명씩: 선물 사진을 크게 띄우고(클로즈업) 잠시 뒤 아래에 받는 사람 이름이 뜬다.
-// 1등은 선물을 띄운 채 두구두구로 뜸을 들인다. 다 끝나면 전체 수상자 목록.
-// 최종 순위 단계에 들어간 시각(phase_at) 기준이라 빔·모든 폰이 같은 박자로 움직인다.
-export const AW_BRIDGE = 4000                                   // 시작 브릿지 '퀴즈 시상'
-export const AW_INTRO = AW_BRIDGE + 1000, AW_STEP = 6500, AW_NAME = 2400, AW_DRUM = 5500, AW_SUMMARY = 5500
-const awStart = (n, i) => AW_INTRO + (n - 1 - Math.max(i, 1)) * AW_STEP + (i === 0 ? AW_STEP : 0)     // i: 0=1등. 선물이 뜨는 시각
-export const awardRevealAt = (n, i) => awStart(n, i) + (i === 0 ? AW_DRUM : AW_NAME)                  // 이름이 뜨는 시각
-export const awardsEndAt = (n) => awardRevealAt(n, 0) + AW_SUMMARY                                     // 전체 목록으로 바뀌는 시각
+// 퀴즈 시상(1~N등 + 선물). 진행자 버튼 한 번에 한 등수씩(N등 → 1등): 선물 사진을 크게 띄우고(클로즈업) 잠시 뒤 아래에 받는 사람 이름.
+// 1등은 선물을 띄운 채 두구두구로 뜸을 들인다. 마지막 버튼에 전체 수상자 목록.
+// award_step 0=시작 화면, 1..N=N등부터 차례로, N+1=전체 목록. award_at(서버 시각) 기준이라 빔·모든 폰이 같은 박자.
+export const AW_NAME = 2400, AW_DRUM = 5500
+export const awardNameMs = (spot) => (spot === 0 ? AW_DRUM : AW_NAME)   // 선물이 뜬 뒤 이름이 뜨기까지
 export function AwardStage({ view, phone = false }) {
   const awards = view.awards ?? []
   const n = awards.length
-  const start = Date.parse(view.phase_at)
-  const el = usePrizeClock(view.phase_at)
-  const opened = Array.from({ length: n }, (_, i) => el >= awardRevealAt(n, i))
-  const cnt = opened.filter(Boolean).length
-  let spot = -1                                       // 지금 클로즈업 중인 등수(0=1등)
-  for (let i = n - 1; i >= 0; i--) if (el >= awStart(n, i)) spot = i
-  const summary = el >= awardsEndAt(n)
-  // 소리(빔): 선물이 뜰 때 휙, 이름이 뜰 때 뿅·띵·박수, 1등 선물이 뜨면 두구두구, 1등 이름에 팡! / 폰: 내 이름이 나올 때만
-  const lastCnt = useRef(-1), lastSpot = useRef(-2)
+  const step = view.award_step ?? 0
+  const el = usePrizeClock(view.award_at)
+  const summary = step > n
+  const spot = step >= 1 && !summary ? n - step : -1      // 지금 클로즈업 중인 등수(0=1등)
+  const curOn = spot >= 0 && el >= awardNameMs(spot)
+  const opened = Array.from({ length: n }, (_, i) => summary || i > spot && spot >= 0 || (i === spot && curOn))
+  // 소리(빔): 시작 화면 따단, 선물이 뜰 때 휙 + 짧은 두구두구(1등은 길고 웅장하게), 이름에 뿅·띵·박수(1등은 팡! + 팡파르) / 폰: 내 이름이 나올 때만
+  // 새로고침·되돌리기 때는 지난 소리를 다시 내지 않는다(방금 일어난 일만)
   useEffect(() => {
-    if (lastCnt.current >= 0 && cnt > lastCnt.current) {
-      const i = n - cnt, p = view.ranking?.[i]
-      if (phone) { if (p?.is_me) fx.fanfare() }
-      else if (i === 0) { fx.boom(); fx.bigFanfare(0.15) }
-      else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7) }
-    }
-    lastCnt.current = cnt
-  }, [cnt]) // eslint-disable-line
+    if (phone || el < 0 || el > 1200) return
+    if (step === 0) fx.tada()
+    else if (spot >= 0) { fx.swoosh(); if (spot === 0) fx.epicRoll(AW_DRUM / 1000 - 0.3, 0.3); else fx.drumroll(AW_NAME / 1000 - 0.5, 0.25) }
+    else if (summary) fx.applause(3, 0, 0.6)
+  }, [step]) // eslint-disable-line
   useEffect(() => {
-    if (!phone && lastSpot.current !== -2 && spot !== lastSpot.current && spot >= 0) { fx.swoosh(); if (spot === 0) fx.epicRoll(AW_DRUM / 1000 - 0.3, 0.3) }
-    lastSpot.current = spot
-  }, [spot]) // eslint-disable-line
+    if (!curOn || el > awardNameMs(spot) + 1500) return
+    const p = view.ranking?.[spot]
+    if (phone) { if (p?.is_me) { fx.fanfare(); navigator.vibrate?.([80, 60, 80, 60, 300]) } }
+    else if (spot === 0) { fx.boom(); fx.bigFanfare(0.15) }
+    else { fx.pop(); fx.ding(0.1); fx.applause(2.2, 0.25, 0.7) }
+  }, [curOn]) // eslint-disable-line
   const mine = (view.ranking ?? []).findIndex((p, i) => i < n && p.is_me)
-  if (!Number.isFinite(start)) return null
-  if (el >= 0 && el < AW_BRIDGE) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${n}명을 발표합니다!`} />
+  if (step === 0) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${n}명을 ${n}등부터 발표합니다!`} />
   const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}앞으로 나와 주세요</span></div>
 
-  if (!summary && spot >= 0) {
-    const p = view.ranking?.[spot], on = opened[spot]
+  if (spot >= 0) {
+    const p = view.ranking?.[spot]
     return <div className={`award-stage spot ${phone ? 'phone' : ''}`}>
-      {opened[0] && <Confetti key="c" />}
+      {spot === 0 && curOn && <Confetti key="c" />}
       <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
-      <div key={spot} className={`aw-spot r${spot + 1} ${on ? 'on' : ''} ${on && p?.is_me ? 'me' : ''}`}>
+      <div key={spot} className={`aw-spot r${spot + 1} ${curOn ? 'on' : ''} ${curOn && p?.is_me ? 'me' : ''}`}>
         <span className="aws-rank num">{spot + 1}<small>등</small></span>
         <div className="aws-photo">{view.awards_img?.[spot] ? <GiftImg k={`a:${spot + 1}`} ver={view.awards_img[spot]} className="aws-img" alt={awards[spot]} /> : <Gift size={phone ? 90 : 200} />}</div>
         <span className="aws-gift">{awards[spot] || `${spot + 1}등 선물`}</span>
-        <span className={`aws-name ${on ? 'on' : spot === 0 ? 'rolling' : ''}`}>{on ? <>{p?.name ?? '—'}{!phone && p && <small className="num">{p.score.toLocaleString('ko-KR')}점</small>}</> : spot === 0 ? '두구두구…' : '과연 누구?'}</span>
+        <span className={`aws-name ${curOn ? 'on' : spot === 0 ? 'rolling' : ''}`}>{curOn ? <>{p?.name ?? '—'}{!phone && p && <small className="num">{p.score.toLocaleString('ko-KR')}점</small>}</> : spot === 0 ? '두구두구…' : '과연 누구?'}</span>
       </div>
       {myBox}
     </div>
   }
   return <div className={`award-stage ${phone ? 'phone' : ''}`}>
-    {opened[0] && <Confetti key="c" />}
     <div className="ps-head"><Sparkles size={phone ? 20 : 30} /><span>퀴즈 시상</span></div>
     <div className="aw-list">{awards.map((gift, i) => {
-      const p = view.ranking?.[i], on = opened[i]
-      return <div key={i} className={`aw-row r${i + 1} ${on ? 'on' : ''} ${on && p?.is_me ? 'me' : ''}`}>
+      const p = view.ranking?.[i]
+      return <div key={i} className={`aw-row r${i + 1} on ${p?.is_me ? 'me' : ''}`}>
         <span className="aw-rank num">{i + 1}<small>등</small></span>
         <span className="aw-gift">{view.awards_img?.[i] ? <GiftImg k={`a:${i + 1}`} ver={view.awards_img[i]} className="aw-img" alt={gift} /> : <Gift size={phone ? 15 : 22} />}{gift}</span>
-        <span className="aw-name">{on ? (p?.name ?? '—') : '?'}</span>
-        {!phone && <span className="aw-score num">{on && p ? `${p.score.toLocaleString('ko-KR')}점` : ''}</span>}
+        <span className="aw-name">{p?.name ?? '—'}</span>
+        {!phone && <span className="aw-score num">{p ? `${p.score.toLocaleString('ko-KR')}점` : ''}</span>}
       </div>
     })}</div>
     {myBox}
-    {phone && mine < 0 && cnt === n && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
-    {!phone && cnt === n && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
+    {phone && mine < 0 && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
+    {!phone && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
   </div>
 }
