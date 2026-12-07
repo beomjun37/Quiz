@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
-import { BetTag } from '../lib/bettag'
+import { BetTag, BonusTags } from '../lib/bettag'
 import ScreenSong from './ScreenSong'
 import { DEMO } from '../lib/demo'
 import PrizeStage, { AwardStage } from './Prize'
@@ -115,7 +115,7 @@ function Board({ rows, limit = 10, motion = null }) {
     const d = p.prev_rank ? p.prev_rank - p.rank : 0
     return <div key={p.name} className={`row ${p.rank === 1 ? 'first' : ''} ${motion && m.moved && d > 0 ? 'rise-up' : ''}`} style={motion ? { ...m.style(p), animation: 'none' } : { animationDelay: `${i * 40}ms` }}>
       <span className="rk num">{p.rank}</span>
-      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> <BonusTags b={p.bonus} /> {(!motion || m.moved) && (d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null)}</span>
       <span className={`gain num ${p.gain < 0 ? 'neg' : ''}`}>{p.gain > 0 ? `+${fmt(p.gain)}` : p.gain < 0 ? fmt(p.gain) : ''}</span>
       <span className="sc num">{motion ? <CountUp from={p.score - (p.gain ?? 0)} to={p.score} /> : fmt(p.score)}</span>
     </div>

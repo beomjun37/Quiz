@@ -1114,6 +1114,7 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .bet-tag.all { background: var(--x, #ff5a5f); color: #fff; }
 .bet-tag.half { background: var(--beer); color: #1a1200; }
 .bet-tag.none { background: rgb(255 255 255 / 0.14); color: var(--mute); }
+.bet-tag.bonus { background: rgb(255 200 60 / 0.18); color: var(--beer); }
 .gain.neg, small.neg { color: var(--x, #ff5a5f) !important; }
 
 /* 퀴즈 시상: 선물 클로즈업 + 아래에 받는 사람 */

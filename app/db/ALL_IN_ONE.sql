@@ -495,7 +495,7 @@ begin
     -- 개인 순위 TOP 10. prev_rank 로 순위 변동 화살표를 그린다.
     -- 이번 문제에서 점수를 가장 많이 얻은 5명(정답 공개 때만)
     'round_top', case when s.phase = 'answer' then (select coalesce(jsonb_agg(x order by x.gain desc, x.created_at), '[]') from (
-        select name, last_gain as gain, created_at, id = p_player as is_me,
+        select name, last_gain as gain, last_bonus as bonus, created_at, id = p_player as is_me,
                case when coalesce(q.is_bet, false) then (select pct from hq_bets b where b.player_id = hq_players.id) end as bet
           from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
     'ranking', (select coalesce(jsonb_agg(x order by x.rank, x.created_at), '[]') from (
