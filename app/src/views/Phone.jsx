@@ -410,7 +410,7 @@ function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
     <h3><Crown size={18} />{title}</h3>
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={46} gap={4} onPhase={setPh} render={(p, r) =>
       <div className={`mini-row ${p.is_me ? 'me' : ''}`}>
-        <b className="num">{r.rank}</b><span>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && <BonusTags b={p.bonus} />} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <b className="num">{r.rank}</b><span className="nm"><em>{p.name}</em><BetTag pct={p.bet} />{r.phase === 'after' && <BonusTags b={p.bonus} compact />}{r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
         <small /><b className="num">{r.score}</b>
       </div>} />
   </div>
@@ -419,7 +419,7 @@ function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
     {view.ranking.slice(0, 5).map((p) => {
       const d = p.prev_rank ? p.prev_rank - p.rank : 0
       return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
-        <b className="num">{p.rank}</b><span>{p.name} <BetTag pct={p.bet} /> <BonusTags b={p.bonus} /> {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
+        <b className="num">{p.rank}</b><span className="nm"><em>{p.name}</em><BetTag pct={p.bet} /><BonusTags b={p.bonus} compact />{d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
         <small className={`num ${p.gain < 0 ? 'neg' : ''}`}>{p.gain > 0 ? `+${fmt(p.gain)}` : p.gain < 0 ? fmt(p.gain) : ''}</small><b className="num">{fmt(p.score)}</b>
       </div>
     })}
@@ -433,7 +433,7 @@ function RoundTop({ view }) {
   return <div className="panel top5 round-top">
     <h3><Zap size={18} />이번 문제 TOP 5</h3>
     {r.map((p, i) => <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
-      <b className="num">{i + 1}</b><span>{p.name} <BetTag pct={p.bet} /> <BonusTags b={p.bonus} /></span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
+      <b className="num">{i + 1}</b><span className="nm"><em>{p.name}</em><BetTag pct={p.bet} /><BonusTags b={p.bonus} compact /></span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
     {r.length < 5 && <p className="rt-few">이번 문제는 {r.length}명만 정답을 맞혔어요{r.length === 1 ? '. 혼자 맞힌 주인공!' : ''}</p>}
   </div>
 }
@@ -523,11 +523,11 @@ function Bet({ me, act, busy }) {
     <div className="round"><Flame size={18} />마지막 베팅</div>
     <h1 className="title">내 점수, 얼마나 걸까요?</h1>
     <div className="panel bet-explain">
-      <p><b>⚠️ 마지막 문제라 난이도가 높을 수 있어요. 신중하게 거세요!</b></p>
-      <p>마지막 문제를 맞히면 <b>건 점수만큼 더</b> 받고, 틀리거나 못 풀면 <b>건 점수만큼 잃어요.</b> 문제 점수(최대 1,000)는 따로 받아요.</p>
+      <p><b>⚠️ 마지막 문제라 어려울 수 있어요!</b></p>
+      <p>맞히면 <b>건 점수만큼 더</b>, 틀리면 <b>건 점수만큼 잃어요.</b> 문제 점수는 따로 받아요.</p>
       <p className="num">예) 지금 {fmt(me.score)}점에서 올인 → 맞히면 <b className="up">{fmt(me.score * 2)}점 + 문제 점수</b>, 틀리면 <b className="down">0점</b></p>
     </div>
-    <p className="lead" style={{ fontSize: 15 }}>마감 전까지 바꿀 수 있어요. 안 고르면 '안 걸기'예요.</p>
+    <p className="lead" style={{ fontSize: 15, margin: 0 }}>마감 전까지 바꿀 수 있어요. 안 고르면 '안 걸기'예요.</p>
     <div className="bet">
       {opts.map(([v, l, sub]) => (
         <button key={v} disabled={busy} className={`${me.bet === v ? 'on' : ''} ${v === 100 ? 'allin' : ''}`}
