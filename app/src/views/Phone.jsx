@@ -407,7 +407,7 @@ function Dist({ view, me }) {
 function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
   const [ph, setPh] = useState('before')
   if (motion) return <div className="panel top5">
-    <h3><Crown size={18} />{ph === 'before' ? '직전 순위' : title}</h3>
+    <h3><Crown size={18} />{title}</h3>
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={46} gap={4} onPhase={setPh} render={(p, r) =>
       <div className={`mini-row ${p.is_me ? 'me' : ''}`}>
         <b className="num">{r.rank}</b><span>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && <BonusTags b={p.bonus} />} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
