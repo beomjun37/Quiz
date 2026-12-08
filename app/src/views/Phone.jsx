@@ -149,7 +149,7 @@ function Join({ view, act, msg, busy, onJoined }) {
         const r = await rpc('hq_join', { p_name: n, p_id: joinId.current })
         onJoined(r.id)
       } catch (err) {
-        if (err.message?.includes('NAME_TAKEN')) { setTaken(n); return }
+        if (err.message?.includes('NAME_TAKEN')) { ref.current?.select() }   // 같은 닉네임은 받지 않는다(남의 기록에 들어가지 않게)
         throw err
       }
     })
