@@ -277,6 +277,8 @@ export default function Admin() {
           <Music size={20} /><span>참가자 폰에서도 노래 틀기<small>{view.song_phone_on ? '빔과 모든 참가자 폰에서 같이 나와요' : '빔(노트북 스피커)에서만 나와요'} · 진행자 폰에선 안 나와요 · 유튜브 링크만 있는 노래는 빔에서만</small></span><i className={`ios-switch ${view.song_phone_on ? 'on' : ''}`} /></button>
         <button className="row-btn" disabled={busy} onClick={async () => (await ask('한 판 더 할까요?\n닉네임은 그대로, 점수만 0점이 돼요. (가상 참가자는 빠져요)', { ok: '한 판 더' })) && run('restart')}>
           <RotateCcw size={20} /><span>한 판 더<small>닉네임 유지 · 점수만 0점</small></span><ChevronRight size={18} /></button>
+        <button className="row-btn" disabled={busy} onClick={async () => (await ask('직접 고친 멘트·애드립을 모두 처음 멘트로 되돌릴까요?', { ok: '모두 원래대로', danger: true })) && run('script_reset_all')}>
+          <PencilLine size={20} /><span>고친 멘트 모두 원래대로<small>진행 화면에서 고친 멘트·애드립을 전부 처음 것으로</small></span><ChevronRight size={18} /></button>
       </div>
       <p className="group-label">시상 · 경품</p>
       <div className="group">
@@ -365,6 +367,24 @@ function LiveTimer({ view }) {
   </div>
 }
 
+// 멘트·애드립 바로 고치기: 저장하면 이 단계(이 문제)에 계속 쓰이고, '원래대로'를 누르면 처음 멘트로 돌아간다
+function ScriptEditor({ phase, sayEditable, say, def = '', adlib, edited, baseAdlib, onSave, onReset, onClose }) {
+  const [s1, setS1] = useState(say ?? '')
+  const [s2, setS2] = useState((adlib ?? []).join('\n'))
+  const label = phase === 'q' ? '문제 열 때 멘트' : phase === 'answer' ? '정답 공개 뒤 한마디 (정답·맞힌 사람 수는 자동으로 앞에 붙어요)' : '멘트'
+  const lines = () => s2.split('\n').map((x) => x.trim()).filter(Boolean)
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  return <div className="hs-editor">
+    {sayEditable && <label><b>{label}</b><textarea rows={4} value={s1} onChange={(e) => setS1(e.target.value)} /></label>}
+    <label><b>💡 애드립 (한 줄에 하나)</b><textarea rows={3} value={s2} onChange={(e) => setS2(e.target.value)} placeholder="비워 두면 자동 애드립이 나와요" /></label>
+    <div className="hs-editor-btns">
+      <button type="button" className="primary" onClick={() => onSave({ say: sayEditable && s1.trim() && s1.trim() !== def.trim() ? s1 : null, adlib: same(lines(), baseAdlib) ? [] : lines() })}><Save size={16} />저장</button>
+      {edited && <button type="button" className="ghost" onClick={async () => (await ask('이 멘트를 처음 멘트로 되돌릴까요?', { ok: '원래대로' })) && onReset()}><RotateCcw size={16} />원래대로</button>}
+      <button type="button" className="ghost" onClick={onClose}>닫기</button>
+    </div>
+  </div>
+}
+
 // 진행자 카드: 지금 단계에서 읽을 멘트 + 정답(참가자보다 먼저) + 다음 문제 미리보기
 function HostCard({ view, questions = [], admin, audios = [], onPreview, blind = false }) {
   const [cur, setCur] = useState(null)
@@ -374,6 +394,17 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
   const top = view.ranking
   const nx = cur?.next
   const correct = q && view.dist && q.answer != null ? view.dist.reduce((a, n, i) => a + (isCorrect(q, i) ? n : 0), 0) : null
+  // 진행자가 직접 고친 멘트·애드립(원래 것은 그대로, 덮어쓰기만)
+  const [ovs, setOvs] = useState({})
+  const [editing, setEditing] = useState(false)
+  const loadOv = () => admin('script_list').then((d) => setOvs(d && typeof d === 'object' ? d : {})).catch(() => {})
+  useEffect(() => { loadOv() }, []) // eslint-disable-line
+  useEffect(() => { setEditing(false) }, [view.phase, view.qi])
+  const skey = ['q', 'answer'].includes(view.phase) ? (q ? `${view.phase === 'q' ? 'q' : 'a'}:${q.idx}:${(q.q ?? '').slice(0, 16)}` : null) : view.phase
+  const ov = (skey && ovs[skey]) || {}
+  const sayEditable = !['final', 'prize'].includes(view.phase)   // 시상·추첨 멘트는 이름이 자동으로 들어가서 애드립만 고친다
+  const hostText = ov.say ?? cur?.now?.host
+  const note = ov.say ?? q?.note
 
   const sense = view.question || !['q', 'answer'].includes(view.phase) ? sceneAdlib(view, questions, { correct, trapHit: view.phase === 'answer' && view.question ? trap(view.question, view.dist) : null }) : []
   let say
@@ -384,7 +415,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       break
     case 'q':
       if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 시작 버튼을 누르세요. 빔과 참가자 폰에서 노래가 나오고, 타이머도 같이 시작돼요.'])
-      say = q.practice ? `${(!blind && cur?.now?.host) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && cur?.now?.host) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
+      say = q.practice ? `${(!blind && hostText) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && hostText) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
       if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배 문제예요! 맞히면 점수를 두 배로 받습니다. 역전 찬스예요!"'])
       break
     case 'answer':
@@ -394,13 +425,13 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
       if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ` : ''}연습은 여기까지예요! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발해요! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스도 있어요!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 그럼 시작할게요!'}`; break }
       say = q.type === 'poll'
-        ? `투표 결과가 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ${q.note || ''}`
+        ? `투표 결과가 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ${note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
         : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}입니다! ${(view.near?.top ?? [])[0]?.name ?? ''}님이 이겼어요! 지금 1등은 ${top[0]?.name ?? '-'}님이에요!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
-        : isNear(q) ? `정답은 ${numLabel(q, q.answer)}입니다! 가장 가깝게 맞힌 분은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}이에요! ${q.note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님이에요!`
-        : q.type === 'survey' ? `가장 많이 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명이 골랐어요. 이걸 고르신 분들이 정답이에요! ${dot(q.note)}`
-        : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명만 골랐어요. 눈치 싸움에서 이기셨네요! ${dot(q.note)}`
-        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'입니다! ${correct ? `${correct}명이 맞혔어요.` : '아무도 못 맞혔어요!'} ${trapText(q, view.dist)}${dot(q.note)}${q.practice ? '' : `${view.round_top?.[0] ? ` 이번 문제 최고 득점은 ${view.round_top[0].name}님이고,` : ''}${top[0] ? ` 누적 1등은 ${top[0].name}님이에요!` : ''}`}`
+        : isNear(q) ? `정답은 ${numLabel(q, q.answer)}입니다! 가장 가깝게 맞힌 분은 ${(view.near?.top ?? []).slice(0, 1).map((t) => `${t.name}님(${numLabel(q, t.v)})`).join('') || '-'}이에요! ${note || ''} 지금 1등은 ${top[0]?.name ?? '-'}님이에요!`
+        : q.type === 'survey' ? `가장 많이 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명이 골랐어요. 이걸 고르신 분들이 정답이에요! ${dot(note)}`
+        : q.type === 'minority' ? `가장 적게 고른 답은 '${label(q, q.answer)}'입니다! ${correct}명만 골랐어요. 눈치 싸움에서 이기셨네요! ${dot(note)}`
+        : `정답은 '${[q.answer, ...(q.alt ?? [])].map((i) => label(q, i)).join("', '")}'입니다! ${correct ? `${correct}명이 맞혔어요.` : '아무도 못 맞혔어요!'} ${trapText(q, view.dist)}${dot(note)}${q.practice ? '' : `${view.round_top?.[0] ? ` 이번 문제 최고 득점은 ${view.round_top[0].name}님이고,` : ''}${top[0] ? ` 누적 1등은 ${top[0].name}님이에요!` : ''}`}`
       if (view.mid_rank) extra.push(['⏱️ 이어서 · 중간 순위', `벌써 절반 왔습니다! 중간 순위를 발표할게요. 3등은 ${top[2]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 1등은… ${top[0]?.name ?? '-'}님입니다! 남은 ${view.left_q}문제면 충분히 뒤집힐 수 있어요!`])
       if (view.next_x2) extra.push(['⚡ 이어서 · 다음은 점수 2배', '빔에 "다음 문제는 점수 2배!" 화면이 나와요. "자, 다음 문제는 점수 2배 문제입니다! 맞히면 점수가 두 배가 되는 대신, 그만큼 난이도도 있어요. 역전하실 분들은 집중해 주세요!"'])
       if (view.next_corner) extra.push(['🎬 이어서 · 다음 코너', `다음은 '${view.next_corner.round}' 코너입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}`])
@@ -430,13 +461,25 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니까 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`
       break
   }
+  const baseSay = say, baseSense = sense
+  if (ov.say && !['q', 'answer', 'final', 'prize'].includes(view.phase)) say = ov.say
+  const adlib = ov.adlib ?? sense
+  const sayDefault = view.phase === 'q' ? (cur?.now?.host ?? '') : view.phase === 'answer' ? (q?.note ?? '') : baseSay
+  async function saveOv(v) { try { await admin('script_set', { key: skey, ...v }); await loadOv(); setEditing(false) } catch { /* 메시지 표시됨 */ } }
 
   return <div className="host">
     {/* 멘트는 카드 하나에: 읽을 멘트 → 이어서 할 멘트 → 💡 애드립 */}
     <div className="host-say"><Mic size={18} /><div className="hs-body">
       <p>{say}</p>
       {extra.map(([t, x]) => <p key={t} className="hs-more"><b>{t}</b>{x}</p>)}
-      {sense.length > 0 && <div className="hs-adlib"><b>💡 애드립</b>{sense.map((t) => <span key={t}>{t}</span>)}</div>}
+      {adlib.length > 0 && <div className="hs-adlib"><b>💡 애드립</b>{adlib.map((t) => <span key={t}>{t}</span>)}</div>}
+      {skey && !blind && !editing && <div className="hs-edit-row">
+        {(ov.say || ov.adlib) && <small className="hs-edited">✏️ 고친 멘트</small>}
+        <button type="button" className="ghost hs-edit-btn" onClick={() => setEditing(true)}><PencilLine size={15} />멘트·애드립 고치기</button>
+      </div>}
+      {editing && <ScriptEditor key={skey} phase={view.phase} sayEditable={sayEditable}
+        say={ov.say ?? sayDefault} def={sayDefault} adlib={adlib} edited={!!(ov.say || ov.adlib)} baseAdlib={baseSense}
+        onSave={saveOv} onReset={() => saveOv({ say: null, adlib: [] })} onClose={() => setEditing(false)} />}
     </div></div>
     {view.phase === 'answer' && (view.mid_rank || view.next_corner || view.next_x2) && (() => { const sc = revealScenes(view); const names = [sc.includes('bridge') && '본게임 시작 화면', sc.includes('mid') && '중간 순위 발표', sc.includes('corner') && '다음 코너 소개', sc.includes('x2') && '점수 2배 예고'].filter(Boolean); return <div className="host-hint">빔·폰에 {names.join(' → ') || '결과 화면'}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&

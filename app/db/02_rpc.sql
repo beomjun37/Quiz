@@ -716,6 +716,22 @@ begin
       update hq_questions set pinned = true where idx = (p_arg->>'idx')::int;
     end if;
 
+  elsif p_action = 'script_list' then               -- 진행자가 고친 멘트·애드립 전부
+    return (select coalesce(jsonb_object_agg(key, jsonb_strip_nulls(jsonb_build_object('say', say, 'adlib', adlib))), '{}') from hq_script);
+
+  elsif p_action = 'script_set' then                -- {"key":"q:3:…","say":"…","adlib":["…"]} 둘 다 비우면 원래대로
+    if coalesce(p_arg->>'key', '') = '' then raise exception 'BAD_KEY'; end if;
+    if nullif(btrim(coalesce(p_arg->>'say', '')), '') is null and coalesce(jsonb_array_length(p_arg->'adlib'), 0) = 0 then
+      delete from hq_script where key = p_arg->>'key';
+    else
+      insert into hq_script (key, say, adlib, updated_at)
+      values (p_arg->>'key', nullif(btrim(coalesce(p_arg->>'say', '')), ''), case when coalesce(jsonb_array_length(p_arg->'adlib'), 0) > 0 then p_arg->'adlib' end, now())
+      on conflict (key) do update set say = excluded.say, adlib = excluded.adlib, updated_at = now();
+    end if;
+
+  elsif p_action = 'script_reset_all' then          -- 고친 멘트 전부 원래대로
+    delete from hq_script where true;
+
   elsif p_action = 'set_media' then                 -- 노래 시작 지점 저장 등: 한 문제의 노래 링크만 바꾼다(게임 중에도 가능)
     update hq_questions set media = coalesce(p_arg->>'media', '') where idx = (p_arg->>'idx')::int;
 
