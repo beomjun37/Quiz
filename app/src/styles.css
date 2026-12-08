@@ -702,7 +702,7 @@ html:has(#root > .phone) #root { height: 100dvh; display: flex; flex-direction: 
 .phone.fit3 .verdict-sub { font-size: 15px; } .phone.fit3 .dist-bar { height: 5px; } .phone.fit3 .note { font-size: 14px; }
 .phone.fit3 .timer b { font-size: 24px; } .phone.fit3 .round { font-size: 15px; }
 .ap-label { white-space: nowrap; flex-shrink: 0; } .answer-pill { max-width: 100%; } .answer-pill b { word-break: keep-all; }
-.screen h1.h-small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; } .board-title { margin: 2px 0; }
+.screen h1.h-small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; flex-shrink: 0; line-height: 1.4; padding-top: 2px; } .screen > .screen-rule { flex-shrink: 0; } .board-title { margin: 2px 0; }
 .phone.fit1 .pod.p1 { min-height: 150px; } .phone.fit1 .pod.p2 { min-height: 120px; } .phone.fit1 .pod.p3 { min-height: 96px; }
 .phone.fit1 .my-final { padding: 12px; } .phone.fit2 .pod .pl { font-size: 24px; } .phone.fit2 .pod.p1 { min-height: 130px; } .phone.fit2 .pod.p2 { min-height: 104px; } .phone.fit2 .pod.p3 { min-height: 84px; }
 .net-banner { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border-radius: 999px; background: #3a2a10; color: #ffd28a; border: 1px solid var(--beer); font-size: 15px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 20px rgb(0 0 0 / 0.5); }
