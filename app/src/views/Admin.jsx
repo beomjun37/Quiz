@@ -1148,6 +1148,8 @@ function AwardsEditor({ admin, view }) {
 //  - 정하기(setup): 경품 이름·인원을 바로 고친다(자동 저장). 행사가 끝나도 목록은 남아서 다음엔 고치기만.
 //  - 진행(prize 단계): 아래 큰 버튼 한 번에 한 단계(무대에 올리기 → 추첨 → 다음 경품) · 자리에 없으면 '다시 뽑기'
 //  - 추첨 대상: 입장한 사람 전원 − 퀴즈 시상자(설정한 시상 등수만큼) − 이미 당첨된 사람
+// 진행자에게만 '특별상'으로 보이는 경품(화면엔 이름만, 특별상은 진행자가 말로 소개)
+const SPECIAL = /특별상|크리스마스\s*트리/
 function PrizePanel({ admin, view, setup = false }) {
   const [list, setList] = useState([])
   const load = () => admin('prize_list').then(setList).catch(() => {})
@@ -1165,7 +1167,7 @@ function PrizePanel({ admin, view, setup = false }) {
     <p className="group-label">🎁 랜덤 경품 추첨 <small>아래 버튼으로 하나씩 · {rule}</small></p>
     <div className="group">
       {list.map((p, i) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
-        <div className="pz-main"><small className="num" style={{ color: 'var(--beer)', marginRight: 6 }}>{/특별상/.test(p.name) ? '특별상' : `${list.slice(i).filter((x) => !/특별상/.test(x.name)).length}등`}</small><b>{p.name}</b> <small className="num">{p.cnt}명</small>
+        <div className="pz-main"><small className="num" style={{ color: 'var(--beer)', marginRight: 6 }}>{SPECIAL.test(p.name) ? '특별상' : `${list.slice(i).filter((x) => !SPECIAL.test(x.name)).length}등`}</small><b>{p.name}</b> <small className="num">{p.cnt}명</small>
           {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
         <div className="pz-btns">
           {!p.drawn ? <small className="pz-win">{cur === p.id ? '지금 차례' : '대기'}</small> : <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
