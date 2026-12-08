@@ -414,7 +414,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰을 꺼내 주세요. 화면의 QR을 찍고 닉네임만 쓰면 바로 입장돼요! 화면 밝기는 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어오셨어요! 빨리 맞힐수록 높은 점수를 획득하고, TOP ${view.use_awards && view.awards?.length ? view.awards.length : 5} 안에 드시면 상품이 있습니다!`
       break
     case 'q':
-      if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"다들 폰 소리 키우셨나요? 하나, 둘, 셋!" 하고 아래 노래 시작 버튼을 누르세요. 빔과 참가자 폰에서 노래가 나오고, 타이머도 같이 시작돼요.'])
+      if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"자, 다들 귀 기울여 주세요! 하나, 둘, 셋!" 하고 아래 노래 시작 버튼을 누르세요. 빔과 참가자 폰에서 노래가 나오고, 타이머도 같이 시작돼요.'])
       say = q.practice ? `${(!blind && hostText) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && hostText) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
       if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배 문제예요! 맞히면 점수를 두 배로 받습니다. 역전 찬스예요!"'])
       break

@@ -184,7 +184,7 @@ function QBoard({ view }) {
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
     {q.x2 && !revealed && <p className="screen-rule x2-rule"><Zap size={30} />점수 2배 문제! 맞히면 점수 두 배</p>}
     {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
-    {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 소리 키우고 기다려 주세요' : '노래를 잘 들어 보세요!'}</p>}
+    {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 귀 기울여 주세요' : '노래를 잘 들어 보세요!'}</p>}
     {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
     <div className={(q.has_image || q.reveal) && !(revealed && step > 0) ? 'img-split' : 'no-split'}>
     {(q.has_image || q.reveal) && !(revealed && step > 0) && <div className="screen-img"><QImage q={q} left={revealed ? 0 : left} /></div>}
