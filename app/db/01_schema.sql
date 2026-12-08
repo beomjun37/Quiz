@@ -245,3 +245,6 @@ alter table hq_state add column if not exists sound_test_at timestamptz;
 -- 퀴즈 시상을 진행자 버튼으로 한 등수씩: award_step 0=시상 시작 화면, 1..N=N등부터 차례로 클로즈업, N+1=전체 목록
 alter table hq_state add column if not exists award_step int not null default 0;
 alter table hq_state add column if not exists award_at timestamptz;
+
+-- 문제별 애드립: {"q": [문제 낼 때], "a": [정답 공개 때]}
+alter table hq_questions add column if not exists adlib jsonb not null default '{}';

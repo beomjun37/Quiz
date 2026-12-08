@@ -687,9 +687,9 @@ begin
   elsif p_action = 'questions' then                 -- 문항 통째로 교체
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     delete from hq_questions where true;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2)
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2, adlib)
     select (ord - 1)::int, coalesce(e->>'round', ''), e->>'type', e->>'q', coalesce(e->'opts', '[]'), (e->>'answer')::int,
-           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false)
+           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false), coalesce(e->'adlib', '{}')
     from jsonb_array_elements(p_arg->'list') with ordinality as t(e, ord);
     delete from hq_images where idx >= (select count(*) from hq_questions);
     delete from hq_audio where idx >= (select count(*) from hq_questions);
@@ -974,7 +974,6 @@ end $$;
 --   기본     : 정답 500 + 빠르기 최대 500
 --   2배 카드 : 이번 문제 기본 점수 한 번 더
 --   콤보     : 3연속 정답부터 맞힐 때마다 +200
---   역전     : 문제 직전 순위가 하위 30%인 사람이 맞히면 기본 점수의 50% 추가
 --   베팅     : 건 점수만큼 맞히면 더하고 틀리면(안 풀어도) 뺀다
 --   투표     : 정답이 없어 점수·콤보에 영향 없음
 create or replace function hq_reveal()
@@ -1040,7 +1039,7 @@ begin
     from (
       select x.*,
              case when x.correct and (coalesce(q.x2, false) or (x.card = 'double' and x.card_qi = s.qi)) then x.base else 0 end as dbl,
-             case when x.correct and x.prev_rank > cut and total >= 4 then round(x.base * 0.5)::int else 0 end as under,
+             0 as under,   -- 역전 보너스는 없앴다(공정성)
              case when x.correct and x.streak + 1 >= 3 then 200 else 0 end as combo,
              case when x.stake = 0 then 0 when x.correct then x.stake else -x.stake end as bet
       from (

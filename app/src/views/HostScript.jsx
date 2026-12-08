@@ -88,7 +88,16 @@ const REVEAL_LINES = {
   blur: ['흐릿하던 사진이 점점 선명해지고 있어요!', '실눈을 뜨고 보시면 더 잘 보입니다~'],
   silhouette: ['그림자만 보이다가 점점 원래 색이 돌아와요!', '윤곽만 보고 맞히시면 진짜 고수입니다!'],
 }
-export function sceneAdlib(view, questions, { correct = null, trapHit = null } = {}) {
+// 문제별로 써 둔 애드립(adlib.q / adlib.a)을 먼저, 그 뒤에 상황 애드립(제출률·정답률·1등 등)을 붙인다
+export function sceneAdlib(view, questions, opt = {}) {
+  const base = baseAdlib(view, questions, opt)
+  const q = view.question
+  const own = (q && (questions ?? []).find((x) => x.idx === q.idx)?.adlib) || {}
+  const mine = (view.phase === 'q' ? own.q : view.phase === 'answer' ? own.a : null) ?? []
+  if (!mine.length) return base
+  return [...mine, ...base.filter((t) => !mine.includes(t))].slice(0, mine.length + 2)
+}
+function baseAdlib(view, questions, { correct = null, trapHit = null } = {}) {
   const q = view.question, ph = view.phase
   const out = []
   if (ph === 'q' && q) {
