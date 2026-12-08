@@ -305,7 +305,7 @@ function End({ view }) {
 function TotalSwap({ view }) {
   const [ph, setPh] = useState('before')
   return <>
-    <p className="board-title">{ph === 'before' ? '📋 직전 순위' : '👑 누적 순위'}</p>
+    <p className="board-title">👑 누적 순위</p>
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 280) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
