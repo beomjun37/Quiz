@@ -284,7 +284,7 @@ function Draw({ view: v }) {
     <Head left={<><Gift size={30} />행운의 추첨</>} right={`${view.drawn}명 당첨`} />
     <div style={{ flex: 1, display: 'grid', alignContent: 'center' }}>
       <div className={`wheel ${done ? 'done' : ''}`}>{!view.winner ? '두근두근' : done ? (v.winners ?? []).map((w) => w.name).join(' · ') : shown}</div>
-      {done && <p className="title" style={{ textAlign: 'center' }}>축하합니다! 앞으로 나와 주세요</p>}
+      {done && <p className="title" style={{ textAlign: 'center' }}>축하합니다! 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
     </div>
   </div>
 }

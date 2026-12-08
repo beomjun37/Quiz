@@ -586,7 +586,7 @@ function Draw({ view }) {
     {ws.length > 0 && !done && <div className="wheel-phone">{shown}</div>}
     {ws.length > 0 && done && <>
       <div className="winners">{ws.map((w) => <span key={w.name} className={w.is_me ? 'me' : ''}>{w.name}</span>)}</div>
-      <p className="title" style={{ fontSize: 24 }}>{mine ? '당첨! 앞으로 나와 주세요' : `${ws.length}명 당첨, 축하합니다!`}</p>
+      <p className="title" style={{ fontSize: 24 }}>{mine ? '당첨! 선물은 이번 주 안에 부서에서 전달해 드려요' : `${ws.length}명 당첨, 축하합니다!`}</p>
     </>}
     {view.drawn > 0 && <p className="lead num">지금까지 행운상 {view.drawn}명</p>}
   </div>
