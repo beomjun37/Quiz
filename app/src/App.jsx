@@ -8,7 +8,7 @@ import { UpdateBanner } from './lib/update'
 import { useSkin, SkinChrome } from './lib/skin'
 
 // 해시 라우터 — GitHub Pages 에서 새로고침해도 404 가 안 난다.
-//   #/        참가자 폰      #/screen  TV·빔프로젝터      #/admin  진행자
+//   #/        참가자 폰      #/screen  TV·빔프로젝터      #/admin(#/host)  진행자
 export default function App() {
   const [route, setRoute] = useState(location.hash.slice(1) || '/')
   useEffect(() => {
@@ -16,6 +16,6 @@ export default function App() {
     addEventListener('hashchange', f); return () => removeEventListener('hashchange', f)
   }, [])
   const [skin, setSkin] = useSkin()
-  const page = route.startsWith('/demo') ? <Demo /> : route.startsWith('/screen') ? <Screen /> : route.startsWith('/admin') ? <Admin /> : route.startsWith('/sim') ? <Sim /> : <SkinChrome skin={skin} setSkin={setSkin}><Phone /></SkinChrome>
+  const page = route.startsWith('/demo') ? <Demo /> : route.startsWith('/screen') ? <Screen /> : (route.startsWith('/admin') || route.startsWith('/host')) ? <Admin /> : route.startsWith('/sim') ? <Sim /> : <SkinChrome skin={skin} setSkin={setSkin}><Phone /></SkinChrome>
   return <><UpdateBanner />{page}</>
 }

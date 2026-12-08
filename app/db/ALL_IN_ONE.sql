@@ -184,6 +184,9 @@ alter table hq_state add column if not exists prize_id int;
 -- 선물·경품 사진: key 'p:<경품 id>' 또는 'a:<등수>'. ver 로 화면 캐시를 갈아 끼운다
 create table if not exists hq_gift_img (key text primary key, data text not null, ver bigint not null default 0);
 alter table hq_gift_img enable row level security;
+-- 진행자 멘트·애드립 직접 고친 것(원래 멘트는 그대로 두고 덮어쓰기만 한다 → '원래대로'는 이 줄만 지우면 된다)
+create table if not exists hq_script (key text primary key, say text, adlib jsonb, updated_at timestamptz not null default now());
+alter table hq_script enable row level security;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
 -- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
@@ -959,6 +962,22 @@ begin
       on conflict (idx) do update set data = excluded.data;
       update hq_questions set pinned = true where idx = (p_arg->>'idx')::int;
     end if;
+
+  elsif p_action = 'script_list' then               -- 진행자가 고친 멘트·애드립 전부
+    return (select coalesce(jsonb_object_agg(key, jsonb_strip_nulls(jsonb_build_object('say', say, 'adlib', adlib))), '{}') from hq_script);
+
+  elsif p_action = 'script_set' then                -- {"key":"q:3:…","say":"…","adlib":["…"]} 둘 다 비우면 원래대로
+    if coalesce(p_arg->>'key', '') = '' then raise exception 'BAD_KEY'; end if;
+    if nullif(btrim(coalesce(p_arg->>'say', '')), '') is null and coalesce(jsonb_array_length(p_arg->'adlib'), 0) = 0 then
+      delete from hq_script where key = p_arg->>'key';
+    else
+      insert into hq_script (key, say, adlib, updated_at)
+      values (p_arg->>'key', nullif(btrim(coalesce(p_arg->>'say', '')), ''), case when coalesce(jsonb_array_length(p_arg->'adlib'), 0) > 0 then p_arg->'adlib' end, now())
+      on conflict (key) do update set say = excluded.say, adlib = excluded.adlib, updated_at = now();
+    end if;
+
+  elsif p_action = 'script_reset_all' then          -- 고친 멘트 전부 원래대로
+    delete from hq_script where true;
 
   elsif p_action = 'set_media' then                 -- 노래 시작 지점 저장 등: 한 문제의 노래 링크만 바꾼다(게임 중에도 가능)
     update hq_questions set media = coalesce(p_arg->>'media', '') where idx = (p_arg->>'idx')::int;
