@@ -337,7 +337,7 @@ function NextBtn({ view, busy, label, onGo }) {
   else if (view.phase === 'final' && view.awards?.length && view.award_at && view.award_step >= 1 && view.award_step <= view.awards.length) { key = 'award'; left = Math.ceil(awardNameMs(view.awards.length - view.award_step) / 1000 - since(view.award_at)) }
   else if (view.phase === 'prize' && view.prize?.drawn_at) { key = 'prize'; left = Math.ceil(prizeEndMs(view.prize.cnt) / 1000 - since(view.prize.drawn_at)) }
   useEffect(() => { if (left > 0) { const t = setTimeout(() => tick((x) => x + 1), 1000); return () => clearTimeout(t) } }, [left])
-  const what = { total: '이번 문제 TOP 5 · 누적 순위', bridge: '본게임 시작 화면', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면', award: '수상자 이름 공개', prize: '당첨자 발표' }[key]
+  const what = { total: '이번 문제 TOP 5 · 누적 순위', bridge: '본게임 시작 · 첫 코너 소개', mid: '중간 순위 발표', corner: '다음 코너 소개 화면', x2: '점수 2배 예고 화면', award: '수상자 이름 공개', prize: '당첨자 발표' }[key]
   return <button className={`go big ${left > 0 ? 'waiting' : ''}`} disabled={busy} onClick={async () => {
     if (left > 0 && !(await ask(`아직 빔에서 ${what} 진행 중이에요(${left}초 남음).\n그래도 바로 넘어갈까요?`, { ok: '바로 넘어가기' }))) return
     onGo()
