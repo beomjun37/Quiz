@@ -423,6 +423,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'
       break
     case 'prize':
+      if (view.prize?.total) extra.push(['🤫 나만 보는 등수', `${view.prize.total - view.prize.idx + 1}등 · ${view.prize.cnt}명 (화면엔 등수가 안 나와요)`])
       say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분은 앞으로 나와 주세요. 자리에 안 계시면 다시 뽑습니다!' : `다음은 ${view.prize?.name ?? '경품'} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
@@ -440,6 +441,10 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
     {view.phase === 'answer' && (view.mid_rank || view.next_corner || view.next_x2) && (() => { const sc = revealScenes(view); const names = [sc.includes('bridge') && '본게임 시작 화면', sc.includes('mid') && '중간 순위 발표', sc.includes('corner') && '다음 코너 소개', sc.includes('x2') && '점수 2배 예고'].filter(Boolean); return <div className="host-hint">빔·폰에 {names.join(' → ') || '결과 화면'}까지 약 {scenesTotalSec(sc)}초 이어져요. 다 나온 뒤에 다음 문제를 열어 주세요.</div> })()}
     {nx && nx.reveal && !nx.has_image && ['lobby', 'answer', 'bet'].includes(view.phase) &&
       <div className="warn"><AlertTriangle size={16} />다음 {nx.idx + 1}번은 사진 문제인데 사진이 없어요. 문항 편집에서 붙이거나 건너뛰세요.</div>}
+    {((view.phase === 'q' && view.question?.music) || (nx && (nx.media || audios.includes(nx.idx)) && ['lobby', 'answer', 'bet'].includes(view.phase))) && <div className="group">
+      <button className="row-btn" onClick={() => admin('song_phone', { on: !view.song_phone_on }).catch(() => {})}>
+        <Music size={20} /><span>참가자 폰에서도 노래 틀기<small>{view.song_phone_on ? '빔과 모든 참가자 폰에서 나와요' : '빔 스피커에서만 나와요 (권장 · 렉 걱정 없음)'}</small></span><i className={`ios-switch ${view.song_phone_on ? 'on' : ''}`} /></button>
+    </div>}
     {q && view.phase === 'q' && view.question?.music && <p className="host-hint"><Music size={14} style={{ verticalAlign: -2 }} /> 노래는 빔{view.song_phone_on ? '과 참가자 폰' : ''}에서 나와요. 진행자 폰에서는 소리가 나지 않아요.</p>}
 
     {q && view.phase === 'q' && !audios.includes(q.idx) && cur?.now?.media && !parseYouTube(cur.now.media) && <div className="warn"><AlertTriangle size={16} />이 노래 문제는 음원·유튜브 링크가 없어 빔에서 노래가 안 나와요. 문제 탭에서 음원을 올려 주세요.</div>}
@@ -1159,8 +1164,8 @@ function PrizePanel({ admin, view, setup = false }) {
   if (!setup) return <div className="prize-panel">
     <p className="group-label">🎁 랜덤 경품 추첨 <small>아래 버튼으로 하나씩 · {rule}</small></p>
     <div className="group">
-      {list.map((p) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
-        <div className="pz-main"><b>{p.name}</b> <small className="num">{p.cnt}명</small>
+      {list.map((p, i) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
+        <div className="pz-main"><small className="num" style={{ color: 'var(--beer)', marginRight: 6 }}>{list.length - i}등</small><b>{p.name}</b> <small className="num">{p.cnt}명</small>
           {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
         <div className="pz-btns">
           {!p.drawn ? <small className="pz-win">{cur === p.id ? '지금 차례' : '대기'}</small> : <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
