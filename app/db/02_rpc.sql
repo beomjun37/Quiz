@@ -261,6 +261,7 @@ begin
           from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
     'ranking', (select coalesce(jsonb_agg(x order by x.rank, x.created_at), '[]') from (
         select name, score, last_gain as gain, prev_rank, streak, created_at, id = p_player as is_me,
+               case when s.phase = 'answer' then last_bonus end as bonus,
                rank() over (order by score desc)::int as rank,
                -- 올인 베팅 문제 동안: 이 사람이 건 비율(100 올인 / 50 반만 / 0 안 걸기)
                case when s.phase = 'bet' or (s.phase in ('q', 'answer') and coalesce(q.is_bet, false))
