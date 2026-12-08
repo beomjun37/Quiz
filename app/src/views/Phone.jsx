@@ -328,7 +328,7 @@ function PhoneSong({ view }) {
   if (view.song_wait && st !== 'tap') return null   // 기다리는 동안엔 아래 '곧 노래가 나와요' 안내 하나만
   if (st === 'tap') return <button className="music tap" onClick={start}><Volume2 size={20} />눌러서 노래 듣기</button>
   return <div className="music"><span className={`eq ${st === 'play' && vol ? '' : 'still'}`}><i /><i /><i /><i /></span>
-    {st === 'wait' ? '노래 준비 완료! 곧 나와요' : st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 소리를 키워 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}
+    {st === 'wait' ? '노래 준비 완료! 곧 나와요' : st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 귀 기울여 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}
     {st === 'play' && <button className="music-mute" aria-label={vol ? '소리 끄기' : '소리 켜기'} onClick={() => setVol((v) => !v)}>{vol ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>}
   </div>
 }
@@ -369,7 +369,7 @@ function Question({ view, me, act, busy }) {
     {(q.hints ?? []).length > 0 && <Hints q={q} left={left} />}
     {q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     q.type === 'num' || q.type === 'unique' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
-    (view.song_wait ? <div className="late-box"><b>🎵</b><span>곧 노래가 나와요!<br />소리 키우고 기다려 주세요. 노래가 나오면 바로 고를 수 있어요</span></div> :
+    (view.song_wait ? <div className="late-box"><b>🎵</b><span>곧 노래가 나와요!<br />귀 기울이고 기다려 주세요. 노래가 나오면 바로 고를 수 있어요</span></div> :
     late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
     <div className={`choices ${ox ? 'ox' : ''} ${!ox && options(q).every(([l]) => String(l).length <= 7) ? 'two' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => hide.includes(i)
