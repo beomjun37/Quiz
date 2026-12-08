@@ -1145,6 +1145,7 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .prize-stage.phone .ps-img { width: 64px; height: 64px; }
 .prize-stage.phone .tray-item { font-size: 14px; padding: 5px 10px 5px 5px; }
 .row.first .bet-tag.bonus { background: rgb(0 0 0 / 0.16); color: #15130f; }
+.row.first .bet-tag.half { background: #15130f; color: var(--beer); } .row.first .bet-tag.none { background: rgb(0 0 0 / 0.18); color: #15130f; }
 /* 진행자 멘트 바로 고치기 */
 .hs-edit-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px dashed rgb(255 181 71 / 0.25); }
 .hs-edit-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; padding: 6px 10px; margin: 0; }
