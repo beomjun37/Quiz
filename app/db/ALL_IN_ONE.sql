@@ -190,6 +190,7 @@ alter table hq_state add column if not exists roulette jsonb;
 alter table hq_state add column if not exists awards jsonb not null default '[]';
 -- 노래 문제: 올린 음원을 각자 폰에서 틀지(true) 빔에서만 틀지(false)
 alter table hq_state add column if not exists song_phone boolean not null default true;
+alter table hq_state alter column song_phone set default false;   -- 기본은 빔 스피커에서만
 -- 게임 끝나고 할 것: 퀴즈 시상(선물 공개), 랜덤 경품 추첨
 alter table hq_state add column if not exists use_awards boolean not null default true;
 alter table hq_state add column if not exists use_prize boolean not null default true;
