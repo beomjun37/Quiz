@@ -805,7 +805,12 @@ begin
         select q.idx, q.round, q.q, q.type,
                (select count(*) from hq_answers a where a.qi = q.idx)::int answered,
                (select count(*) from hq_answers a where a.qi = q.idx and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
-        from hq_questions q where not q.practice and q.idx <= s.qi) y));
+        from hq_questions q where not q.practice and q.idx <= s.qi) y),
+      -- 퀴즈 시상 선물 목록(1등부터) · 랜덤 경품 당첨자(추첨한 것만, 뽑힌 순서대로)
+      'awards', coalesce(s.awards, '[]'::jsonb),
+      'prizes', (select coalesce(jsonb_agg(jsonb_build_object('name', z.name, 'cnt', z.cnt,
+          'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'bot', p.is_bot) order by array_position(z.winners, p.id)), '[]') from hq_players p where p.id = any(z.winners)))
+          order by z.ord, z.id), '[]') from hq_prizes z where z.drawn_at is not null));
 
   elsif p_action = 'bank_delete' then               -- 은행에서 여러 문제 지우기({"ids":[..]}). 지운 문제는 기억해서 파일을 다시 적용해도 안 살아난다
     insert into hq_bank_deleted (q, media) select q, media from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int) on conflict do nothing;

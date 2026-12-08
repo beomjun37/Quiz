@@ -538,13 +538,23 @@ function EndControl({ view, run, busy, admin }) {
 // 최종 순위 + 문제별 정답률을 엑셀(.xlsx) 파일로. 기본은 바로 다운로드, 공유는 고를 때만.
 async function saveResults(admin, share = false) {
   let r; try { r = await admin('results') } catch { return }
-  const players = [['순위', '닉네임', '점수', '맞힌 문제', '최고 연속 정답'], ...r.players.filter((p) => !p.bot).map((p) => [p.rank, p.name, p.score, p.correct, p.max_streak])]
+  // 실제 참가자만. 리허설처럼 가상 참가자뿐이면 가상 참가자라도 넣어 빈 파일이 되지 않게 한다
+  const humans = r.players.filter((p) => !p.bot), list = humans.length ? humans : r.players
+  const awards = Array.isArray(r.awards) ? r.awards : []
+  const players = [['순위', '닉네임', '점수', '맞힌 문제', '최고 연속 정답', '시상 선물'], ...list.map((p) => [p.rank, p.name + (p.bot ? ' (가상)' : ''), p.score, p.correct, p.max_streak, awards[p.rank - 1] ?? ''])]
+  const prizes = [['경품', '당첨 순서', '당첨자'], ...(r.prizes ?? []).flatMap((z) => z.winners.length ? z.winners.map((w, i) => [z.name, i + 1, w.name + (w.bot ? ' (가상)' : '')]) : [[z.name, '-', '당첨자 없음']])]
   const qs = [['번호', '코너', '문제', '응답 수', '정답 수', '정답률(%)'],
     ...r.questions.map((q, i) => [i + 1, q.round, q.q, q.answered, q.type === 'poll' ? '-' : q.correct, q.answered && q.type !== 'poll' ? Math.round((q.correct / q.answered) * 100) : '-'])]
-  const blob = makeXlsx([{ name: '최종 순위', rows: players, widths: [8, 22, 12, 12, 16] }, { name: '문제별 정답률', rows: qs, widths: [8, 16, 60, 10, 10, 12] }])
+  const blob = makeXlsx([{ name: '최종 순위', rows: players, widths: [8, 22, 12, 12, 16, 36] }, { name: '문제별 정답률', rows: qs, widths: [8, 16, 60, 10, 10, 12] }, { name: '경품 당첨자', rows: prizes, widths: [40, 10, 24] }])
   // 파일 이름은 영문·숫자로: 한글 이름은 일부 브라우저가 무시하고 'download'로 저장해 버린다
   const d = new Date(), name = `quiz_result_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.xlsx`
   const file = new File([blob], name, { type: blob.type })
+  // 카톡·네이버 같은 앱 안 브라우저는 파일 받기가 막혀 있다: 공유하기로 먼저 시도하고, 안 되면 안내
+  const inApp = /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)
+  if (inApp && !share) {
+    try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return } } catch { return }
+    if (!(await ask('카톡 안에서 연 화면이라 파일 저장이 막힐 수 있어요.\n오른쪽 위 메뉴 → "다른 브라우저로 열기"(크롬·사파리)에서 다시 눌러 주세요.', { ok: '그래도 받아 보기', cancel: '닫기' }))) return
+  }
   if (share) { try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return } } catch { return } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name
   a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href) }, 10000)
