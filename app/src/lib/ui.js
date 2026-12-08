@@ -12,7 +12,7 @@ export function options(q) {
 
 export const ERR = {
   BAD_IMAGE: '사진 파일만 올릴 수 있어요',
-  NAME_TAKEN: '이미 있는 닉네임이에요. 다른 걸로 해볼까요?',
+  NAME_TAKEN: '이미 누가 쓰고 있는 닉네임이에요. 다른 닉네임으로 들어와 주세요!',
   BAD_NAME: '닉네임을 1~12자로 적어 주세요',
   TOO_LATE: '시간이 지났어요',
   NOT_OPEN: '지금은 답을 낼 수 없어요',

@@ -285,12 +285,9 @@ end $$;
 -- 이어서 하기: 다른 브라우저로 열었거나 기록이 지워진 폰에서 같은 닉네임으로 다시 들어온다(점수·순위 그대로)
 create or replace function hq_resume(p_name text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare r hq_players;
 begin
-  select * into r from hq_players
-   where lower(replace(name, ' ', '')) = lower(replace(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'), ' ', '')) and not is_bot;
-  if not found then raise exception 'NO_PLAYER'; end if;
-  return to_jsonb(r);
+  -- 같은 닉네임으로 남의 기록에 들어가는 걸 막으려고 닫아 둔다(닉네임 중복 입장 방지)
+  raise exception 'NAME_TAKEN';
 end $$;
 
 -- 노래 문제 음원을 참가자 폰으로: 그 문제가 열려 있는 동안만 받을 수 있다(미리 듣기 방지)
