@@ -1009,7 +1009,7 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .join-qr div { display: grid; gap: 2px; justify-items: center; font-size: 13px; color: var(--mute); text-align: center; } .join-qr b { color: var(--fg); font-size: 14px; }
 .join-qr span { display: inline-flex; gap: 4px; align-items: center; font-weight: 700; }
 /* QR이 떠 있는 동안엔 화면 오른쪽을 비워 둬서 보기 글자를 가리지 않게 */
-.join-qr ~ .screen { padding-right: 150px; }
+.join-qr ~ .screen { padding-right: 190px; }
 @media (min-width: 1600px) and (min-height: 900px) { .join-qr img { width: 140px; height: 140px; } .join-qr div { font-size: 16px; } .join-qr b { font-size: 17px; } }
 
 /* 진행 대본 */
@@ -1137,3 +1137,11 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .award-stage.phone .aws-photo { width: min(62vw, 260px); border-radius: 20px; }
 .award-stage.phone .aws-gift { font-size: 18px; }
 .award-stage.phone .aws-name { font-size: 30px; }
+/* 순위 줄: 이름만 말줄임, 태그(베팅·역전·연속)는 끝까지 보이게 */
+.mini-row span.nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mini-row span.nm > em { font-style: normal; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-row span.nm > :not(em) { flex: none; }
+.prize-stage.phone .ps-name { font-size: 26px; }
+.prize-stage.phone .ps-img { width: 64px; height: 64px; }
+.prize-stage.phone .tray-item { font-size: 14px; padding: 5px 10px 5px 5px; }
+.row.first .bet-tag.bonus { background: rgb(0 0 0 / 0.16); color: #15130f; }

@@ -11,7 +11,7 @@ const MIX = 3200, EACH = 2600
 export const prizeEndMs = (n) => MIX + Math.max(n - 1, 0) * EACH + 1200   // 당첨자 n명 공개가 다 끝나는 시각(추첨 순간부터)
 const COLORS = ['#ffb547', '#4c8dff', '#ff5a5f', '#3ddc97', '#c084fc', '#f472b6', '#22d3ee', '#facc15']
 // 당첨자 칸 높이: 한 줄에 빔 3명·폰 2명(긴 닉네임 기준) 기준으로 미리 잡는다
-const trayH = (cnt, phone) => { const rows = Math.ceil(Math.max(cnt ?? 1, 1) / (phone ? 2 : 3)); return rows * (phone ? 44 : 64) + (rows - 1) * 10 }
+const trayH = (cnt, phone) => { const rows = Math.ceil(Math.max(cnt ?? 1, 1) / (phone ? 2 : 3)); return rows * (phone ? 40 : 64) + (rows - 1) * 10 }
 const short = (n) => (n.length > 5 ? `${n.slice(0, 5)}…` : n)
 
 // 기준 시각부터 지난 ms. 렌더할 때마다 새로 계산해서(기준이 바뀐 첫 화면에도 옛 값이 남지 않게) 0.1초마다 다시 그린다
@@ -89,7 +89,7 @@ export default function PrizeStage({ view, phone = false }) {
       <h1 className="ps-name">{pz.name} <small>{pz.cnt}명</small></h1>
     </div>
     <div className="ps-body">
-      {!done && <Drum names={pz.pool} mixing={pz.drawn_at && el < MIX + winners.length * EACH} size={phone ? 220 : 380} />}
+      {!done && <Drum names={pz.pool} mixing={pz.drawn_at && el < MIX + winners.length * EACH} size={phone ? 180 : 380} />}
       {current && <div key={shown} className="ps-reveal"><span className="ball big" style={{ background: COLORS[(shown - 1) % COLORS.length] }}>{shown}</span><b>{current.name}</b></div>}
     </div>
     {/* 당첨자 칸은 처음부터 자리를 잡아 둔다: 이름이 하나씩 붙어도 추첨통이 밀려 올라가지 않게 */}

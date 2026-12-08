@@ -6,12 +6,13 @@ export function BetTag({ pct }) {
 }
 
 // 추가 점수를 받은 이유를 이름 옆 태그로 보여 준다(점수 2배·역전·연속 정답)
-export function BonusTags({ b }) {
+// compact: 폰처럼 좁은 줄에선 점수 없이 짧게(이름이 덜 잘리게)
+export function BonusTags({ b, compact = false }) {
   if (!b) return null
   const t = [
-    b.double > 0 && `2배 +${b.double}`,
-    b.underdog > 0 && `역전 +${b.underdog}`,
-    b.streak >= 2 && (b.combo > 0 ? `🔥${b.streak}연속 +${b.combo}` : `🔥${b.streak}연속`),
+    b.double > 0 && (compact ? '2배' : `2배 +${b.double}`),
+    b.underdog > 0 && (compact ? '역전' : `역전 +${b.underdog}`),
+    b.streak >= 2 && (compact ? `🔥${b.streak}` : b.combo > 0 ? `🔥${b.streak}연속 +${b.combo}` : `🔥${b.streak}연속`),
   ].filter(Boolean)
   return <>{t.map((x) => <i key={x} className="bet-tag bonus">{x}</i>)}</>
 }
