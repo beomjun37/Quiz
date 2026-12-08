@@ -77,7 +77,7 @@ export default function PrizeStage({ view, phone = false }) {
     <div className="pw-badge"><Sparkles size={20} />당첨!</div>
     {pz.img ? <GiftImg k={`p:${pz.id}`} ver={pz.img} className="pw-img" alt={pz.name} /> : <Gift size={64} />}
     <h1>{pz.name}</h1>
-    <p>축하해요! 앞으로 나와 주세요 🎉</p>
+    <p>축하해요! 선물은 이번 주 안에 부서에서 전달해 드려요 🎉</p>
   </div>
 
   return <div className={`prize-stage ${phone ? 'phone' : ''}`}>
@@ -93,7 +93,7 @@ export default function PrizeStage({ view, phone = false }) {
     </div>
     {shown > 0 && <div className="ps-tray">{winners.slice(0, shown).map((w, i) => (
       <span key={i} className={`tray-item ${w.is_me ? 'me' : ''}`}><i style={{ background: COLORS[i % COLORS.length] }}>{i + 1}</i>{w.name}</span>))}</div>}
-    {done && <p className="ps-done">🎉 축하합니다! 당첨되신 분은 앞으로 나와 주세요</p>}
+    {done && <p className="ps-done">🎉 축하합니다! 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
     {phone && pz.drawn_at && meWon < 0 && done && <p className="ps-next">아쉽지만 다음 경품을 노려 보세요!</p>}
   </div>
 }
@@ -129,7 +129,7 @@ export function AwardStage({ view, phone = false }) {
   }, [curOn]) // eslint-disable-line
   const mine = (view.ranking ?? []).findIndex((p, i) => i < n && p.is_me)
   if (step === 0) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${n}명을 ${n}등부터 발표합니다!`} />
-  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}앞으로 나와 주세요</span></div>
+  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}이번 주 안에 부서에서 전달해 드려요</span></div>
 
   if (spot >= 0) {
     const p = view.ranking?.[spot]
@@ -158,6 +158,6 @@ export function AwardStage({ view, phone = false }) {
     })}</div>
     {myBox}
     {phone && mine < 0 && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
-    {!phone && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
+    {!phone && <p className="ps-done">🎉 수상자 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
   </div>
 }
