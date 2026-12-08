@@ -423,6 +423,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'
       break
     case 'prize':
+      if (view.prize?.total) extra.push(['🤫 나만 보는 등수', `${view.prize.total - view.prize.idx + 1}등 · ${view.prize.cnt}명 (화면엔 등수가 안 나와요)`])
       say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분은 앞으로 나와 주세요. 자리에 안 계시면 다시 뽑습니다!' : `다음은 ${view.prize?.name ?? '경품'} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
