@@ -18,7 +18,7 @@ export default function Screen() {
   const { view, error } = useView(null, 1500)
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
-  if (!view) return <div className="screen"><h1>퀴즈 한잔</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
+  if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
   return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
@@ -95,7 +95,7 @@ function JoinQR({ view }) {
 function Lobby({ view }) {
   const qr = useJoinQR()
   return <div className="screen">
-    <Head left={<><Beer size={30} />퀴즈 한잔</>} right="개인전" />
+    <Head left={<><Beer size={30} />한잔 퀴즈</>} right="개인전" />
     <div className="lobby">
       <div className="qr">{qr && <img src={qr} alt="입장 QR 코드" width={340} height={340} style={{ display: 'block' }} />}</div>
       <div style={{ display: 'grid', gap: 14 }}>
@@ -292,7 +292,7 @@ function Draw({ view: v }) {
 // 마무리: 진행자가 쓴 인사말만 크게 (순위는 시상에서 이미 발표)
 function End({ view }) {
   return <div className="screen">
-    <Head left={<><Beer size={30} />퀴즈 한잔</>} right={`${view.players}명 참여`} />
+    <Head left={<><Beer size={30} />한잔 퀴즈</>} right={`${view.players}명 참여`} />
     <div className="end-screen-msg">
       <div className="corner-emoji">🍻</div>
       <h1>{view.end_msg}</h1>

@@ -57,7 +57,7 @@ export default function Phone() {
 
   if (!view) return (
     <div className="phone"><div className="center"><div className="big-icon"><Beer size={38} /></div>
-      <p className="title">퀴즈 한잔</p><p className="lead">{error ? '연결 중이에요…' : '불러오는 중…'}</p></div></div>
+      <p className="title">한잔 퀴즈</p><p className="lead">{error ? '연결 중이에요…' : '불러오는 중…'}</p></div></div>
   )
 
   if (!pid) return <Join view={view} act={act} busy={busy} onJoined={(id) => { setKicked(false); store(id); setPid(id) }}
@@ -163,7 +163,7 @@ function Join({ view, act, msg, busy, onJoined }) {
       <div className="live" style={{ paddingTop: 6 }}><i className="dot" /><span>지금 <b>{live}</b> · <b className="num">{view.players}</b>명 참여 중</span></div>
       <div style={{ display: 'grid', gap: 10, marginTop: 24 }}>
         <div className="big-icon"><Beer size={38} /></div>
-        <h1 className="title">퀴즈 한잔</h1>
+        <h1 className="title">한잔 퀴즈</h1>
         <p className="lead">닉네임 하나면 바로 참여해요. 오늘은 개인전! TOP {view.awards?.length || 5} 안에 들면 상품이 있어요.</p>
       </div>
       <label style={{ display: 'grid', gap: 8, marginTop: 8 }}>
@@ -648,7 +648,7 @@ function Practice() {
   const opts = [['O', 'var(--o)'], ['X', 'var(--x)']]
   return <div className="panel practice">
     <p style={{ margin: '0 0 10px', fontWeight: 800 }}>연습 문제 · 점수 없음</p>
-    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 퀴즈 한잔다"</p>
+    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 한잔 퀴즈다"</p>
     {pick == null
       ? <div className="choices ox" style={{ marginTop: 0 }}>{opts.map(([l, c], i) => <button key={l} className="choice" style={{ background: c, minHeight: 90, fontSize: 44 }} onClick={() => { setPick(i); i === 0 ? fx.correct() : fx.wrong() }}>{l}</button>)}</div>
       : <div className={`verdict ${pick === 0 ? 'ok' : 'no'}`} style={{ padding: '18px 12px' }}>

@@ -575,8 +575,8 @@ function QrOverlay({ url, onClose }) {
 
 // 단톡방 공유: 폰의 공유 시트(카카오톡 등)를 열고, 안 되면 링크를 복사한다
 async function shareLink(url) {
-  const text = '퀴즈 한잔 입장 링크예요. 누르고 닉네임만 쓰면 바로 참여!'
-  try { if (navigator.share) { await navigator.share({ title: '퀴즈 한잔', text, url }); return } } catch { return }
+  const text = '한잔 퀴즈 입장 링크예요. 누르고 닉네임만 쓰면 바로 참여!'
+  try { if (navigator.share) { await navigator.share({ title: '한잔 퀴즈', text, url }); return } } catch { return }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); alert('링크를 복사했어요. 단톡방에 붙여 넣어 주세요') } catch { prompt('이 링크를 복사해 주세요', url) }
 }
 // QR 이미지: 제목과 주소를 넣은 PNG 를 만들어 공유(안 되면 내려받기)
@@ -586,13 +586,13 @@ async function shareQrImage(url) {
   const c = document.createElement('canvas'); c.width = 720; c.height = 900
   const g = c.getContext('2d')
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
-  g.fillStyle = '#111'; g.textAlign = 'center'; g.font = 'bold 44px Pretendard, sans-serif'; g.fillText('퀴즈 한잔 입장', 360, 80)
+  g.fillStyle = '#111'; g.textAlign = 'center'; g.font = 'bold 44px Pretendard, sans-serif'; g.fillText('한잔 퀴즈 입장', 360, 80)
   g.font = '26px Pretendard, sans-serif'; g.fillStyle = '#555'; g.fillText('카메라로 찍거나, 이미지를 길게 눌러 QR 인식', 360, 124)
   g.drawImage(img, 40, 150, 640, 640)
   g.font = '22px Pretendard, sans-serif'; g.fillText(url, 360, 850)
   const blob = await new Promise((res) => c.toBlob(res, 'image/png'))
   const file = new File([blob], 'quiz-qr.png', { type: 'image/png' })
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '퀴즈 한잔 입장 QR' }); return } } catch { return }
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: '한잔 퀴즈 입장 QR' }); return } } catch { return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'quiz-qr.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
 }
 
