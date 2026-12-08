@@ -309,7 +309,7 @@ function TotalSwap({ view }) {
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 280) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && <BonusTags b={p.bonus} />} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
         <span className={`gain num ${p.gain < 0 ? 'neg' : ''}`}>{r.phase === 'after' && p.gain ? `${p.gain > 0 ? '+' : ''}${fmt(p.gain)}` : ''}</span>
         <span className="sc num">{r.score}</span>
       </div>} />
