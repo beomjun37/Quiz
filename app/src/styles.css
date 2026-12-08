@@ -779,7 +779,7 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
 .prize-stage.phone .ps-reveal b { font-size: 26px; }
 .ball.big { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #15130f; box-shadow: inset -6px -8px 14px rgb(0 0 0 / 0.25), inset 6px 6px 12px rgb(255 255 255 / 0.5); }
 @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.ps-tray { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.ps-tray { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: flex-start; align-items: center; }
 .tray-item { display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px 8px 8px; border-radius: 999px; background: var(--ink-2); border: 1px solid var(--line); font-weight: 800; font-size: clamp(16px, 1.8vw, 28px); animation: pop 0.5s ease-out both; }
 .tray-item i { width: 1.6em; height: 1.6em; border-radius: 50%; display: grid; place-items: center; font-style: normal; color: #15130f; font-size: 0.8em; }
 .tray-item.me { border-color: var(--soju); background: rgb(61 220 151 / 0.15); }
