@@ -249,7 +249,7 @@ svg { flex-shrink: 0; }
 .host { display: grid; gap: 10px; margin-top: 14px; }
 .host-say { display: flex; gap: 10px; background: rgb(255 181 71 / 0.1); border: 1px solid rgb(255 181 71 / 0.35); border-radius: 14px; padding: 14px 16px; }
 .host-say svg { color: var(--beer); margin-top: 3px; }
-.host-say p { margin: 0; font-size: 17px; line-height: 1.55; }
+.host-say p { margin: 0; font-size: 19px; line-height: 1.6; word-break: keep-all; }
 .host-ans { display: flex; gap: 8px; align-items: center; font-size: 16px; color: var(--mute); }
 .host-ans b { color: var(--soju); font-size: 20px; }
 .host-next { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 14px; }
