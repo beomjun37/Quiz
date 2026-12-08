@@ -176,7 +176,7 @@ function Join({ view, act, msg, busy, onJoined }) {
         <span className="lead" style={{ fontSize: 15 }}>고민되면 주사위를 눌러 보세요</span>
       </label>
       {view.phase !== 'lobby' && view.phase !== 'end' && <div className="panel late">
-        <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{(() => { const n = (view.phase === 'q' ? view.qi : view.qi + 1) - (view.practice_n ?? 0); return n < 0 ? '연습 문제' : `Q${n + 1}` })()}부터</b> 참여해요. 점수는 0점에서 시작하지만, 하위권 역전 보너스가 있어요!</span>
+        <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{(() => { const n = (view.phase === 'q' ? view.qi : view.qi + 1) - (view.practice_n ?? 0); return n < 0 ? '연습 문제' : `Q${n + 1}` })()}부터</b> 참여해요. 점수는 0점에서 시작하지만, 남은 문제로 충분히 따라잡을 수 있어요!</span>
       </div>}
       {taken && <div className="panel resume">
         <p><b>'{taken}'</b> 닉네임은 이미 들어와 있어요.</p>
@@ -214,7 +214,6 @@ function Lobby({ view, me, act, busy, leave }) {
       <div><Zap size={20} /><span><b>빨리 맞힐수록</b> 최대 1,000점</span></div>
       <div><Flame size={20} /><span><b>3연속 정답</b>부터 맞힐 때마다 +200</span></div>
       <div><Sparkles size={20} /><span>중간에 <b>점수 2배 문제</b>가 나와요</span></div>
-      <div><ArrowUp size={20} /><span>하위권이 맞히면 <b>역전 보너스</b> +50%</span></div>
       <div><Trophy size={20} /><span><b>TOP {view.awards?.length || 5}</b> 안에 들면 상품 + 나머지 중 <b>랜덤 경품</b> 추첨</span></div>
     </div>}
     {tab === 'who' && <div className="panel who">
