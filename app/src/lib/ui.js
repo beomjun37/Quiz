@@ -105,7 +105,7 @@ export const isNear = (q) => q?.type === 'num' || q?.type === 'stop' || q?.type 
 
 // 정답 공개 뒤 장면 넘기기: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩, 같은 문제면 유지)
 import { useEffect as _ue, useState as _us } from 'react'
-export const REVEAL_MS = 5000   // 정답 · 이번 문제 TOP 5 장면을 각각 5초씩
+export const REVEAL_MS = 7000   // 기본 장면 길이(정답 8초 · TOP 5 7초 · 누적 11초는 SCENE_MS)
 // startIso(서버의 단계 시작 시각)가 있으면 서버 시계 기준으로 계산해 모든 폰·빔이 같은 순간에 넘어간다
 export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null) {
   // each: 숫자(장면마다 같은 길이) 또는 배열(장면별 길이, ms)
@@ -133,7 +133,7 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
 // 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
 //  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
 //  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
-export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: 10000, mid: 9000, corner: 5500, bridge: 8000, x2: 5000 }
+export const SCENE_MS = { ans: 8000, top: 7000, total: 11000, mid: 10000, corner: 7000, bridge: 8000, x2: 6500 }
 export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
