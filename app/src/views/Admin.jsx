@@ -454,8 +454,8 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'
       break
     case 'prize':
-      if (view.prize?.total) extra.push(['🤫 나만 보는 등수', `${view.prize.total - view.prize.idx + 1}등 · ${view.prize.cnt}명 (화면엔 등수가 안 나와요)`])
-      say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분들 선물은 이번 주 안에 부서에서 직접 전달해 드릴 예정이에요!' : `다음은 ${view.prize?.name ?? '경품'} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
+      if (view.prize?.total) extra.push(['🎁 지금 추첨', `${view.prize.name} · ${view.prize.cnt}명 (${view.prize.idx} / ${view.prize.total}번째)`])
+      say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분들 선물은 이번 주 안에 부서에서 직접 전달해 드릴 예정이에요!' : `다음은 ${String(view.prize?.name ?? '경품').replace(/^\s*(\d+등)\s*[·:-]\s*/, '$1 경품, ').replace(/^\s*특별상\s*[·:-]\s*/, '특별상, ')} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
       say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니까 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`

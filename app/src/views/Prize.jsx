@@ -82,11 +82,15 @@ export default function PrizeStage({ view, phone = false }) {
     <p>축하해요! 선물은 이번 주 안에 부서에서 전달해 드려요 🎉</p>
   </div>
 
+  // 경품 이름 앞의 '10등 · ' / '특별상 · ' 을 떼어 위쪽 제목으로 쓴다
+  const m = String(pz.name ?? '').match(/^\s*(\d+등|특별상)\s*[·:-]?\s*(.*)$/)
+  const tag = m ? m[1] : /특별상|크리스마스\s*트리/.test(pz.name ?? '') ? '특별상' : null
+  const title = m && m[2] ? m[2] : pz.name
   return <div className={`prize-stage ${phone ? 'phone' : ''}`}>
-    <div className="ps-head"><Gift size={phone ? 20 : 30} /><span>경품 추첨 {pz.total > 1 ? `${pz.idx} / ${pz.total}` : ''}</span></div>
+    <div className="ps-head"><Gift size={phone ? 20 : 30} /><span>{tag ? (tag === '특별상' ? '특별상' : `${tag} 경품`) : `경품 추첨 ${pz.total > 1 ? `${pz.idx} / ${pz.total}` : ''}`}</span></div>
     <div className={`ps-title ${pz.img ? 'has-img' : ''}`}>
       {pz.img && <GiftImg k={`p:${pz.id}`} ver={pz.img} className="ps-img" alt={pz.name} />}
-      <h1 className="ps-name">{pz.name} <small>{pz.cnt}명</small></h1>
+      <h1 className="ps-name">{title} <small>{pz.cnt}명</small></h1>
     </div>
     <div className="ps-body">
       {!done && <Drum names={pz.pool} mixing={pz.drawn_at && el < MIX + winners.length * EACH} size={phone ? 180 : 380} />}
