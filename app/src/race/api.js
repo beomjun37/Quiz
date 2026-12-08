@@ -1,0 +1,130 @@
+// 브레인 악셀 레이스 데이터 소스. 송년회 퀴즈(useView)와 같은 방식, 테이블만 rc_ 로 따로.
+//  1) rc_state Realtime 구독 + 진행자 'bump' 방송 → 바로 다시 읽기
+//  2) 폴링(소켓이 조용히 죽는 LTE 대비)
+//  3) 화면 복귀·온라인 복귀 시 재조회
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { rpc, supabase } from '../lib/supabase'
+import { noteServerTime, serverNow } from '../lib/clock'
+
+export const TEAMS = {
+  1: { label: '1팀', color: '#4c8dff' },
+  2: { label: '2팀', color: '#ff6fb5' },
+  3: { label: '3팀', color: '#a78bfa' },
+}
+export const AVATARS = ['🐯', '🐰', '🐻', '🦊', '🐼', '🐸', '🐧', '🦄', '🐶', '🐱']
+export const CHEERS = ['👏', '🔥', '🚀', '💪', '😂', '❤️']
+export const DRESS = {
+  yellow: { label: '옐로', hex: '#ffd43b', ink: '#2a2000' },
+  red: { label: '레드', hex: '#ff5a5f', ink: '#2a0002' },
+  green: { label: '그린', hex: '#3ddc97', ink: '#00261a' },
+}
+export const TOPIC = { trend: '트렌드 세터', brain: '브레인 악셀' }
+export const BENEFITS = [
+  ['드레스 코드 색 선택 1순위', '요리 대결 재료 선택 1순위', '요리 대결 순서 결정권'],
+  ['드레스 코드 색 선택 2순위', '요리 대결 재료 선택 2순위'],
+  ['남은 드레스 코드 색', '설거지·정리 미션 🧽'],
+]
+export const ERR = {
+  BAD_CODE: '인증번호가 맞지 않아요', BAD_NAME: '이름을 1~10자로 적어 주세요', AVATAR_TAKEN: '다른 팀이 고른 아바타예요',
+  TOO_LATE: '시간이 끝났어요', CLOSED: '지금은 할 수 없어요', NOT_YET: '잠깐만요, 곧 열려요', NOT_RACER: '대표 정보가 없어요. 다시 입장해 주세요',
+  NOT_YOUR_TURN: '아직 내 차례가 아니에요', COLOR_TAKEN: '이미 다른 팀이 고른 색이에요', BAD_PIN: 'PIN 이 틀렸어요', PIN_LOCKED: '잠시 잠겼어요. 5분 뒤 다시',
+  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', FULL: '참관 인원이 다 찼어요',
+}
+export const errText = (e) => { const m = String(e?.message ?? e); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : '연결이 불안정해요. 다시 눌러 주세요' }
+
+// 로컬 저장(폰을 새로고침해도 같은 자리로). 시크릿 창 등에서 막혀도 동작은 하게.
+export const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(`rc-${k}`)) } catch { return null } },
+  set(k, v) { try { v == null ? localStorage.removeItem(`rc-${k}`) : localStorage.setItem(`rc-${k}`, JSON.stringify(v)) } catch { /* noop */ } },
+}
+
+let bumpCh = null
+const bumpers = new Set()
+function bumpChannel() {
+  if (bumpCh) return bumpCh
+  bumpCh = supabase.channel('rc_bump', { config: { broadcast: { self: false, ack: false } } })
+    .on('broadcast', { event: 'bump' }, () => bumpers.forEach((f) => f()))
+    .subscribe()
+  return bumpCh
+}
+// 상태를 바꾼 쪽이 쏘면 다른 화면이 바로 다시 읽는다(폴링·DB 알림이 받쳐 준다)
+export function bump() { try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* noop */ } }
+
+/**
+ * @param me 대표 token 또는 참관자 id (빔·진행자는 null)
+ * @param withCheers 빔만 true: 새 응원 이모지를 같이 받는다
+ */
+export function useRace(me, pollMs = 2500, { withCheers = false, onCheers } = {}) {
+  const [view, setView] = useState(null)
+  const [error, setError] = useState(null)
+  const meRef = useRef(me); meRef.current = me
+  const cheerRef = useRef(null)
+  const onCheersRef = useRef(onCheers); onCheersRef.current = onCheers
+  const live = useRef(false)
+
+  const refetch = useCallback(async () => {
+    try {
+      const asked = meRef.current ?? null
+      const v = await rpc('rc_view', { p_me: asked, p_cheers: withCheers ? (cheerRef.current ?? -1) : null })
+      noteServerTime(v.server_now)
+      if (asked !== (meRef.current ?? null)) return   // 그 사이 입장/퇴장했으면 낡은 응답은 버린다
+      v._for = asked
+      if (withCheers) {
+        // 처음 열었을 땐 지난 응원은 건너뛰고 지금부터 띄운다
+        if (cheerRef.current != null && v.cheers?.length) onCheersRef.current?.(v.cheers.filter((c) => c.id > cheerRef.current))
+        cheerRef.current = Math.max(cheerRef.current ?? 0, v.cheer_last ?? 0)
+      }
+      setView(v); setError(null)
+      return v
+    } catch (e) { setError(e.message) }
+  }, [withCheers])
+
+  useEffect(() => { refetch() }, [me, refetch])
+
+  useEffect(() => {
+    let channel = null, dead = false
+    const connect = () => {
+      if (channel) supabase.removeChannel(channel)
+      channel = supabase.channel(`rc_state:${crypto.randomUUID()}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rc_state' }, () => { if (!dead) setTimeout(refetch, Math.random() * 300) })
+        .subscribe((st) => { live.current = st === 'SUBSCRIBED' })
+    }
+    connect()
+    bumpChannel()
+    const onBump = () => { if (!dead) setTimeout(refetch, Math.random() * 250) }
+    bumpers.add(onBump)
+    const resync = () => { if (document.visibilityState === 'visible') { refetch(); connect() } }
+    document.addEventListener('visibilitychange', resync)
+    addEventListener('online', resync); addEventListener('focus', resync)
+    // 소켓이 살아 있으면 참관자 폴링은 2배 간격(50명 기준 서버 부담을 줄인다)
+    let tick = 0
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      tick++
+      if (!live.current || pollMs < 2000 || tick % 2 === 0) refetch()
+    }, pollMs)
+    return () => {
+      dead = true; clearInterval(t); bumpers.delete(onBump)
+      document.removeEventListener('visibilitychange', resync)
+      removeEventListener('online', resync); removeEventListener('focus', resync)
+      if (channel) supabase.removeChannel(channel)
+    }
+  }, [refetch, pollMs])
+
+  return { view, error, refetch }
+}
+
+/** 남은 초(서버 시각 기준). 문제 공개 후 3초는 '준비' → 음수 대신 ready 로 알려 준다 */
+export function useClock(startIso, limit) {
+  const calc = () => {
+    if (!startIso) return { left: 0, ready: 0 }
+    const el = (serverNow() - Date.parse(startIso)) / 1000
+    return el < 0 ? { left: limit, ready: Math.ceil(-el) } : { left: Math.max(0, limit - el), ready: 0 }
+  }
+  const [v, setV] = useState(calc)
+  useEffect(() => { setV(calc()); const t = setInterval(() => setV(calc()), 200); return () => clearInterval(t) }, [startIso, limit]) // eslint-disable-line
+  return v
+}
+
+export const joined = (view) => (view?.teams ?? []).filter((t) => t.name)
+export const rankOf = (view, team) => (view?.ranks ?? []).indexOf(team) + 1
