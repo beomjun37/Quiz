@@ -1167,7 +1167,7 @@ function PrizePanel({ admin, view, setup = false }) {
     <p className="group-label">🎁 랜덤 경품 추첨 <small>아래 버튼으로 하나씩 · {rule}</small></p>
     <div className="group">
       {list.map((p, i) => <div key={p.id} className={`pz-row ${cur === p.id ? 'on' : ''}`}>
-        <div className="pz-main"><small className="num" style={{ color: 'var(--beer)', marginRight: 6 }}>{SPECIAL.test(p.name) ? '특별상' : `${list.slice(i).filter((x) => !SPECIAL.test(x.name)).length}등`}</small><b>{p.name}</b> <small className="num">{p.cnt}명</small>
+        <div className="pz-main">{!/^(\d+등|특별상)/.test(p.name) && <small className="num" style={{ color: 'var(--beer)', marginRight: 6 }}>{SPECIAL.test(p.name) ? '특별상' : `${list.slice(i).filter((x) => !SPECIAL.test(x.name)).length}등`}</small>}<b>{p.name}</b> <small className="num">{p.cnt}명</small>
           {p.drawn && <small className="pz-win">{p.winners.join(', ')}</small>}</div>
         <div className="pz-btns">
           {!p.drawn ? <small className="pz-win">{cur === p.id ? '지금 차례' : '대기'}</small> : <button className="ghost" onClick={() => draw(p, true)}>다시 뽑기</button>}
