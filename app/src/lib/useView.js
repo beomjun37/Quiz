@@ -87,7 +87,7 @@ export function useView(playerId, pollMs = 3000) {
 
 /** 남은 초 (서버 시각 기준). 250ms 마다 갱신. */
 export function useCountdown(startIso, limit) {
-  const calc = () => (startIso === 'hold' ? limit : startIso ? Math.max(0, limit - (serverNow() - Date.parse(startIso)) / 1000) : 0)
+  const calc = () => (startIso === 'hold' ? limit : startIso ? Math.min(limit, Math.max(0, limit - (serverNow() - Date.parse(startIso)) / 1000)) : 0)
   const [left, setLeft] = useState(calc)
   useEffect(() => { setLeft(calc()); const t = setInterval(() => setLeft(calc()), 250); return () => clearInterval(t) }, [startIso, limit]) // eslint-disable-line
   return left
