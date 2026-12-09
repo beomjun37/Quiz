@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
+import { Beer, Flame, Gift, Maximize, MessageCircle, Minimize, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import { BetTag, BonusTags } from '../lib/bettag'
@@ -19,7 +19,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}{!DEMO && <FullChip />}<ScreenSfx view={view} />{['q', 'answer'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -33,6 +33,28 @@ export default function Screen() {
 
 function Head({ left, right }) {
   return <div className="screen-head"><span className="round">{left}</span><span className="num">{right}</span></div>
+}
+
+// 전체 화면: 주소창·탭 없이 빔에 꽉 차게. 켜 두면 버튼은 흐리게 숨어 있다가 마우스를 올리면 보인다. 키보드 F 로도 켜고 끈다.
+function FullChip() {
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
+  const [full, setFull] = useState(isFull)
+  const can = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)
+  const toggle = () => {
+    try {
+      if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el) }
+    } catch { /* 브라우저가 막으면 그대로 */ }
+  }
+  useEffect(() => {
+    const f = () => setFull(isFull())
+    const k = (e) => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(e.target?.tagName)) toggle() }
+    document.addEventListener('fullscreenchange', f); document.addEventListener('webkitfullscreenchange', f); addEventListener('keydown', k)
+    return () => { document.removeEventListener('fullscreenchange', f); document.removeEventListener('webkitfullscreenchange', f); removeEventListener('keydown', k) }
+  }, [])
+  if (!can) return null
+  return <button className={`fs-chip ${full ? 'on' : ''}`} onClick={toggle} title="키보드 F 로도 켜고 끌 수 있어요">
+    {full ? <Minimize size={16} /> : <Maximize size={18} />}{full ? '전체 화면 끄기' : '전체 화면'}</button>
 }
 
 // 빔 효과음 켜기: 브라우저는 한 번 눌러야 소리를 허락한다. 노트북을 스피커(HDMI·블루투스)에 연결해 두면 끝.

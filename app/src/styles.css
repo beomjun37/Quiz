@@ -932,6 +932,8 @@ html { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD 
 .sfx-chip { position: fixed; left: 14px; bottom: 14px; z-index: 30; display: inline-flex; gap: 6px; align-items: center; padding: 7px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.08); color: var(--mute); font-size: 14px; font-weight: 700; }
 .sfx-chip.big { padding: 12px 20px; font-size: 18px; background: var(--beer); color: #1a1200; box-shadow: 0 8px 30px rgb(255 181 71 / 0.35); animation: blink 1.6s ease-in-out infinite; }
 .sfx-chip.off { opacity: 0.6; }
+.fs-chip { position: fixed; left: 14px; bottom: 72px; z-index: 31; display: inline-flex; gap: 6px; align-items: center; padding: 9px 16px; border-radius: 999px; background: rgb(255 255 255 / 0.12); color: #fff; border: 1px solid rgb(255 255 255 / 0.25); font-size: 16px; font-weight: 800; cursor: pointer; }
+.fs-chip.on { opacity: 0; padding: 6px 12px; font-size: 13px; transition: opacity 0.3s; } .fs-chip.on:hover { opacity: 0.85; }
 .dm-ctrl .dm-sound { width: auto; padding: 0 14px; display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 14px; color: var(--mute); }
 .dm-ctrl .dm-sound.on { color: var(--soju); }
 /* 문제 바꾸기: 아래 고정 버튼이 목록 글자와 겹치지 않게 불투명 바탕 + 위 경계선 */
