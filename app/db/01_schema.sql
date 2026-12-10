@@ -1,4 +1,4 @@
--- 퀴즈 한잔 — 스키마. 기존 프로젝트와 섞여도 안전하도록 모든 객체에 hq_ 접두어.
+-- 한잔 퀴즈 — 스키마. 기존 프로젝트와 섞여도 안전하도록 모든 객체에 hq_ 접두어.
 -- 재실행하려면 맨 아래 주석의 drop 문을 먼저 실행한다.
 create extension if not exists pgcrypto;
 
@@ -184,12 +184,16 @@ alter table hq_state add column if not exists prize_id int;
 -- 선물·경품 사진: key 'p:<경품 id>' 또는 'a:<등수>'. ver 로 화면 캐시를 갈아 끼운다
 create table if not exists hq_gift_img (key text primary key, data text not null, ver bigint not null default 0);
 alter table hq_gift_img enable row level security;
+-- 진행자 멘트·애드립 직접 고친 것(원래 멘트는 그대로 두고 덮어쓰기만 한다 → '원래대로'는 이 줄만 지우면 된다)
+create table if not exists hq_script (key text primary key, say text, adlib jsonb, updated_at timestamptz not null default now());
+alter table hq_script enable row level security;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
 -- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
 alter table hq_state add column if not exists awards jsonb not null default '[]';
 -- 노래 문제: 올린 음원을 각자 폰에서 틀지(true) 빔에서만 틀지(false)
 alter table hq_state add column if not exists song_phone boolean not null default true;
+alter table hq_state alter column song_phone set default false;   -- 기본은 빔 스피커에서만
 -- 게임 끝나고 할 것: 퀴즈 시상(선물 공개), 랜덤 경품 추첨
 alter table hq_state add column if not exists use_awards boolean not null default true;
 alter table hq_state add column if not exists use_prize boolean not null default true;
@@ -241,3 +245,6 @@ alter table hq_state add column if not exists sound_test_at timestamptz;
 -- 퀴즈 시상을 진행자 버튼으로 한 등수씩: award_step 0=시상 시작 화면, 1..N=N등부터 차례로 클로즈업, N+1=전체 목록
 alter table hq_state add column if not exists award_step int not null default 0;
 alter table hq_state add column if not exists award_at timestamptz;
+
+-- 문제별 애드립: {"q": [문제 낼 때], "a": [정답 공개 때]}
+alter table hq_questions add column if not exists adlib jsonb not null default '{}';

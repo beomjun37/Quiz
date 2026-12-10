@@ -1,4 +1,4 @@
--- 퀴즈 한잔 — 스키마. 기존 프로젝트와 섞여도 안전하도록 모든 객체에 hq_ 접두어.
+-- 한잔 퀴즈 — 스키마. 기존 프로젝트와 섞여도 안전하도록 모든 객체에 hq_ 접두어.
 -- 재실행하려면 맨 아래 주석의 drop 문을 먼저 실행한다.
 create extension if not exists pgcrypto;
 
@@ -184,12 +184,16 @@ alter table hq_state add column if not exists prize_id int;
 -- 선물·경품 사진: key 'p:<경품 id>' 또는 'a:<등수>'. ver 로 화면 캐시를 갈아 끼운다
 create table if not exists hq_gift_img (key text primary key, data text not null, ver bigint not null default 0);
 alter table hq_gift_img enable row level security;
+-- 진행자 멘트·애드립 직접 고친 것(원래 멘트는 그대로 두고 덮어쓰기만 한다 → '원래대로'는 이 줄만 지우면 된다)
+create table if not exists hq_script (key text primary key, say text, adlib jsonb, updated_at timestamptz not null default now());
+alter table hq_script enable row level security;
 -- 룰렛(아무 때나 한 명 뽑기: 건배사·벌칙·즉석 선물). 게임 진행과 별개로 화면 위에 겹쳐 뜬다
 alter table hq_state add column if not exists roulette jsonb;
 -- 퀴즈 시상: 1등부터 순서대로 선물 이름. 비어 있으면 기존 1~3등 시상대만
 alter table hq_state add column if not exists awards jsonb not null default '[]';
 -- 노래 문제: 올린 음원을 각자 폰에서 틀지(true) 빔에서만 틀지(false)
 alter table hq_state add column if not exists song_phone boolean not null default true;
+alter table hq_state alter column song_phone set default false;   -- 기본은 빔 스피커에서만
 -- 게임 끝나고 할 것: 퀴즈 시상(선물 공개), 랜덤 경품 추첨
 alter table hq_state add column if not exists use_awards boolean not null default true;
 alter table hq_state add column if not exists use_prize boolean not null default true;
@@ -241,7 +245,10 @@ alter table hq_state add column if not exists sound_test_at timestamptz;
 -- 퀴즈 시상을 진행자 버튼으로 한 등수씩: award_step 0=시상 시작 화면, 1..N=N등부터 차례로 클로즈업, N+1=전체 목록
 alter table hq_state add column if not exists award_step int not null default 0;
 alter table hq_state add column if not exists award_at timestamptz;
--- 퀴즈 한잔 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
+
+-- 문제별 애드립: {"q": [문제 낼 때], "a": [정답 공개 때]}
+alter table hq_questions add column if not exists adlib jsonb not null default '{}';
+-- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
 
@@ -284,12 +291,9 @@ end $$;
 -- 이어서 하기: 다른 브라우저로 열었거나 기록이 지워진 폰에서 같은 닉네임으로 다시 들어온다(점수·순위 그대로)
 create or replace function hq_resume(p_name text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare r hq_players;
 begin
-  select * into r from hq_players
-   where lower(replace(name, ' ', '')) = lower(replace(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'), ' ', '')) and not is_bot;
-  if not found then raise exception 'NO_PLAYER'; end if;
-  return to_jsonb(r);
+  -- 같은 닉네임으로 남의 기록에 들어가는 걸 막으려고 닫아 둔다(닉네임 중복 입장 방지)
+  raise exception 'NAME_TAKEN';
 end $$;
 
 -- 노래 문제 음원을 참가자 폰으로: 그 문제가 열려 있는 동안만 받을 수 있다(미리 듣기 방지)
@@ -504,6 +508,7 @@ begin
           from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
     'ranking', (select coalesce(jsonb_agg(x order by x.rank, x.created_at), '[]') from (
         select name, score, last_gain as gain, prev_rank, streak, created_at, id = p_player as is_me,
+               case when s.phase = 'answer' then last_bonus end as bonus,
                rank() over (order by score desc)::int as rank,
                -- 올인 베팅 문제 동안: 이 사람이 건 비율(100 올인 / 50 반만 / 0 안 걸기)
                case when s.phase = 'bet' or (s.phase in ('q', 'answer') and coalesce(q.is_bet, false))
@@ -643,12 +648,12 @@ begin
         active = prev_active, last_gain = 0, last_bonus = '{}' where true;
       update hq_questions set answer = null, alt = '[]' where idx = s.qi and type in ('survey', 'minority', 'unique');
       delete from hq_reactions where qi = s.qi;
-      -- 남은 시간부터 이어서 푼다(최소 10초 보장). 이미 낸 답은 그 시각을 같이 옮겨 점수가 그대로 유지된다
+      -- 남은 시간부터 이어서 푼다(최소 10초 보장). '이전'을 두 번 눌러 시작 시각이 비어 있으면(음수 경과) 처음부터 → 제한 시간보다 길어지지 않게 0초 아래로 안 내려간다. 이미 낸 답은 그 시각을 같이 옮겨 점수가 그대로 유지된다
       i := coalesce((select limit_sec from hq_questions where idx = s.qi), 15);
-      update hq_answers set at = least(now(), at + ((now() - least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0)))) - coalesce(s.q_started_at, now())))
+      update hq_answers set at = least(now(), at + ((now() - greatest(interval '0', least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0))))) - coalesce(s.q_started_at, now())))
        where qi = s.qi and at <= coalesce(s.phase_at, now());
       update hq_state set phase = 'q', song_wait = false, updated_at = now(),
-        q_started_at = now() - least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0)))
+        q_started_at = now() - greatest(interval '0', least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0))))
       where id = 1;
     elsif s.phase = 'bet' then
       update hq_state set phase = case when s.qi < 0 then 'lobby' else 'answer' end, updated_at = now() where id = 1;
@@ -800,7 +805,12 @@ begin
         select q.idx, q.round, q.q, q.type,
                (select count(*) from hq_answers a where a.qi = q.idx)::int answered,
                (select count(*) from hq_answers a where a.qi = q.idx and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
-        from hq_questions q where not q.practice and q.idx <= s.qi) y));
+        from hq_questions q where not q.practice and q.idx <= s.qi) y),
+      -- 퀴즈 시상 선물 목록(1등부터) · 랜덤 경품 당첨자(추첨한 것만, 뽑힌 순서대로)
+      'awards', coalesce(s.awards, '[]'::jsonb),
+      'prizes', (select coalesce(jsonb_agg(jsonb_build_object('name', z.name, 'cnt', z.cnt,
+          'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'bot', p.is_bot) order by array_position(z.winners, p.id)), '[]') from hq_players p where p.id = any(z.winners)))
+          order by z.ord, z.id), '[]') from hq_prizes z where z.drawn_at is not null));
 
   elsif p_action = 'bank_delete' then               -- 은행에서 여러 문제 지우기({"ids":[..]}). 지운 문제는 기억해서 파일을 다시 적용해도 안 살아난다
     insert into hq_bank_deleted (q, media) select q, media from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int) on conflict do nothing;
@@ -932,9 +942,9 @@ begin
   elsif p_action = 'questions' then                 -- 문항 통째로 교체
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     delete from hq_questions where true;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2)
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2, adlib)
     select (ord - 1)::int, coalesce(e->>'round', ''), e->>'type', e->>'q', coalesce(e->'opts', '[]'), (e->>'answer')::int,
-           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false)
+           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false), coalesce(e->'adlib', '{}')
     from jsonb_array_elements(p_arg->'list') with ordinality as t(e, ord);
     delete from hq_images where idx >= (select count(*) from hq_questions);
     delete from hq_audio where idx >= (select count(*) from hq_questions);
@@ -960,6 +970,22 @@ begin
       on conflict (idx) do update set data = excluded.data;
       update hq_questions set pinned = true where idx = (p_arg->>'idx')::int;
     end if;
+
+  elsif p_action = 'script_list' then               -- 진행자가 고친 멘트·애드립 전부
+    return (select coalesce(jsonb_object_agg(key, jsonb_strip_nulls(jsonb_build_object('say', say, 'adlib', adlib))), '{}') from hq_script);
+
+  elsif p_action = 'script_set' then                -- {"key":"q:3:…","say":"…","adlib":["…"]} 둘 다 비우면 원래대로
+    if coalesce(p_arg->>'key', '') = '' then raise exception 'BAD_KEY'; end if;
+    if nullif(btrim(coalesce(p_arg->>'say', '')), '') is null and coalesce(jsonb_array_length(p_arg->'adlib'), 0) = 0 then
+      delete from hq_script where key = p_arg->>'key';
+    else
+      insert into hq_script (key, say, adlib, updated_at)
+      values (p_arg->>'key', nullif(btrim(coalesce(p_arg->>'say', '')), ''), case when coalesce(jsonb_array_length(p_arg->'adlib'), 0) > 0 then p_arg->'adlib' end, now())
+      on conflict (key) do update set say = excluded.say, adlib = excluded.adlib, updated_at = now();
+    end if;
+
+  elsif p_action = 'script_reset_all' then          -- 고친 멘트 전부 원래대로
+    delete from hq_script where true;
 
   elsif p_action = 'set_media' then                 -- 노래 시작 지점 저장 등: 한 문제의 노래 링크만 바꾼다(게임 중에도 가능)
     update hq_questions set media = coalesce(p_arg->>'media', '') where idx = (p_arg->>'idx')::int;
@@ -1203,7 +1229,6 @@ end $$;
 --   기본     : 정답 500 + 빠르기 최대 500
 --   2배 카드 : 이번 문제 기본 점수 한 번 더
 --   콤보     : 3연속 정답부터 맞힐 때마다 +200
---   역전     : 문제 직전 순위가 하위 30%인 사람이 맞히면 기본 점수의 50% 추가
 --   베팅     : 건 점수만큼 맞히면 더하고 틀리면(안 풀어도) 뺀다
 --   투표     : 정답이 없어 점수·콤보에 영향 없음
 create or replace function hq_reveal()
@@ -1269,7 +1294,7 @@ begin
     from (
       select x.*,
              case when x.correct and (coalesce(q.x2, false) or (x.card = 'double' and x.card_qi = s.qi)) then x.base else 0 end as dbl,
-             case when x.correct and x.prev_rank > cut and total >= 4 then round(x.base * 0.5)::int else 0 end as under,
+             0 as under,   -- 역전 보너스는 없앴다(공정성)
              case when x.correct and x.streak + 1 >= 3 then 200 else 0 end as combo,
              case when x.stake = 0 then 0 when x.correct then x.stake else -x.stake end as bet
       from (
@@ -1617,7 +1642,7 @@ insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hint
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'ox','연습 문제! 이 퀴즈는 빨리 맞힐수록 높은 점수를 획득한다','[]'::jsonb,0,'맞아요! 정답을 맞히면 기본 점수를 받고, 빨리 누를수록 점수가 더 붙어요.','연습 첫 문제예요! 폰에 뜬 보기 하나만 꾹 누르면 끝이에요. 빨리 맞힐수록 높은 점수를 획득해요!','pr_speed','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'ox','연습 문제! 한 번 낸 답은 바꿀 수 없다','[]'::jsonb,0,'한 번 누르면 못 바꿔요. 신중하게, 하지만 빠르게 눌러 주세요!','연습이니까 편하게 눌러 보세요!','pr_once','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'mc','연습 문제! 1 + 1 × 2 = ?','["6", "3", "4", "2"]'::jsonb,1,'곱셈을 먼저 하니까 1 더하기 2, 그래서 3이에요! 본게임에도 이런 함정 문제가 나오니까 조심하세요.','이번엔 산수 문제 하나 낼게요! 함정 조심하세요!','pr_math','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
-insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'mc','연습 문제! 오늘 우리가 하는 퀴즈 이름은?','["퀴즈 석잔", "퀴즈 한잔", "퀴즈 두잔", "퀴즈 막잔"]'::jsonb,1,'한잔 하면서 즐겁게 풀어 봐요!','다 같이 짠 하고 시작할게요!','pr_name','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'mc','연습 문제! 오늘 우리가 하는 퀴즈 이름은?','["석잔 퀴즈", "한잔 퀴즈", "두잔 퀴즈", "막잔 퀴즈"]'::jsonb,1,'한잔 하면서 즐겁게 풀어 봐요!','다 같이 짠 하고 시작할게요!','pr_name','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'survey','연습 문제(다수결)! 지금 내 기분은?','["최고", "좋음", "배고픔", "집에 가고 싶음"]'::jsonb,null,'본게임에도 이렇게 가장 많이 고른 답이 정답이 되는 문제가 나와요.','정해진 정답은 없고, 가장 많은 사람이 고른 답이 정답이 돼요. 지금 기분을 솔직하게 눌러 주세요.','pr_mood','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('연습',1,'minority','연습 문제(소수결)! 남들이 덜 고를 것 같은 숫자는?','["1", "2", "3", "4"]'::jsonb,null,'가장 적게 고른 답이 정답인 문제도 있어요','눈치 싸움 연습!','pr_num','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('숫자',2,'num','숫자 맞히기! 2026년 최저시급은 얼마일까요?','["원"]'::jsonb,10320,'2025년 10,030원에서 2.9% 올랐어요','내 시급 아니고 최저시급!','n_minwage','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;

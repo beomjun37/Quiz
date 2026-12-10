@@ -12,7 +12,7 @@ export function options(q) {
 
 export const ERR = {
   BAD_IMAGE: '사진 파일만 올릴 수 있어요',
-  NAME_TAKEN: '이미 있는 닉네임이에요. 다른 걸로 해볼까요?',
+  NAME_TAKEN: '이미 누가 쓰고 있는 닉네임이에요. 다른 닉네임으로 들어와 주세요!',
   BAD_NAME: '닉네임을 1~12자로 적어 주세요',
   TOO_LATE: '시간이 지났어요',
   NOT_OPEN: '지금은 답을 낼 수 없어요',
@@ -105,7 +105,7 @@ export const isNear = (q) => q?.type === 'num' || q?.type === 'stop' || q?.type 
 
 // 정답 공개 뒤 장면 넘기기: 0 정답 → 1 이번 문제 TOP 5 → 2 누적 순위 (6초씩, 같은 문제면 유지)
 import { useEffect as _ue, useState as _us } from 'react'
-export const REVEAL_MS = 5000   // 정답 · 이번 문제 TOP 5 장면을 각각 5초씩
+export const REVEAL_MS = 5000   // 기본 장면 길이(정답 5.5초 · TOP 5 4.5초 · 누적 7.5초는 SCENE_MS)
 // startIso(서버의 단계 시작 시각)가 있으면 서버 시계 기준으로 계산해 모든 폰·빔이 같은 순간에 넘어간다
 export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null) {
   // each: 숫자(장면마다 같은 길이) 또는 배열(장면별 길이, ms)
@@ -133,20 +133,20 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
 // 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
 //  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
 //  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
-export const SCENE_MS = { ans: REVEAL_MS, top: REVEAL_MS, total: 10000, mid: 9000, corner: 5500, bridge: 4000, x2: 5000 }
+export const SCENE_MS = { ans: 5500, top: 4500, total: 7500, mid: 10000, corner: 7000, bridge: 8000, x2: 6500 }
 export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
-  if (view.practice_done) return ['ans', 'bridge']
+  if (view.practice_done) return view.next_corner ? ['ans', 'bridge', 'corner'] : ['ans', 'bridge']
   const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : ['ans', 'top', 'total']
   if (view.mid_rank) out.push('mid')
   if (view.next_corner) out.push('corner')
   if (view.next_x2) out.push('x2')
   return out
 }
-export const scenesMs = (scenes) => scenes.slice(0, -1).map((k) => (k === 'ans' && scenes[1] === 'bridge' ? 4000 : SCENE_MS[k]))
+export const scenesMs = (scenes) => scenes.slice(0, -1).map((k) => SCENE_MS[k])
 // 정답 공개 장면 전체 길이(초): 진행자에게 '조금 기다렸다 누르세요' 안내용
-export const scenesTotalSec = (scenes) => Math.round((scenes.slice(0, -1).reduce((a, k) => a + (k === 'ans' && scenes[1] === 'bridge' ? 4000 : SCENE_MS[k]), 0) + SCENE_MS[scenes[scenes.length - 1]]) / 1000)
+export const scenesTotalSec = (scenes) => Math.round((scenes.slice(0, -1).reduce((a, k) => a + SCENE_MS[k], 0) + SCENE_MS[scenes[scenes.length - 1]]) / 1000)
 
 // 코너 소개 문구: 코너 이름·유형으로 이모지와 한 줄 설명을 고른다
 export function cornerInfo(c) {
@@ -154,7 +154,7 @@ export function cornerInfo(c) {
   const r = c.round ?? ''
   const [emoji, desc] = /몸풀기/.test(r) ? ['🔥', '가볍게 몸 풀어요 · 빨리 맞힐수록 높은 점수']
     : /머리 쓰기/.test(r) ? ['🧠', '이번엔 머리를 좀 써야 해요!']
-    : c.music ? ['🎵', '노래가 나와요! 폰 소리를 키워 주세요']
+    : c.music ? ['🎵', '노래가 나와요! 귀 기울여 주세요']
     : c.photo ? ['📸', '사진이 점점 드러나요 · 먼저 알아볼수록 고득점']
     : c.type === 'survey' ? ['🙋', '다수결! 가장 많은 사람이 고른 답이 정답']
     : c.type === 'minority' ? ['🤫', '소수결! 가장 적게 고른 답이 정답']
@@ -162,6 +162,8 @@ export function cornerInfo(c) {
     : c.type === 'stop' ? ['⏱️', '감으로 멈춰요 · 가장 가까운 사람이 정답']
     : c.type === 'unique' ? ['🎲', '아무도 안 겹친 가장 작은 숫자가 승리']
     : /두뇌/.test(r) ? ['🧠', '잘 생각해 보세요 · 함정 주의!']
+    : /리더/.test(r) ? ['🔍', '그룹장님·상무님, 얼마나 알고 계신가요?']
+    : /탐구/.test(r) ? ['🔍', '우리 부서, 얼마나 알고 계신가요?']
     : /부서|회사/.test(r) ? ['🏢', '우리끼리만 아는 문제']
     : /추억|학창|가요/.test(r) ? ['📼', '그때 그 시절로 돌아가 볼까요?']
     : /그때/.test(r) ? ['📺', '요즘 유행부터 그때 그 시절까지']

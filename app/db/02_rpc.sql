@@ -1,4 +1,4 @@
--- 퀴즈 한잔 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
+-- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
 
@@ -41,12 +41,9 @@ end $$;
 -- 이어서 하기: 다른 브라우저로 열었거나 기록이 지워진 폰에서 같은 닉네임으로 다시 들어온다(점수·순위 그대로)
 create or replace function hq_resume(p_name text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare r hq_players;
 begin
-  select * into r from hq_players
-   where lower(replace(name, ' ', '')) = lower(replace(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'), ' ', '')) and not is_bot;
-  if not found then raise exception 'NO_PLAYER'; end if;
-  return to_jsonb(r);
+  -- 같은 닉네임으로 남의 기록에 들어가는 걸 막으려고 닫아 둔다(닉네임 중복 입장 방지)
+  raise exception 'NAME_TAKEN';
 end $$;
 
 -- 노래 문제 음원을 참가자 폰으로: 그 문제가 열려 있는 동안만 받을 수 있다(미리 듣기 방지)
@@ -261,6 +258,7 @@ begin
           from hq_players where last_gain > 0 order by last_gain desc, created_at limit 5) x) end,
     'ranking', (select coalesce(jsonb_agg(x order by x.rank, x.created_at), '[]') from (
         select name, score, last_gain as gain, prev_rank, streak, created_at, id = p_player as is_me,
+               case when s.phase = 'answer' then last_bonus end as bonus,
                rank() over (order by score desc)::int as rank,
                -- 올인 베팅 문제 동안: 이 사람이 건 비율(100 올인 / 50 반만 / 0 안 걸기)
                case when s.phase = 'bet' or (s.phase in ('q', 'answer') and coalesce(q.is_bet, false))
@@ -400,12 +398,12 @@ begin
         active = prev_active, last_gain = 0, last_bonus = '{}' where true;
       update hq_questions set answer = null, alt = '[]' where idx = s.qi and type in ('survey', 'minority', 'unique');
       delete from hq_reactions where qi = s.qi;
-      -- 남은 시간부터 이어서 푼다(최소 10초 보장). 이미 낸 답은 그 시각을 같이 옮겨 점수가 그대로 유지된다
+      -- 남은 시간부터 이어서 푼다(최소 10초 보장). '이전'을 두 번 눌러 시작 시각이 비어 있으면(음수 경과) 처음부터 → 제한 시간보다 길어지지 않게 0초 아래로 안 내려간다. 이미 낸 답은 그 시각을 같이 옮겨 점수가 그대로 유지된다
       i := coalesce((select limit_sec from hq_questions where idx = s.qi), 15);
-      update hq_answers set at = least(now(), at + ((now() - least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0)))) - coalesce(s.q_started_at, now())))
+      update hq_answers set at = least(now(), at + ((now() - greatest(interval '0', least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0))))) - coalesce(s.q_started_at, now())))
        where qi = s.qi and at <= coalesce(s.phase_at, now());
       update hq_state set phase = 'q', song_wait = false, updated_at = now(),
-        q_started_at = now() - least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0)))
+        q_started_at = now() - greatest(interval '0', least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0))))
       where id = 1;
     elsif s.phase = 'bet' then
       update hq_state set phase = case when s.qi < 0 then 'lobby' else 'answer' end, updated_at = now() where id = 1;
@@ -557,7 +555,12 @@ begin
         select q.idx, q.round, q.q, q.type,
                (select count(*) from hq_answers a where a.qi = q.idx)::int answered,
                (select count(*) from hq_answers a where a.qi = q.idx and q.answer is not null and (a.choice = q.answer or q.alt @> to_jsonb(a.choice)))::int correct
-        from hq_questions q where not q.practice and q.idx <= s.qi) y));
+        from hq_questions q where not q.practice and q.idx <= s.qi) y),
+      -- 퀴즈 시상 선물 목록(1등부터) · 랜덤 경품 당첨자(추첨한 것만, 뽑힌 순서대로)
+      'awards', coalesce(s.awards, '[]'::jsonb),
+      'prizes', (select coalesce(jsonb_agg(jsonb_build_object('name', z.name, 'cnt', z.cnt,
+          'winners', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'bot', p.is_bot) order by array_position(z.winners, p.id)), '[]') from hq_players p where p.id = any(z.winners)))
+          order by z.ord, z.id), '[]') from hq_prizes z where z.drawn_at is not null));
 
   elsif p_action = 'bank_delete' then               -- 은행에서 여러 문제 지우기({"ids":[..]}). 지운 문제는 기억해서 파일을 다시 적용해도 안 살아난다
     insert into hq_bank_deleted (q, media) select q, media from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int) on conflict do nothing;
@@ -689,9 +692,9 @@ begin
   elsif p_action = 'questions' then                 -- 문항 통째로 교체
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     delete from hq_questions where true;
-    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2)
+    insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, practice, hints, x2, adlib)
     select (ord - 1)::int, coalesce(e->>'round', ''), e->>'type', e->>'q', coalesce(e->'opts', '[]'), (e->>'answer')::int,
-           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false)
+           coalesce(e->>'note', ''), coalesce((e->>'is_bet')::boolean, false), coalesce((e->>'limit_sec')::int, 15), coalesce(e->>'host', ''), coalesce(e->>'reveal', ''), coalesce((e->>'pinned')::boolean, false), coalesce(e->>'media', ''), coalesce((e->>'practice')::boolean, false), coalesce(e->'hints', '[]'), coalesce((e->>'x2')::boolean, false), coalesce(e->'adlib', '{}')
     from jsonb_array_elements(p_arg->'list') with ordinality as t(e, ord);
     delete from hq_images where idx >= (select count(*) from hq_questions);
     delete from hq_audio where idx >= (select count(*) from hq_questions);
@@ -717,6 +720,22 @@ begin
       on conflict (idx) do update set data = excluded.data;
       update hq_questions set pinned = true where idx = (p_arg->>'idx')::int;
     end if;
+
+  elsif p_action = 'script_list' then               -- 진행자가 고친 멘트·애드립 전부
+    return (select coalesce(jsonb_object_agg(key, jsonb_strip_nulls(jsonb_build_object('say', say, 'adlib', adlib))), '{}') from hq_script);
+
+  elsif p_action = 'script_set' then                -- {"key":"q:3:…","say":"…","adlib":["…"]} 둘 다 비우면 원래대로
+    if coalesce(p_arg->>'key', '') = '' then raise exception 'BAD_KEY'; end if;
+    if nullif(btrim(coalesce(p_arg->>'say', '')), '') is null and coalesce(jsonb_array_length(p_arg->'adlib'), 0) = 0 then
+      delete from hq_script where key = p_arg->>'key';
+    else
+      insert into hq_script (key, say, adlib, updated_at)
+      values (p_arg->>'key', nullif(btrim(coalesce(p_arg->>'say', '')), ''), case when coalesce(jsonb_array_length(p_arg->'adlib'), 0) > 0 then p_arg->'adlib' end, now())
+      on conflict (key) do update set say = excluded.say, adlib = excluded.adlib, updated_at = now();
+    end if;
+
+  elsif p_action = 'script_reset_all' then          -- 고친 멘트 전부 원래대로
+    delete from hq_script where true;
 
   elsif p_action = 'set_media' then                 -- 노래 시작 지점 저장 등: 한 문제의 노래 링크만 바꾼다(게임 중에도 가능)
     update hq_questions set media = coalesce(p_arg->>'media', '') where idx = (p_arg->>'idx')::int;
@@ -960,7 +979,6 @@ end $$;
 --   기본     : 정답 500 + 빠르기 최대 500
 --   2배 카드 : 이번 문제 기본 점수 한 번 더
 --   콤보     : 3연속 정답부터 맞힐 때마다 +200
---   역전     : 문제 직전 순위가 하위 30%인 사람이 맞히면 기본 점수의 50% 추가
 --   베팅     : 건 점수만큼 맞히면 더하고 틀리면(안 풀어도) 뺀다
 --   투표     : 정답이 없어 점수·콤보에 영향 없음
 create or replace function hq_reveal()
@@ -1026,7 +1044,7 @@ begin
     from (
       select x.*,
              case when x.correct and (coalesce(q.x2, false) or (x.card = 'double' and x.card_qi = s.qi)) then x.base else 0 end as dbl,
-             case when x.correct and x.prev_rank > cut and total >= 4 then round(x.base * 0.5)::int else 0 end as under,
+             0 as under,   -- 역전 보너스는 없앴다(공정성)
              case when x.correct and x.streak + 1 >= 3 then 200 else 0 end as combo,
              case when x.stake = 0 then 0 when x.correct then x.stake else -x.stake end as bet
       from (

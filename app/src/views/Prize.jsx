@@ -10,6 +10,8 @@ import { GiftImg } from '../lib/gift'
 const MIX = 3200, EACH = 2600
 export const prizeEndMs = (n) => MIX + Math.max(n - 1, 0) * EACH + 1200   // 당첨자 n명 공개가 다 끝나는 시각(추첨 순간부터)
 const COLORS = ['#ffb547', '#4c8dff', '#ff5a5f', '#3ddc97', '#c084fc', '#f472b6', '#22d3ee', '#facc15']
+// 당첨자 칸 높이: 한 줄에 빔 3명·폰 2명(긴 닉네임 기준) 기준으로 미리 잡는다
+const trayH = (cnt, phone) => { const rows = Math.ceil(Math.max(cnt ?? 1, 1) / (phone ? 2 : 3)); return rows * (phone ? 40 : 64) + (rows - 1) * 10 }
 const short = (n) => (n.length > 5 ? `${n.slice(0, 5)}…` : n)
 
 // 기준 시각부터 지난 ms. 렌더할 때마다 새로 계산해서(기준이 바뀐 첫 화면에도 옛 값이 남지 않게) 0.1초마다 다시 그린다
@@ -77,23 +79,30 @@ export default function PrizeStage({ view, phone = false }) {
     <div className="pw-badge"><Sparkles size={20} />당첨!</div>
     {pz.img ? <GiftImg k={`p:${pz.id}`} ver={pz.img} className="pw-img" alt={pz.name} /> : <Gift size={64} />}
     <h1>{pz.name}</h1>
-    <p>축하해요! 앞으로 나와 주세요 🎉</p>
+    <p>축하해요! 선물은 이번 주 안에 부서에서 전달해 드려요 🎉</p>
   </div>
 
+  // 경품 이름 앞의 '10등 · ' / '특별상 · ' 을 떼어 위쪽 제목으로 쓴다
+  const m = String(pz.name ?? '').match(/^\s*(\d+등|특별상)\s*[·:-]?\s*(.*)$/)
+  const tag = m ? m[1] : /특별상|크리스마스\s*트리/.test(pz.name ?? '') ? '특별상' : null
+  const title = m && m[2] ? m[2] : pz.name
   return <div className={`prize-stage ${phone ? 'phone' : ''}`}>
-    <div className="ps-head"><Gift size={phone ? 20 : 30} /><span>경품 추첨 {pz.total > 1 ? `${pz.idx} / ${pz.total}` : ''}</span></div>
+    <div className="ps-head"><Gift size={phone ? 20 : 30} /><span>{tag ? (tag === '특별상' ? '특별상' : `${tag} 경품`) : `경품 추첨 ${pz.total > 1 ? `${pz.idx} / ${pz.total}` : ''}`}</span></div>
     <div className={`ps-title ${pz.img ? 'has-img' : ''}`}>
       {pz.img && <GiftImg k={`p:${pz.id}`} ver={pz.img} className="ps-img" alt={pz.name} />}
-      <h1 className="ps-name">{pz.name} <small>{pz.cnt}명</small></h1>
+      <h1 className="ps-name">{title} <small>{pz.cnt}명</small></h1>
     </div>
     <div className="ps-body">
-      {!done && <Drum names={pz.pool} mixing={pz.drawn_at && el < MIX + winners.length * EACH} size={phone ? 220 : 380} />}
-      {!pz.drawn_at && <p className="ps-wait">두근두근… 곧 추첨합니다</p>}
+      {!done && <Drum names={pz.pool} mixing={pz.drawn_at && el < MIX + winners.length * EACH} size={phone ? 180 : 380} />}
       {current && <div key={shown} className="ps-reveal"><span className="ball big" style={{ background: COLORS[(shown - 1) % COLORS.length] }}>{shown}</span><b>{current.name}</b></div>}
     </div>
-    {shown > 0 && <div className="ps-tray">{winners.slice(0, shown).map((w, i) => (
+    {/* 당첨자 칸은 처음부터 자리를 잡아 둔다: 이름이 하나씩 붙어도 추첨통이 밀려 올라가지 않게 */}
+    {!done && <div className="ps-tray" style={{ minHeight: trayH(pz.cnt, phone) }}>{shown > 0 ? winners.slice(0, shown).map((w, i) => (
+      <span key={i} className={`tray-item ${w.is_me ? 'me' : ''}`}><i style={{ background: COLORS[i % COLORS.length] }}>{i + 1}</i>{w.name}</span>))
+      : !pz.drawn_at ? <p className="ps-wait">두근두근… 곧 추첨합니다</p> : null}</div>}
+    {done && shown > 0 && <div className="ps-tray">{winners.map((w, i) => (
       <span key={i} className={`tray-item ${w.is_me ? 'me' : ''}`}><i style={{ background: COLORS[i % COLORS.length] }}>{i + 1}</i>{w.name}</span>))}</div>}
-    {done && <p className="ps-done">🎉 축하합니다! 당첨되신 분은 앞으로 나와 주세요</p>}
+    {done && <p className="ps-done">🎉 축하합니다! 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
     {phone && pz.drawn_at && meWon < 0 && done && <p className="ps-next">아쉽지만 다음 경품을 노려 보세요!</p>}
   </div>
 }
@@ -129,7 +138,7 @@ export function AwardStage({ view, phone = false }) {
   }, [curOn]) // eslint-disable-line
   const mine = (view.ranking ?? []).findIndex((p, i) => i < n && p.is_me)
   if (step === 0) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${n}명을 ${n}등부터 발표합니다!`} />
-  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}앞으로 나와 주세요</span></div>
+  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}이번 주 안에 부서에서 전달해 드려요</span></div>
 
   if (spot >= 0) {
     const p = view.ranking?.[spot]
@@ -158,6 +167,6 @@ export function AwardStage({ view, phone = false }) {
     })}</div>
     {myBox}
     {phone && mine < 0 && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
-    {!phone && <p className="ps-done">🎉 수상자는 앞으로 나와 주세요</p>}
+    {!phone && <p className="ps-done">🎉 수상자 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
   </div>
 }

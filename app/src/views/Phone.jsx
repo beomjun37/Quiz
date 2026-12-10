@@ -8,7 +8,7 @@ import { rpc } from '../lib/supabase'
 import { useCountdown, useSignal, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
-import { BetTag } from '../lib/bettag'
+import { BetTag, BonusTags } from '../lib/bettag'
 import { startAutoFit } from '../lib/fit'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
 import { serverNow } from '../lib/clock'
@@ -57,7 +57,7 @@ export default function Phone() {
 
   if (!view) return (
     <div className="phone"><div className="center"><div className="big-icon"><Beer size={38} /></div>
-      <p className="title">퀴즈 한잔</p><p className="lead">{error ? '연결 중이에요…' : '불러오는 중…'}</p></div></div>
+      <p className="title">한잔 퀴즈</p><p className="lead">{error ? '연결 중이에요…' : '불러오는 중…'}</p></div></div>
   )
 
   if (!pid) return <Join view={view} act={act} busy={busy} onJoined={(id) => { setKicked(false); store(id); setPid(id) }}
@@ -149,7 +149,7 @@ function Join({ view, act, msg, busy, onJoined }) {
         const r = await rpc('hq_join', { p_name: n, p_id: joinId.current })
         onJoined(r.id)
       } catch (err) {
-        if (err.message?.includes('NAME_TAKEN')) { setTaken(n); return }
+        if (err.message?.includes('NAME_TAKEN')) { ref.current?.select() }   // 같은 닉네임은 받지 않는다(남의 기록에 들어가지 않게)
         throw err
       }
     })
@@ -163,7 +163,7 @@ function Join({ view, act, msg, busy, onJoined }) {
       <div className="live" style={{ paddingTop: 6 }}><i className="dot" /><span>지금 <b>{live}</b> · <b className="num">{view.players}</b>명 참여 중</span></div>
       <div style={{ display: 'grid', gap: 10, marginTop: 24 }}>
         <div className="big-icon"><Beer size={38} /></div>
-        <h1 className="title">퀴즈 한잔</h1>
+        <h1 className="title">한잔 퀴즈</h1>
         <p className="lead">닉네임 하나면 바로 참여해요. 오늘은 개인전! TOP {view.awards?.length || 5} 안에 들면 상품이 있어요.</p>
       </div>
       <label style={{ display: 'grid', gap: 8, marginTop: 8 }}>
@@ -176,7 +176,7 @@ function Join({ view, act, msg, busy, onJoined }) {
         <span className="lead" style={{ fontSize: 15 }}>고민되면 주사위를 눌러 보세요</span>
       </label>
       {view.phase !== 'lobby' && view.phase !== 'end' && <div className="panel late">
-        <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{(() => { const n = (view.phase === 'q' ? view.qi : view.qi + 1) - (view.practice_n ?? 0); return n < 0 ? '연습 문제' : `Q${n + 1}` })()}부터</b> 참여해요. 점수는 0점에서 시작하지만, 하위권 역전 보너스가 있어요!</span>
+        <Clock size={20} /><span>게임이 이미 시작됐어요. 지금 들어오면 <b>{(() => { const n = (view.phase === 'q' ? view.qi : view.qi + 1) - (view.practice_n ?? 0); return n < 0 ? '연습 문제' : `Q${n + 1}` })()}부터</b> 참여해요. 점수는 0점에서 시작하지만, 남은 문제로 충분히 따라잡을 수 있어요!</span>
       </div>}
       {taken && <div className="panel resume">
         <p><b>'{taken}'</b> 닉네임은 이미 들어와 있어요.</p>
@@ -214,7 +214,6 @@ function Lobby({ view, me, act, busy, leave }) {
       <div><Zap size={20} /><span><b>빨리 맞힐수록</b> 최대 1,000점</span></div>
       <div><Flame size={20} /><span><b>3연속 정답</b>부터 맞힐 때마다 +200</span></div>
       <div><Sparkles size={20} /><span>중간에 <b>점수 2배 문제</b>가 나와요</span></div>
-      <div><ArrowUp size={20} /><span>하위권이 맞히면 <b>역전 보너스</b> +50%</span></div>
       <div><Trophy size={20} /><span><b>TOP {view.awards?.length || 5}</b> 안에 들면 상품 + 나머지 중 <b>랜덤 경품</b> 추첨</span></div>
     </div>}
     {tab === 'who' && <div className="panel who">
@@ -329,7 +328,7 @@ function PhoneSong({ view }) {
   if (view.song_wait && st !== 'tap') return null   // 기다리는 동안엔 아래 '곧 노래가 나와요' 안내 하나만
   if (st === 'tap') return <button className="music tap" onClick={start}><Volume2 size={20} />눌러서 노래 듣기</button>
   return <div className="music"><span className={`eq ${st === 'play' && vol ? '' : 'still'}`}><i /><i /><i /><i /></span>
-    {st === 'wait' ? '노래 준비 완료! 곧 나와요' : st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 소리를 키워 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}
+    {st === 'wait' ? '노래 준비 완료! 곧 나와요' : st === 'load' ? '노래 불러오는 중…' : st === 'play' ? '노래가 나오고 있어요! 귀 기울여 주세요' : st === 'done' ? '노래 끝! 이제 골라 주세요' : '빔에서 나오는 노래를 잘 들어 보세요!'}
     {st === 'play' && <button className="music-mute" aria-label={vol ? '소리 끄기' : '소리 켜기'} onClick={() => setVol((v) => !v)}>{vol ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>}
   </div>
 }
@@ -370,7 +369,7 @@ function Question({ view, me, act, busy }) {
     {(q.hints ?? []).length > 0 && <Hints q={q} left={left} />}
     {q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     q.type === 'num' || q.type === 'unique' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
-    (view.song_wait ? <div className="late-box"><b>🎵</b><span>곧 노래가 나와요!<br />소리 키우고 기다려 주세요. 노래가 나오면 바로 고를 수 있어요</span></div> :
+    (view.song_wait ? <div className="late-box"><b>🎵</b><span>곧 노래가 나와요!<br />귀 기울이고 기다려 주세요. 노래가 나오면 바로 고를 수 있어요</span></div> :
     late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
     <div className={`choices ${ox ? 'ox' : ''} ${!ox && options(q).every(([l]) => String(l).length <= 7) ? 'two' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => hide.includes(i)
@@ -407,10 +406,10 @@ function Dist({ view, me }) {
 function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
   const [ph, setPh] = useState('before')
   if (motion) return <div className="panel top5">
-    <h3><Crown size={18} />{ph === 'before' ? '직전 순위' : title}</h3>
+    <h3><Crown size={18} />{title}</h3>
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={46} gap={4} onPhase={setPh} render={(p, r) =>
       <div className={`mini-row ${p.is_me ? 'me' : ''}`}>
-        <b className="num">{r.rank}</b><span>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <b className="num">{r.rank}</b><span className="nm"><em>{p.name}</em><BetTag pct={p.bet} />{r.phase === 'after' && <BonusTags b={p.bonus} compact />}{r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
         <small /><b className="num">{r.score}</b>
       </div>} />
   </div>
@@ -419,7 +418,7 @@ function Top5({ view, title = '누적 순위 TOP 5', motion = false }) {
     {view.ranking.slice(0, 5).map((p) => {
       const d = p.prev_rank ? p.prev_rank - p.rank : 0
       return <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
-        <b className="num">{p.rank}</b><span>{p.name} <BetTag pct={p.bet} /> {d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
+        <b className="num">{p.rank}</b><span className="nm"><em>{p.name}</em><BetTag pct={p.bet} /><BonusTags b={p.bonus} compact />{d > 0 ? <em className="mv up">▲{d}</em> : d < 0 ? <em className="mv down">▼{-d}</em> : null}</span>
         <small className={`num ${p.gain < 0 ? 'neg' : ''}`}>{p.gain > 0 ? `+${fmt(p.gain)}` : p.gain < 0 ? fmt(p.gain) : ''}</small><b className="num">{fmt(p.score)}</b>
       </div>
     })}
@@ -433,7 +432,7 @@ function RoundTop({ view }) {
   return <div className="panel top5 round-top">
     <h3><Zap size={18} />이번 문제 TOP 5</h3>
     {r.map((p, i) => <div key={p.name} className={`mini-row ${p.is_me ? 'me' : ''}`}>
-      <b className="num">{i + 1}</b><span>{p.name} <BetTag pct={p.bet} /></span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
+      <b className="num">{i + 1}</b><span className="nm"><em>{p.name}</em><BetTag pct={p.bet} /><BonusTags b={p.bonus} compact /></span><small /><b className="num">+{fmt(p.gain)}</b></div>)}
     {r.length < 5 && <p className="rt-few">이번 문제는 {r.length}명만 정답을 맞혔어요{r.length === 1 ? '. 혼자 맞힌 주인공!' : ''}</p>}
   </div>
 }
@@ -523,11 +522,11 @@ function Bet({ me, act, busy }) {
     <div className="round"><Flame size={18} />마지막 베팅</div>
     <h1 className="title">내 점수, 얼마나 걸까요?</h1>
     <div className="panel bet-explain">
-      <p><b>⚠️ 마지막 문제라 난이도가 높을 수 있어요. 신중하게 거세요!</b></p>
-      <p>마지막 문제를 맞히면 <b>건 점수만큼 더</b> 받고, 틀리거나 못 풀면 <b>건 점수만큼 잃어요.</b> 문제 점수(최대 1,000)는 따로 받아요.</p>
+      <p><b>⚠️ 마지막 문제라 어려울 수 있어요!</b></p>
+      <p>맞히면 <b>건 점수만큼 더</b>, 틀리면 <b>건 점수만큼 잃어요.</b> 문제 점수는 따로 받아요.</p>
       <p className="num">예) 지금 {fmt(me.score)}점에서 올인 → 맞히면 <b className="up">{fmt(me.score * 2)}점 + 문제 점수</b>, 틀리면 <b className="down">0점</b></p>
     </div>
-    <p className="lead" style={{ fontSize: 15 }}>마감 전까지 바꿀 수 있어요. 안 고르면 '안 걸기'예요.</p>
+    <p className="lead" style={{ fontSize: 15, margin: 0 }}>마감 전까지 바꿀 수 있어요. 안 고르면 '안 걸기'예요.</p>
     <div className="bet">
       {opts.map(([v, l, sub]) => (
         <button key={v} disabled={busy} className={`${me.bet === v ? 'on' : ''} ${v === 100 ? 'allin' : ''}`}
@@ -586,7 +585,7 @@ function Draw({ view }) {
     {ws.length > 0 && !done && <div className="wheel-phone">{shown}</div>}
     {ws.length > 0 && done && <>
       <div className="winners">{ws.map((w) => <span key={w.name} className={w.is_me ? 'me' : ''}>{w.name}</span>)}</div>
-      <p className="title" style={{ fontSize: 24 }}>{mine ? '당첨! 앞으로 나와 주세요' : `${ws.length}명 당첨, 축하합니다!`}</p>
+      <p className="title" style={{ fontSize: 24 }}>{mine ? '당첨! 선물은 이번 주 안에 부서에서 전달해 드려요' : `${ws.length}명 당첨, 축하합니다!`}</p>
     </>}
     {view.drawn > 0 && <p className="lead num">지금까지 행운상 {view.drawn}명</p>}
   </div>
@@ -648,7 +647,7 @@ function Practice() {
   const opts = [['O', 'var(--o)'], ['X', 'var(--x)']]
   return <div className="panel practice">
     <p style={{ margin: '0 0 10px', fontWeight: 800 }}>연습 문제 · 점수 없음</p>
-    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 퀴즈 한잔다"</p>
+    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 한잔 퀴즈다"</p>
     {pick == null
       ? <div className="choices ox" style={{ marginTop: 0 }}>{opts.map(([l, c], i) => <button key={l} className="choice" style={{ background: c, minHeight: 90, fontSize: 44 }} onClick={() => { setPick(i); i === 0 ? fx.correct() : fx.wrong() }}>{l}</button>)}</div>
       : <div className={`verdict ${pick === 0 ? 'ok' : 'no'}`} style={{ padding: '18px 12px' }}>

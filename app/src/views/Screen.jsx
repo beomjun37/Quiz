@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { Beer, Flame, Gift, MessageCircle, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
+import { Beer, Flame, Gift, Maximize, MessageCircle, Minimize, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
 import { BetTag, BonusTags } from '../lib/bettag'
@@ -18,8 +18,8 @@ export default function Screen() {
   const { view, error } = useView(null, 1500)
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
-  if (!view) return <div className="screen"><h1>퀴즈 한잔</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}<ScreenSfx view={view} />{['q', 'answer', 'bet'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
+  if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}{!DEMO && <FullChip />}<ScreenSfx view={view} />{['q', 'answer'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
@@ -33,6 +33,28 @@ export default function Screen() {
 
 function Head({ left, right }) {
   return <div className="screen-head"><span className="round">{left}</span><span className="num">{right}</span></div>
+}
+
+// 전체 화면: 주소창·탭 없이 빔에 꽉 차게. 켜 두면 버튼은 흐리게 숨어 있다가 마우스를 올리면 보인다. 키보드 F 로도 켜고 끈다.
+function FullChip() {
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
+  const [full, setFull] = useState(isFull)
+  const can = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)
+  const toggle = () => {
+    try {
+      if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el) }
+    } catch { /* 브라우저가 막으면 그대로 */ }
+  }
+  useEffect(() => {
+    const f = () => setFull(isFull())
+    const k = (e) => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(e.target?.tagName)) toggle() }
+    document.addEventListener('fullscreenchange', f); document.addEventListener('webkitfullscreenchange', f); addEventListener('keydown', k)
+    return () => { document.removeEventListener('fullscreenchange', f); document.removeEventListener('webkitfullscreenchange', f); removeEventListener('keydown', k) }
+  }, [])
+  if (!can) return null
+  return <button className={`fs-chip ${full ? 'on' : ''}`} onClick={toggle} title="키보드 F 로도 켜고 끌 수 있어요">
+    {full ? <Minimize size={16} /> : <Maximize size={18} />}{full ? '전체 화면 끄기' : '전체 화면'}</button>
 }
 
 // 빔 효과음 켜기: 브라우저는 한 번 눌러야 소리를 허락한다. 노트북을 스피커(HDMI·블루투스)에 연결해 두면 끝.
@@ -95,7 +117,7 @@ function JoinQR({ view }) {
 function Lobby({ view }) {
   const qr = useJoinQR()
   return <div className="screen">
-    <Head left={<><Beer size={30} />퀴즈 한잔</>} right="개인전" />
+    <Head left={<><Beer size={30} />한잔 퀴즈</>} right="개인전" />
     <div className="lobby">
       <div className="qr">{qr && <img src={qr} alt="입장 QR 코드" width={340} height={340} style={{ display: 'block' }} />}</div>
       <div style={{ display: 'grid', gap: 14 }}>
@@ -184,7 +206,7 @@ function QBoard({ view }) {
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
     {q.x2 && !revealed && <p className="screen-rule x2-rule"><Zap size={30} />점수 2배 문제! 맞히면 점수 두 배</p>}
     {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
-    {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 소리 키우고 기다려 주세요' : '노래를 잘 들어 보세요!'}</p>}
+    {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 귀 기울여 주세요' : '노래를 잘 들어 보세요!'}</p>}
     {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
     <div className={(q.has_image || q.reveal) && !(revealed && step > 0) ? 'img-split' : 'no-split'}>
     {(q.has_image || q.reveal) && !(revealed && step > 0) && <div className="screen-img"><QImage q={q} left={revealed ? 0 : left} /></div>}
@@ -284,7 +306,7 @@ function Draw({ view: v }) {
     <Head left={<><Gift size={30} />행운의 추첨</>} right={`${view.drawn}명 당첨`} />
     <div style={{ flex: 1, display: 'grid', alignContent: 'center' }}>
       <div className={`wheel ${done ? 'done' : ''}`}>{!view.winner ? '두근두근' : done ? (v.winners ?? []).map((w) => w.name).join(' · ') : shown}</div>
-      {done && <p className="title" style={{ textAlign: 'center' }}>축하합니다! 앞으로 나와 주세요</p>}
+      {done && <p className="title" style={{ textAlign: 'center' }}>축하합니다! 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
     </div>
   </div>
 }
@@ -292,7 +314,7 @@ function Draw({ view: v }) {
 // 마무리: 진행자가 쓴 인사말만 크게 (순위는 시상에서 이미 발표)
 function End({ view }) {
   return <div className="screen">
-    <Head left={<><Beer size={30} />퀴즈 한잔</>} right={`${view.players}명 참여`} />
+    <Head left={<><Beer size={30} />한잔 퀴즈</>} right={`${view.players}명 참여`} />
     <div className="end-screen-msg">
       <div className="corner-emoji">🍻</div>
       <h1>{view.end_msg}</h1>
@@ -305,11 +327,11 @@ function End({ view }) {
 function TotalSwap({ view }) {
   const [ph, setPh] = useState('before')
   return <>
-    <p className="board-title">{ph === 'before' ? '📋 직전 순위' : '👑 누적 순위'}</p>
+    <p className="board-title">👑 누적 순위</p>
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 280) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name} <BetTag pct={p.bet} /> {r.phase === 'after' && <BonusTags b={p.bonus} />} {r.phase === 'after' && (r.d > 0 ? <em className="mv up">▲{r.d}</em> : r.d < 0 ? <em className="mv down">▼{-r.d}</em> : null)}</span>
         <span className={`gain num ${p.gain < 0 ? 'neg' : ''}`}>{r.phase === 'after' && p.gain ? `${p.gain > 0 ? '+' : ''}${fmt(p.gain)}` : ''}</span>
         <span className="sc num">{r.score}</span>
       </div>} />
