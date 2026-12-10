@@ -6,7 +6,7 @@ import { DEMO } from './demo'
 
 const SKEY = 'hq-sfx'
 const isDemoFrame = DEMO && window.parent !== window
-const demoPhone = DEMO && !location.hash.startsWith('#/screen')
+const demoPhone = DEMO && !location.hash.startsWith('#/screen') && !location.hash.startsWith('#/race/screen')   // 레이스 데모의 빔도 소리를 낸다
 function host() {
   try { if (isDemoFrame && window.parent.__hqAudio) return window.parent } catch { /* 다른 출처 */ }
   return window

@@ -6,6 +6,7 @@ import { startScreenFit } from '../lib/fit'
 import { BENEFITS, DRESS, TEAMS, joined, useClock, useRace } from './api'
 import Track from './Track'
 import { QHead } from './RacePhone'
+import { DEMO } from '../lib/demo'
 
 const base = () => `${location.origin}${location.pathname}`
 
@@ -32,7 +33,7 @@ export default function RaceScreen() {
     <div className="screen-head"><span className="round">🏎️ 브레인 악셀 레이스</span><span /></div>
     {main}
     {error && <div className="rc-net">연결 다시 잇는 중…</div>}
-    <SfxChip />
+    {!DEMO && <SfxChip />}
     <ScreenSfx view={view} />
     <BoostFlash view={view} />
     <div className="rc-floats" aria-hidden>{floats.map((c) =>
@@ -79,12 +80,14 @@ function ScreenSfx({ view }) {
 function BoostFlash({ view }) {
   const [show, setShow] = useState(null)
   const seen = useRef(view.flash?.at ?? null)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
     const f = view.flash
     if (!f?.at || f.at === seen.current) return
     seen.current = f.at
     setShow(f.team); fx.swoosh(); fx.rankPops(5, 0.2); fx.ding(0.7)
-    const t = setTimeout(() => setShow(null), 3200); return () => clearTimeout(t)
+    clearTimeout(timer.current); timer.current = setTimeout(() => setShow(null), 3200)   // 다음 갱신에 지워지지 않게(연출은 끝까지)
   }, [view.flash?.at]) // eslint-disable-line
   if (!show) return null
   const r = view.teams.find((x) => x.team === show)
