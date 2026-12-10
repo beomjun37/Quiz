@@ -5,6 +5,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { rpc, supabase } from '../lib/supabase'
 import { noteServerTime, serverNow } from '../lib/clock'
+import { DEMO } from '../lib/demo'
+
+// ── 데모(#/race/demo 안의 화면들): 서버 대신 부모 페이지가 postMessage 로 화면 상태를 보낸다 ──
+// lib/demo 의 DEMO(주소에 ?demo)일 때는 rpc 도 서버로 가지 않는다(lib/supabase).
+let demoState = null
+const demoSubs = new Set()
+if (DEMO) addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.rcDemo) { demoState = e.data.rcDemo; demoSubs.forEach((f) => f()) } })
+export const demoMe = () => { const m = location.hash.match(/[?&]as=(\w+)/); if (!m) return null; return m[1].startsWith('r') ? { role: 'racer', token: m[1] } : { role: 'fan', id: m[1] } }
+function useDemoRace(me, onCheers) {
+  const pick = () => (demoState ? { ...demoState.view, me: demoState.mes?.[me] ?? null, _for: me ?? null } : null)
+  const [view, setView] = useState(pick)
+  const seen = useRef(new Set())
+  const cb = useRef(onCheers); cb.current = onCheers
+  useEffect(() => {
+    const f = () => {
+      const v = pick(); if (!v) return
+      noteServerTime(v.server_now)
+      const fresh = (v.cheers ?? []).filter((c) => !seen.current.has(c.id))
+      fresh.forEach((c) => seen.current.add(c.id))
+      if (fresh.length) cb.current?.(fresh)
+      setView(v)
+    }
+    demoSubs.add(f); f(); return () => demoSubs.delete(f)
+  }, [me]) // eslint-disable-line
+  return { view, error: null, refetch: async () => view }
+}
 
 export const TEAMS = {
   1: { label: '1팀', color: '#4c8dff' },
@@ -48,13 +74,14 @@ function bumpChannel() {
   return bumpCh
 }
 // 상태를 바꾼 쪽이 쏘면 다른 화면이 바로 다시 읽는다(폴링·DB 알림이 받쳐 준다)
-export function bump() { try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* noop */ } }
+export function bump() { if (DEMO) return; try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* noop */ } }
 
 /**
  * @param me 대표 token 또는 참관자 id (빔·진행자는 null)
  * @param withCheers 빔만 true: 새 응원 이모지를 같이 받는다
  */
 export function useRace(me, pollMs = 2500, { withCheers = false, onCheers } = {}) {
+  if (DEMO) return useDemoRace(me, onCheers) // eslint-disable-line react-hooks/rules-of-hooks -- 페이지마다 고정값
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const meRef = useRef(me); meRef.current = me

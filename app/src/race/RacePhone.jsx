@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { fx, unlockAudio } from '../lib/fx'
 import { rpc } from '../lib/supabase'
-import { AVATARS, BENEFITS, CHEERS, DRESS, TEAMS, TOPIC, bump, errText, joined, rankOf, store, useClock, useRace } from './api'
+import { AVATARS, BENEFITS, CHEERS, DRESS, TEAMS, TOPIC, bump, demoMe, errText, joined, rankOf, store, useClock, useRace } from './api'
+import { DEMO } from '../lib/demo'
 import Track from './Track'
 
 // #/race      대표·참관 둘 다 (처음에 고른다)
 // #/race/fan  참관 팀원 바로 입장
 export default function RacePhone({ fanOnly = false }) {
-  const [me, setMe] = useState(() => store.get('me'))   // { role: 'racer', token } | { role: 'fan', id }
+  const [me, setMe] = useState(() => (DEMO ? demoMe() : store.get('me')))   // { role: 'racer', token } | { role: 'fan', id }
   const id = me?.role === 'racer' ? me.token : me?.id
   const { view, error, refetch } = useRace(id ?? null, me?.role === 'racer' ? 1000 : 2500)
-  const save = (v) => { store.set('me', v); setMe(v) }
+  const save = (v) => { if (DEMO) return; store.set('me', v); setMe(v) }
   // 서버에서 지워졌으면(초기화·자리 비우기) 처음 화면으로
   useEffect(() => { if (view && id && view._for === id && !view.me) save(null) }, [view, id]) // eslint-disable-line
 
