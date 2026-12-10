@@ -62,6 +62,15 @@ function Console({ pin, onLogout }) {
     </section>
 
     <section className="panel">
+      <h3>답 방식</h3>
+      <div className="rc-seg">
+        {[['button', '보기 누르기'], ['zone', '🕹️ 정답 존 (아바타 이동)']].map(([k, l]) =>
+          <button key={k} className={(view.mode ?? 'button') === k ? 'on' : ''} disabled={busy || view.phase === 'q'} onClick={() => act('set_mode', { mode: k })}>{l}</button>)}
+      </div>
+      <p className="lead">{view.mode === 'zone' ? '대표가 폰에서 아바타를 정답 칸으로 옮겨요. 시간이 끝날 때 서 있는 칸이 답이고, 그 칸에 마지막으로 들어간 시각이 빠를수록 멀리 가요.' : '대표가 보기 4개 중 하나를 눌러요(한 번 내면 못 바꿔요).'} 문제가 열려 있을 땐 바꿀 수 없어요.</p>
+    </section>
+
+    <section className="panel">
       <h3>팀 대표 · 인증번호</h3>
       <Codes info={info} view={view} act={act} busy={busy} />
     </section>

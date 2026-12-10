@@ -3,7 +3,8 @@ import QRCode from 'qrcode'
 import { Volume2, VolumeX } from 'lucide-react'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 import { startScreenFit } from '../lib/fit'
-import { BENEFITS, DRESS, TEAMS, joined, useClock, useRace } from './api'
+import { BENEFITS, DRESS, TEAMS, joined, useClock, useMoves, useRace } from './api'
+import ZoneMap from './ZoneMap'
 import Track from './Track'
 import { QHead } from './RacePhone'
 import { DEMO } from '../lib/demo'
@@ -117,6 +118,7 @@ function Lobby({ view }) {
           <span>⚡ 빨리 맞힌 순서대로 <b>+3 · +2 · +1칸</b></span>
           <span>🔥 마지막 <b>악셀 문제</b>는 2배</span>
           <span>🚀 참관자 3명이 부스터를 누르면 <b>+1칸</b></span>
+          {view.mode === 'zone' && <span>🕹️ <b>정답 존 모드</b>: 아바타를 정답 칸으로 옮겨요. 시간이 끝날 때 서 있는 칸이 답!</span>}
         </div>
         <div className="rc-fanrow">{[1, 2, 3].map((t) => { const list = fans.filter((f) => f.team === t)
           return <div key={t} style={{ '--tc': TEAMS[t].color }}><b>{TEAMS[t].label} 응원단 {list.length}명</b>
@@ -132,18 +134,20 @@ function QBoard({ view }) {
   const { left, ready } = useClock(view.phase === 'q' ? view.q_started_at : null, view.limit_sec)
   const ans = view.phase === 'answer'
   const subs = joined(view).filter((t) => t.submitted).length
+  const moves = useMoves(view.qi)
+  const zone = view.mode === 'zone' && !ans
   return <>
-    <div className="rc-qcard">
+    <div className={`rc-qcard ${zone ? 'zone' : ''}`}>
       <QHead q={q} view={view} />
       <h1 className="rc-qtext">{q.q}</h1>
-      <div className="rc-sopts">{q.opts.map((o, i) => <div key={i} className={`rc-sopt c${i} ${ans ? (i === q.answer ? 'right' : 'dim') : ''}`}><span className="rc-no">{i + 1}</span>{o}
-        {ans && <em>{view.teams.filter((t) => t.result?.choice === i).map((t) => <i key={t.team} style={{ '--tc': TEAMS[t.team].color }}>{t.avatar}</i>)}</em>}</div>)}</div>
+      {zone ? <ZoneMap q={q} teams={view.teams} positions={moves} big /> : <div className="rc-sopts">{q.opts.map((o, i) => <div key={i} className={`rc-sopt c${i} ${ans ? (i === q.answer ? 'right' : 'dim') : ''}`}><span className="rc-no">{i + 1}</span>{o}
+        {ans && <em>{view.teams.filter((t) => t.result?.choice === i).map((t) => <i key={t.team} style={{ '--tc': TEAMS[t.team].color }}>{t.avatar}</i>)}</em>}</div>)}</div>}
       {!ans && <div className="rc-sclock">
         {ready > 0 ? <span className="rc-ready num">준비 {ready}</span> : <><span className={`num rc-left ${left <= 5 ? 'hurry' : ''}`}>{Math.ceil(left)}</span><div className="rc-sbar"><i style={{ width: `${(left / view.limit_sec) * 100}%` }} /></div></>}
-        <span className="rc-subs">제출 {subs}/{joined(view).length}</span>
+        <span className="rc-subs">{zone ? `칸 안 ${subs}/${joined(view).length}` : `제출 ${subs}/${joined(view).length}`}</span>
       </div>}
     </div>
-    <Track view={view} />
+    <Track view={view} compact={zone} />
   </>
 }
 
