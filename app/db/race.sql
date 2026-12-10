@@ -14,6 +14,7 @@ drop function if exists rc_totals();
 drop function if exists rc_boost_state(int);
 drop function if exists rc_zone(uuid, int);
 drop function if exists rc_view(uuid, bigint);
+drop function if exists rc_view(uuid, bigint, bigint);
 
 -- ── 테이블 ──────────────────────────────────────────────
 create table if not exists rc_state (
@@ -97,6 +98,18 @@ create table if not exists rc_cheers (
   emoji text not null,
   at timestamptz not null default now()
 );
+
+-- 응원단 채팅(빔에 탄막처럼 흘러간다)
+create table if not exists rc_chat (
+  id bigserial primary key,
+  team int not null,
+  name text not null,
+  body text not null check (char_length(body) between 1 and 30),
+  at timestamptz not null default now()
+);
+alter table rc_chat enable row level security;
+alter table rc_fans add column if not exists last_chat timestamptz;
+alter table rc_state add column if not exists chat_on boolean not null default true;
 
 alter table rc_state enable row level security;
 alter table rc_config enable row level security;
@@ -298,6 +311,24 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- 채팅: 30자까지, 2초에 한 번. 진행자가 끌 수 있다
+create or replace function rc_say(p_fan uuid, p_text text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare f rc_fans; b text := btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g'));
+begin
+  if not (select chat_on from rc_state where id = 1) then raise exception 'CHAT_OFF'; end if;
+  if char_length(b) not between 1 and 30 then raise exception 'BAD_TEXT'; end if;
+  update rc_fans set last_chat = now()
+  where id = p_fan and (last_chat is null or last_chat < now() - interval '2 seconds')
+  returning * into f;
+  if f.id is null then
+    if not exists (select 1 from rc_fans where id = p_fan) then raise exception 'NOT_FAN'; end if;
+    raise exception 'TOO_FAST';
+  end if;
+  insert into rc_chat (team, name, body) values (f.team, f.name, b);
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function rc_pick(p_token uuid, p_color text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s rc_state; t int; turn int;
@@ -336,7 +367,7 @@ begin
 end $$;
 
 -- ── 화면 데이터 ─────────────────────────────────────────
-create or replace function rc_view(p_me uuid default null, p_cheers bigint default null)
+create or replace function rc_view(p_me uuid default null, p_cheers bigint default null, p_chat bigint default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare s rc_state; me jsonb := null; reveal boolean;
 begin
@@ -368,7 +399,14 @@ begin
     'fan_names', case when s.phase = 'lobby' then (select coalesce(jsonb_agg(jsonb_build_object('team', team, 'name', name) order by created_at), '[]') from rc_fans) end,
     'cheers', case when p_cheers is not null then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'team', team, 'emoji', emoji) order by id), '[]')
       from (select * from rc_cheers where id > p_cheers order by id desc limit 40) c) end,
-    'cheer_last', case when p_cheers is not null then (select coalesce(max(id), 0) from rc_cheers) end
+    'cheer_last', case when p_cheers is not null then (select coalesce(max(id), 0) from rc_cheers) end,
+    'chat_on', s.chat_on,
+    -- 빔: 새 채팅(커서 이후). 응원단 폰: 최근 6개
+    'chats', case when p_chat is not null then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'team', team, 'name', name, 'body', body) order by id), '[]')
+      from (select * from rc_chat where id > p_chat order by id desc limit 30) c) end,
+    'chat_last', case when p_chat is not null then (select coalesce(max(id), 0) from rc_chat) end,
+    'chat_recent', case when me->>'role' = 'fan' then (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'team', team, 'name', name, 'body', body) order by id), '[]')
+      from (select * from rc_chat order by id desc limit 6) c) end
   );
 end $$;
 
@@ -439,12 +477,12 @@ begin
     perform rc_open(s.stage, s.attempt);
 
   elsif p_action = 'restart' then
-    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_cheers where true;
+    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_cheers where true; delete from rc_chat where true;
     update rc_racers set color = null where color is not null;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 
   elsif p_action = 'wipe' then
-    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_cheers where true;
+    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_cheers where true; delete from rc_chat where true;
     delete from rc_fans where true; delete from rc_racers where true;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 
@@ -458,6 +496,12 @@ begin
       raise exception 'BAD_CODES';
     end if;
     update rc_config set codes = jsonb_build_object('1', c->>'1', '2', c->>'2', '3', c->>'3') where id = 1;
+
+  elsif p_action = 'chat' then                       -- 채팅 켜기/끄기
+    update rc_state set chat_on = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
+
+  elsif p_action = 'chat_clear' then                 -- 채팅 전부 지우기
+    delete from rc_chat where true;
 
   elsif p_action = 'set_pin' then
     if char_length(coalesce(p_arg->>'pin', '')) not between 4 and 12 then raise exception 'BAD_NEW_PIN'; end if;

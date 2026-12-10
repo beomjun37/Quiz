@@ -20,7 +20,16 @@ export default function RaceScreen() {
     setFloats((f) => [...f, ...add].slice(-40))
     add.forEach((c) => setTimeout(() => setFloats((f) => f.filter((x) => x.id !== c.id)), 3400 + c.d))
   }, [])
-  const { view, error } = useRace(null, 700, { withCheers: true, onCheers })
+  // 채팅 탄막: 오른쪽에서 왼쪽으로 흘러간다(줄 8개를 돌려 쓰며 겹침을 줄인다)
+  const [chats, setChats] = useState([])
+  const lane = useRef(0)
+  const onChats = useCallback((list) => {
+    const add = list.slice(-12).map((c, i) => ({ ...c, lane: (lane.current = (lane.current + 3) % 8), d: i * 450, dur: 8 + Math.random() * 3 }))
+    setChats((f) => [...f, ...add].slice(-30))
+    add.forEach((c) => setTimeout(() => setChats((f) => f.filter((x) => x.id !== c.id)), c.d + c.dur * 1000 + 300))
+    sfx.chat()
+  }, [])
+  const { view, error } = useRace(null, 700, { withCheers: true, onCheers, onChats })
   useEffect(() => startScreenFit(), [])
   if (!view) return <div className="screen gp-screen"><h1>BRAIN ACCEL GRAND PRIX</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
   const tower = ['intro', 'play', 'result'].includes(view.phase)
@@ -42,6 +51,8 @@ export default function RaceScreen() {
     {error && <div className="rc-net">연결 다시 잇는 중…</div>}
     {!DEMO && <SfxChip />}
     <PhaseSfx view={view} />
+    <div className="gp-danmaku" aria-hidden>{chats.map((c) =>
+      <span key={c.id} style={{ top: `${12 + c.lane * 10}%`, animationDuration: `${c.dur}s`, animationDelay: `${c.d}ms`, '--tc': TEAMS[c.team]?.color }}><b>{c.name}</b>{c.body}</span>)}</div>
     <div className="rc-floats" aria-hidden>{floats.map((c) =>
       <span key={c.id} style={{ left: `${c.x}%`, animationDelay: `${c.d}ms`, '--tc': TEAMS[c.team]?.color, fontSize: `${56 * c.s}px` }}>{c.emoji}</span>)}</div>
   </div>
@@ -106,7 +117,7 @@ function Lobby({ view }) {
     </div>
     <div className="gp-join">
       <QR url={`${base()}#/race/fan`} size={150} />
-      <div><b>📣 응원단 입장</b><p>QR → 이름 → 응원할 팀. 2라운드에선 <em>여러분의 연타</em>가 우리 차를 밀어 줘요!</p><small>드라이버는 #/race 에서 인증번호로 입장</small></div>
+      <div><b>📣 응원단 입장</b><p>QR → 이름 → 응원할 팀. 💬 <em>채팅</em>은 이 화면에 흘러가고, 2라운드에선 <em>여러분의 연타</em>가 우리 차를 밀어 줘요!</p><small>드라이버는 #/race 에서 인증번호로 입장</small></div>
     </div>
   </div>
 }

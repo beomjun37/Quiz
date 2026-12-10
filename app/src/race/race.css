@@ -591,3 +591,23 @@
 .gp-zmap.big .gp-zone { padding: 12px 18px !important; }
 .gp-dm-flow { grid-template-columns: repeat(6, 1fr); }
 @media (max-width: 900px) { .gp-dm-flow { grid-template-columns: 1fr; } }
+
+/* ---------- 응원 채팅 ---------- */
+.gp-danmaku { position: fixed; inset: 64px 0 0 0; pointer-events: none; overflow: hidden; z-index: 14; }
+.gp-danmaku span { position: absolute; left: 100%; white-space: nowrap; display: inline-flex; gap: 10px; align-items: center; padding: 6px 16px 6px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.62); border: 2px solid var(--tc); font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 4px #000; animation-name: danmaku; animation-timing-function: linear; animation-fill-mode: both; }
+.gp-danmaku b { background: var(--tc); color: #000; padding: 2px 12px; border-radius: 999px; font-size: 20px; text-shadow: none; }
+@keyframes danmaku { from { transform: translateX(0); } to { transform: translateX(calc(-100vw - 100%)); } }
+.gp-chat { display: grid; gap: 10px; }
+.gp-chat > b small { font-size: 13px; color: #aaa; font-weight: 600; margin-left: 6px; }
+.gp-chat-feed { display: grid; gap: 4px; max-height: 168px; overflow: hidden; align-content: end; }
+.gp-chat-feed p { margin: 0; font-size: 15px; line-height: 1.4; animation: rise 0.3s var(--ease) both; overflow-wrap: anywhere; }
+.gp-chat-feed p b { margin-right: 6px; }
+.gp-chat-empty { color: #777; }
+.gp-chat-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.gp-chat-quick button { padding: 7px 12px; border-radius: 999px; background: var(--gp-panel2); border: 1px solid var(--gp-line); font-size: 15px; font-weight: 700; }
+.gp-chat-quick button:active { background: var(--gp-red); }
+.gp-chat-input { display: flex; gap: 8px; }
+.gp-chat-input input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--gp-line); background: #0b0b0f; color: var(--fg); }
+.gp-chat-input input:focus { outline: none; border-color: var(--gp-red); }
+.gp-chat-input button { padding: 0 16px; border-radius: 12px; background: var(--gp-red); color: #fff; font-weight: 800; font-size: 16px; }
+.gp-admin .rc-ghost.on { border-color: #33ff88; color: #33ff88; }

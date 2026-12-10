@@ -93,6 +93,10 @@ function Console({ pin, onLogout }) {
       <h3>응원단</h3>
       <div className="rc-fanstat">{view.teams.map((t) => <div key={t.team} style={{ '--tc': TEAMS[t.team].color }}><b>{TEAMS[t.team].label}</b> 응원단 {t.fans}명</div>)}</div>
       <p className="lead">응원단 링크: <code>{`${location.origin}${location.pathname}#/race/fan`}</code></p>
+      <div className="rc-row2">
+        <button className={`rc-ghost ${view.chat_on === false ? '' : 'on'}`} disabled={busy} onClick={() => act('chat', { on: view.chat_on === false })}>💬 채팅 {view.chat_on === false ? '꺼짐 → 켜기' : '켜짐 → 끄기'}</button>
+        <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('빔에 쌓인 채팅을 모두 지울까요?', { ok: '지우기', danger: true })) act('chat_clear') }}>채팅 지우기</button>
+      </div>
     </section>
 
     <section className="panel rc-danger">
