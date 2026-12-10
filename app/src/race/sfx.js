@@ -42,6 +42,7 @@ export const sfx = {
     noise(start, 1.4, 0.12, { freq: 300, to: 2400 })
   },
   foul() { osc('sawtooth', 120, 0, 0.7, 0.2, { lp: 900 }); osc('sawtooth', 127, 0, 0.7, 0.16, { lp: 900 }) },    // 부정출발 부저
+  chat() { osc('sine', 1320, 0, 0.06, 0.04); osc('sine', 1760, 0.05, 0.08, 0.03) },   // 채팅 도착: 톡
   tap() { osc('triangle', 1400 + Math.random() * 300, 0, 0.03, 0.05) },
   crash(start = 0) { noise(start, 0.7, 0.4, { freq: 1800, to: 200 }); osc('square', 90, start, 0.4, 0.25, { to: 40, lp: 600 }); osc('triangle', 1900, start + 0.02, 0.25, 0.08, { to: 700 }) },
   score(start = 0) { [880, 1175, 1568].forEach((f, i) => osc('triangle', f, start + i * 0.07, 0.25, 0.1)) },

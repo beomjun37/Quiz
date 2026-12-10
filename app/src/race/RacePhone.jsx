@@ -3,7 +3,7 @@ import { unlockAudio } from '../lib/fx'
 import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
-import { CHEERS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
+import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
 import { Car, Lights, goState, lightsState, recordText } from './parts'
 import ZoneMap, { placeOf } from './ZoneMap'
 import { Entry } from './Join'
@@ -305,6 +305,7 @@ function Fan({ view, fid, onLeave }) {
     </div>
     <FanStage view={view} team={me.team} />
     {view.phase !== 'lobby' && <MiniTower view={view} me={me.team} />}
+    <FanChat view={view} fid={fid} />
     {view.phase !== 'end' && <div className="panel rc-stack">
       <b>{TEAMS[me.team].label}에게 응원 보내기</b>
       <div className="rc-cheers">{CHEERS.map((e) => <button key={e} onClick={() => cheer(e)} aria-label={`응원 ${e}`}>{e}</button>)}</div>
@@ -312,6 +313,35 @@ function Fan({ view, fid, onLeave }) {
     </div>}
     <button className="link" onClick={onLeave}>이름·응원 팀 바꾸기</button>
   </>
+}
+
+// 응원단 채팅: 빔 화면에 탄막처럼 흘러간다(30자, 2초에 한 번)
+function FanChat({ view, fid }) {
+  const [text, setText] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [mine, setMine] = useState([])     // 방금 보낸 것(서버 반영 전에도 바로 보이게)
+  const send = async (t) => {
+    const body = (t ?? text).trim(); if (!body || busy) return
+    setBusy(true); setErr('')
+    try { await rpc('rc_say', { p_fan: fid, p_text: body }, { retry: false }); if (t == null) setText(''); setMine((m) => [...m, { id: `m${Date.now()}`, team: view.me.team, name: view.me.name, body }].slice(-3)); buzz(10) } catch (e) { setErr(errText(e)) }
+    setBusy(false)
+  }
+  const feed = [...(view.chat_recent ?? [])]
+  mine.forEach((m) => { if (!feed.some((f) => f.body === m.body && f.name === m.name)) feed.push(m) })
+  return <div className="panel gp-chat">
+    <b>💬 응원 채팅 <small>빔 화면에 흘러가요</small></b>
+    <div className="gp-chat-feed">{feed.slice(-6).map((c) => <p key={c.id}><b style={{ color: TEAMS[c.team]?.color }}>{c.name}</b>{c.body}</p>)}
+      {!feed.length && <p className="gp-chat-empty">첫 응원을 남겨 보세요!</p>}</div>
+    {view.chat_on === false ? <p className="lead">지금은 채팅이 꺼져 있어요.</p> : <>
+      <div className="gp-chat-quick">{QUICK_CHATS.map((q) => <button key={q} disabled={busy} onClick={() => send(q)}>{q}</button>)}</div>
+      <form className="gp-chat-input" onSubmit={(e) => { e.preventDefault(); send() }}>
+        <input value={text} maxLength={30} onChange={(e) => setText(e.target.value)} placeholder="응원 한마디 (30자)" aria-label="채팅" enterKeyHint="send" />
+        <button type="submit" disabled={!text.trim() || busy}>보내기</button>
+      </form>
+      {err && <div className="err">{err}</div>}
+    </>}
+  </div>
 }
 
 function FanStage({ view, team }) {
