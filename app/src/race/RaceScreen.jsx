@@ -5,30 +5,42 @@ import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 import { startScreenFit } from '../lib/fit'
 import { DEMO } from '../lib/demo'
 import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, useMoves, useNow, useRace } from './api'
-import { Car, Checker, Confetti, Lights, TimingTower, goState, lightsState, recordText } from './parts'
+import { Car, Checker, Confetti, Lights, TimingTower, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
 import ZoneMap from './ZoneMap'
-import { zoneCells } from './RacePhone'
 import { sfx } from './sfx'
 
 const base = () => `${location.origin}${location.pathname}`
 
-// #/race/screen — 빔. F1 중계 화면처럼: 위 중계 바, 왼쪽 타이밍 타워, 가운데 경기
-export default function RaceScreen() {
+// 응원 이모지(떠오름) + 채팅(탄막). 빔과 응원단 폰이 같이 쓴다
+export function useFeed(maxChat = 12) {
   const [floats, setFloats] = useState([])
+  const [chats, setChats] = useState([])
+  const lane = useRef(0)
   const onCheers = useCallback((list) => {
     const add = list.slice(-20).map((c, i) => ({ ...c, x: 4 + Math.random() * 88, d: i * 90, s: 0.8 + Math.random() * 0.6 }))
     setFloats((f) => [...f, ...add].slice(-40))
     add.forEach((c) => setTimeout(() => setFloats((f) => f.filter((x) => x.id !== c.id)), 3400 + c.d))
   }, [])
-  // 채팅 탄막: 오른쪽에서 왼쪽으로 흘러간다(줄 8개를 돌려 쓰며 겹침을 줄인다)
-  const [chats, setChats] = useState([])
-  const lane = useRef(0)
   const onChats = useCallback((list) => {
-    const add = list.slice(-12).map((c, i) => ({ ...c, lane: (lane.current = (lane.current + 3) % 8), d: i * 450, dur: 8 + Math.random() * 3 }))
+    const add = list.slice(-maxChat).map((c, i) => ({ ...c, lane: (lane.current = (lane.current + 3) % 8), d: i * 450, dur: 8 + Math.random() * 3 }))
     setChats((f) => [...f, ...add].slice(-30))
     add.forEach((c) => setTimeout(() => setChats((f) => f.filter((x) => x.id !== c.id)), c.d + c.dur * 1000 + 300))
     sfx.chat()
-  }, [])
+  }, [maxChat])
+  return { floats, chats, onCheers, onChats }
+}
+export function FeedLayer({ floats, chats, m = false }) {
+  return <>
+    <div className={`gp-danmaku ${m ? 'm' : ''}`} aria-hidden>{chats.map((c) =>
+      <span key={c.id} style={{ top: `${12 + c.lane * 10}%`, animationDuration: `${c.dur}s`, animationDelay: `${c.d}ms`, '--tc': TEAMS[c.team]?.color }}><b>{c.name}</b>{c.body}</span>)}</div>
+    <div className="rc-floats" aria-hidden>{floats.map((c) =>
+      <span key={c.id} style={{ left: `${c.x}%`, animationDelay: `${c.d}ms`, '--tc': TEAMS[c.team]?.color, fontSize: `${(m ? 34 : 56) * c.s}px` }}>{c.emoji}</span>)}</div>
+  </>
+}
+
+// #/race/screen — 빔. F1 중계 화면처럼: 위 중계 바, 왼쪽 타이밍 타워, 가운데 경기
+export default function RaceScreen() {
+  const { floats, chats, onCheers, onChats } = useFeed()
   const { view, error } = useRace(null, 700, { withCheers: true, onCheers, onChats })
   useEffect(() => startScreenFit(), [])
   if (!view) return <div className="screen gp-screen"><h1>BRAIN ACCEL GRAND PRIX</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
@@ -51,10 +63,7 @@ export default function RaceScreen() {
     {error && <div className="rc-net">연결 다시 잇는 중…</div>}
     {!DEMO && <SfxChip />}
     <PhaseSfx view={view} />
-    <div className="gp-danmaku" aria-hidden>{chats.map((c) =>
-      <span key={c.id} style={{ top: `${12 + c.lane * 10}%`, animationDuration: `${c.dur}s`, animationDelay: `${c.d}ms`, '--tc': TEAMS[c.team]?.color }}><b>{c.name}</b>{c.body}</span>)}</div>
-    <div className="rc-floats" aria-hidden>{floats.map((c) =>
-      <span key={c.id} style={{ left: `${c.x}%`, animationDelay: `${c.d}ms`, '--tc': TEAMS[c.team]?.color, fontSize: `${56 * c.s}px` }}>{c.emoji}</span>)}</div>
+    <FeedLayer floats={floats} chats={chats} />
   </div>
 }
 
@@ -123,7 +132,7 @@ function Lobby({ view }) {
 }
 
 // ── 라운드 소개 카드 ──
-function Intro({ view }) {
+export function Intro({ view, m = false }) {
   const r = ROUNDS[view.stage]
   return <div className="gp-intro">
     <div className="gp-intro-no">{r.no}</div>
@@ -131,12 +140,12 @@ function Intro({ view }) {
     <h1><span>{r.icon}</span>{r.name}</h1>
     <p className="gp-intro-rule">{r.rule}</p>
     <p className="gp-intro-how">🏁 {r.how}{view.stage === 'fin' ? '' : ' · 1등 3점 · 2등 2점 · 3등 1점'}</p>
-    <div className="gp-intro-cars">{joined(view).map((t) => <Car key={t.team} team={t.team} avatar={t.avatar} size={1.1} />)}</div>
+    <div className="gp-intro-cars">{joined(view).map((t) => <Car key={t.team} team={t.team} avatar={t.avatar} size={m ? 0.62 : 1.1} />)}</div>
   </div>
 }
 
 // ── R1 스타트 신호 ──
-function R1Board({ view }) {
+export function R1Board({ view, m = false }) {
   const now = useNow(50)
   const st = lightsState(view, now)
   const last = useRef('')
@@ -166,8 +175,8 @@ function R1Board({ view }) {
 }
 
 // ── R2 풀악셀: 3차선 트랙에서 차가 달린다 ──
-function dist(t) { return (t.runs?.[0]?.val ?? 0) + Math.round((0.5 * (t.fan_taps ?? 0)) / Math.max(1, t.fan_active ?? 0)) }
-function R2Board({ view }) {
+const dist = r2dist
+export function R2Board({ view, m = false }) {
   const now = useNow(100)
   const g = goState(view, now)
   const all = joined(view)
@@ -176,7 +185,7 @@ function R2Board({ view }) {
   const len = Math.max(80, top * 1.12)
   const eng = useRef(null), prevTop = useRef(0), lastT = useRef(now)
   useEffect(() => {
-    if (g.live && !eng.current) eng.current = sfx.engine()
+    if (g.live && !eng.current && !m) eng.current = sfx.engine()
     if (!g.live && eng.current) { eng.current.stop(); eng.current = null }
   }, [g.live])
   useEffect(() => () => eng.current?.stop(), [])
@@ -195,7 +204,7 @@ function R2Board({ view }) {
         return <div key={t.team} className="gp-lane" style={{ '--tc': TEAMS[t.team].color }}>
           <div className="gp-lane-name"><b>{TEAMS[t.team].label}</b><small>{t.name}</small></div>
           <div className="gp-lane-road">
-            <div className="gp-lane-car" style={{ left: `calc((100% - 150px) * ${x})` }}><Car team={t.team} avatar={t.avatar} size={1} boost={g.live && t === lead} /></div>
+            <div className="gp-lane-car" style={{ left: `calc((100% - ${m ? 70 : 150}px) * ${x})` }}><Car team={t.team} avatar={t.avatar} size={m ? 0.47 : 1} boost={g.live && t === lead} /></div>
             <i className="gp-finishline" />
           </div>
           <div className="gp-lane-num num"><b>{d[t.team]}<small>m</small></b><span>🙋 {t.runs?.[0]?.val ?? 0} + 📣 {d[t.team] - (t.runs?.[0]?.val ?? 0)}</span></div>
@@ -207,10 +216,10 @@ function R2Board({ view }) {
 }
 
 // ── R3 눈치 존 ──
-function R3Board({ view }) {
+export function R3Board({ view, m = false }) {
   const now = useNow(100)
   const g = goState(view, now)
-  const moves = useMoves(view.attempt)
+  const moves = useMoves(view.attempt, !m)
   const cells = zoneCells(view.zones)
   const all = joined(view)
   const zoneOfTeam = (t) => t.runs?.find((r) => r.a === view.attempt)?.val
@@ -242,7 +251,7 @@ function R3Board({ view }) {
 }
 
 // ── 결승 피트스톱 ──
-function PitBoard({ view }) {
+export function PitBoard({ view, m = false }) {
   const now = useNow(40)
   const g0 = at(view.go_at)
   const el = Math.max(0, now - g0)
@@ -268,7 +277,7 @@ function PitBoard({ view }) {
 }
 
 // ── 라운드 결과 ──
-function ResultBoard({ view }) {
+export function ResultBoard({ view, m = false }) {
   const r = ROUNDS[view.stage]
   const rows = joined(view).map((t) => ({ ...t, p: t.points?.[view.stage] })).filter((t) => t.p).sort((a, b) => b.p.place - a.p.place || b.team - a.team)
   const fin = view.stage === 'fin'
@@ -286,7 +295,7 @@ function ResultBoard({ view }) {
     <div className="gp-result-rows">{rows.map((t, i) => { const vis = i < shown; const stop = fin ? t.runs?.[0]?.val : null
       return <div key={t.team} className={`gp-result-row p${t.p.place} ${vis ? 'in' : ''}`} style={{ '--tc': TEAMS[t.team].color, order: t.p.place }}>
         <span className="gp-rpos">P{t.p.place}</span>
-        <Car team={t.team} avatar={t.avatar} size={0.8} />
+        <Car team={t.team} avatar={t.avatar} size={m ? 0.4 : 0.8} />
         <span className="gp-rname"><b>{TEAMS[t.team].label}</b><small>{t.name}</small></span>
         <span className="gp-rrec num">{vis ? (fin && stop != null ? <>{(stop / 1000).toFixed(2)}초 <small>{recordText('fin', t.p.score)}</small></> : recordText(view.stage, t.p.score)) : '???'}</span>
         <span className="gp-rpts num">{vis ? `+${t.p.pts}` : ''}</span>
@@ -296,7 +305,7 @@ function ResultBoard({ view }) {
 }
 
 // ── 시상대: 3위 → 2위 → 우승 ──
-function Podium({ view }) {
+export function Podium({ view, m = false }) {
   const [step, setStep] = useState(0)
   const ranks = view.ranks
   const n = ranks.length
@@ -318,7 +327,7 @@ function Podium({ view }) {
       {[2, 1, 3].map((place) => { const tm = ranks[place - 1]; const r = view.teams.find((x) => x.team === tm)
         const vis = tm && shown.includes(tm)
         return <div key={place} className={`rc-pod p${place} ${vis ? 'in' : ''}`} style={{ '--tc': tm ? TEAMS[tm].color : '#555' }}>
-          {vis ? <><Car team={tm} avatar={r?.avatar} size={place === 1 ? 1.6 : 1.1} /><b>{TEAMS[tm].label}</b><span>{r?.name}</span><small className="num">{r?.total} PTS</small></> : <div className="rc-pod-ava q">?</div>}
+          {vis ? <><Car team={tm} avatar={r?.avatar} size={(place === 1 ? 1.6 : 1.1) * (m ? 0.42 : 1)} /><b>{TEAMS[tm].label}</b><span>{r?.name}</span><small className="num">{r?.total} PTS</small></> : <div className="rc-pod-ava q">?</div>}
           <div className="rc-pod-base">{place === 1 ? '1st' : place === 2 ? '2nd' : '3rd'}</div>
         </div> })}
     </div>
@@ -327,7 +336,7 @@ function Podium({ view }) {
 }
 
 // ── 혜택 · 드레스 코드 · 요리 순서 ──
-function Benefits({ view }) {
+export function Benefits({ view, m = false }) {
   const ranks = view.ranks
   const turn = ranks.find((x) => !view.teams.find((y) => y.team === x)?.color)
   return <div className="rc-benefit-wrap gp-benefits">

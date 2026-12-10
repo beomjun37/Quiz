@@ -4,7 +4,7 @@ const RACERS = { 1: ['하늘', '🐯'], 2: ['바다', '🐰'], 3: ['별님', '�
 const FANS = [['민지', 2], ['도윤', 2], ['서연', 1], ['지호', 3], ['하윤', 1], ['유나', 3], ['준서', 2]]
 let cheerId = 0
 const cheers = (list) => list.map(([team, emoji]) => ({ id: ++cheerId, team, emoji }))
-// 채팅: 빔은 새 것만(chats), 응원단 폰은 최근 6개(chat_recent)
+// 채팅: 화면에 흘릴 새 것(chats), 응원단 폰은 최근 6개(chat_recent)
 let chatId = 0
 const log = []
 const chats = (list) => { const out = list.map(([team, name, body]) => ({ id: ++chatId, team, name, body })); log.push(...out); return { chats: out, chat_recent: log.slice(-6) } }
@@ -40,15 +40,15 @@ export function buildSteps() {
   const push = (chapter, title, host, player, dur, view, mes = me()) => S.push({ chapter, title, host, player, dur, view: { ...base, chat_recent: log.slice(-6), ...view }, mes })
 
   // ── 입장 ──
-  push('입장', '스타팅 그리드', '드라이버 3명은 인증번호로, 응원단은 빔 QR 로 들어와요.',
-    '드라이버: 인증번호 → 이름 → 헬멧(아바타). 응원단: 이름 → 응원할 팀 → 💬 채팅은 빔에 흘러가요.', 6000,
+  push('입장', '스타팅 그리드', '단톡방에 링크를 올려요. 드라이버 3명은 인증번호로, 응원단은 링크로 바로 들어와요.',
+    '드라이버: 인증번호 → 이름 → 헬멧(아바타). 응원단: 이름 → 응원할 팀 → 💬 채팅은 모두의 폰에 흘러가요.', 6000,
     { phase: 'lobby', stage: null, teams: teams([]), fan_names: FANS.map(([name, team]) => ({ name, team })),
       ...chats([[2, '민지', '바다 가즈아!!'], [1, '서연', '1팀 우승 각 ㅋㅋ'], [3, '지호', '별님 믿는다']]) })
 
   // ── R1 스타트 신호 ──
   push('R1 스타트 신호', 'ROUND 1 · 스타트 신호', '빨간불 5개가 하나씩 켜지고, 랜덤한 순간 한꺼번에 꺼져요.',
     '불이 다 꺼지는 순간 폰을 탭! 먼저 누르면 부정출발.', 5000, { phase: 'intro', stage: 'r1', teams: teams([]) })
-  push('R1 스타트 신호', '출발 1 · 빨간불…', '빔과 폰에 똑같이 불이 켜져요. 숨죽이는 순간!',
+  push('R1 스타트 신호', '출발 1 · 빨간불…', '드라이버 폰과 응원단 폰에 똑같이 불이 켜져요. 숨죽이는 순간!',
     '반응 시간은 폰이 직접 재서 통신 속도와 상관없이 공정해요.', 8500,
     { phase: 'play', stage: 'r1', attempt: 1, lights_at: 1200, go_at: 6600, end_at: 9600, teams: teams([]) })
   push('R1 스타트 신호', '출발 1 · 기록 공개', '3명의 반응 시간이 바로 떠요. 제일 빠른 기록은 보라색!',
@@ -88,7 +88,7 @@ export function buildSteps() {
   // ── 결승 피트스톱 ──
   push('결승 피트스톱', 'FINAL · 피트스톱 (포인트 2배)', '정확히 10.00초에 STOP! 시계는 3초 뒤에 사라져요.',
     '2팀이 1점 앞선 상황. 결승 2배로 뒤집힐 수 있어요!', 5500, { phase: 'intro', stage: 'fin', teams: teams(['r1', 'r2', 'r3']) })
-  push('결승 피트스톱', '시계가 사라진다…', '빔도 폰도 3초 뒤 ??.?? 로 바뀌고 심장 소리가 쿵쿵.', '마음속으로 10초를 세요!', 9500,
+  push('결승 피트스톱', '시계가 사라진다…', '모든 폰의 시계가 3초 뒤 ??.?? 로 바뀌고 심장 소리가 쿵쿵.', '마음속으로 10초를 세요!', 9500,
     { phase: 'play', stage: 'fin', attempt: 1, go_at: 2500, end_at: 22500, teams: teams(['r1', 'r2', 'r3']) })
   push('결승 피트스톱', '모두 STOP!', '누가 10초에 가장 가까울까요? 기록은 결과에서 공개.', '', 4000,
     { phase: 'play', stage: 'fin', attempt: 1, go_at: -12000, end_at: 8000, teams: teams(['r1', 'r2', 'r3'], { runs: { 1: [run(1, null)], 2: [run(1, null)], 3: [run(1, null)] } }) })

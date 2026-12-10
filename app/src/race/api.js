@@ -197,14 +197,15 @@ export function sendMove(team, qi, x, y) {
   try { moveChannel()?.send({ type: 'broadcast', event: 'pos', payload: { team, qi, x: +x.toFixed(3), y: +y.toFixed(3) } }) } catch { /* 칸 정보는 DB 로도 간다 */ }
 }
 /** 이번 문제(qi)에서 받은 팀별 위치 { [team]: {x, y} } */
-export function useMoves(qi) {
+export function useMoves(qi, enabled = true) {
   const [pos, setPos] = useState({})
   const qiRef = useRef(qi); qiRef.current = qi
   useEffect(() => { setPos({}) }, [qi])
   useEffect(() => {
+    if (!enabled) return   // 응원단 폰은 방송을 받지 않는다(50명 × 초당 여러 번은 무겁다) → DB 의 칸 정보로 그린다
     moveChannel()
     const f = (p) => { if (p?.qi === qiRef.current) setPos((o) => ({ ...o, [p.team]: { x: p.x, y: p.y } })) }
     movers.add(f); return () => movers.delete(f)
-  }, [])
+  }, [enabled])
   return pos
 }

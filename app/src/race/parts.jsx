@@ -78,3 +78,15 @@ export function Confetti({ n = 120 }) {
   }))).current
   return <div className="aw-confetti">{bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, width: b.w, height: b.w * 0.45, background: b.c, animationDuration: `${b.t}s`, animationDelay: `${b.d}s` }} />)}</div>
 }
+
+// 눈치 존 칸: 점수와 아이콘
+export const zoneCells = (zones) => (zones ?? []).map((v) => ({ value: v, icon: v === 5 ? '🏆' : v === 3 ? '🔥' : v === 2 ? '⚡' : '🛞' }))
+// 풀악셀 거리 = 대표 연타 + 응원단 평균 연타의 절반
+export const r2dist = (t) => (t.runs?.[0]?.val ?? 0) + Math.round((0.5 * (t.fan_taps ?? 0)) / Math.max(1, t.fan_active ?? 0))
+// 폰용 미니 레이스(풀악셀 중 3팀 거리)
+export function RaceStrip({ view, me }) {
+  const all = (view.teams ?? []).filter((t) => t.name)
+  const top = Math.max(60, ...all.map(r2dist)) * 1.08
+  return <div className="gp-strip">{all.map((t) => <div key={t.team} className={t.team === me ? 'me' : ''} style={{ '--tc': TEAMS[t.team].color }}>
+    <b>{TEAMS[t.team].label}</b><span><i style={{ left: `calc((100% - 28px) * ${Math.min(1, r2dist(t) / top)})` }}>{t.avatar}</i></span><em className="num">{r2dist(t)}m</em></div>)}</div>
+}

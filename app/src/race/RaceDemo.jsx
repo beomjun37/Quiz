@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Monitor, Smartphone, Megaphone, Volume2, VolumeX, Users, Flag, Trophy, Gift, Timer, Brain, Flame } from 'lucide-react'
 import { buildSteps } from './demoScript'
 
-// #/race/demo — 브레인 악셀 레이스 진행 미리보기. 실제 앱 화면(빔·대표 폰·참관 폰)을 대본대로 재생한다.
+// #/race/demo — 브레인 악셀 레이스 진행 미리보기. 실제 앱 화면(드라이버 폰·응원단 폰, 노트북 중계 화면)을 대본대로 재생한다.
 // 화면들은 ?demo 로 열려서 서버에 붙지 않고, 이 페이지가 postMessage 로 보내는 상태만 그린다.
 const CHAPTERS = [
   { name: '입장', icon: Users, desc: '드라이버는 인증번호, 응원단은 QR' },
@@ -42,7 +42,7 @@ export default function RaceDemo() {
   const steps = useMemo(() => buildSteps(), [])
   const [step, setStep] = useState(0)
   const [play, setPlay] = useState(true)
-  const [tab, setTab] = useState('tv')
+  const [tab, setTab] = useState('f')
   const [sound, setSound] = useState(false)
   const frames = useRef(new Set())
   const visit = useRef(0)
@@ -90,11 +90,11 @@ export default function RaceDemo() {
 
     <section className="dm-player">
       <div className="dm-tabs" role="tablist">
-        {[['tv', Monitor, '빔 화면'], ['r', Smartphone, '드라이버 폰'], ['f', Megaphone, '응원단 폰']].map(([k, Icon, l]) =>
+        {[['f', Megaphone, '응원단 폰'], ['r', Smartphone, '드라이버 폰'], ['tv', Monitor, '노트북(선택)']].map(([k, Icon, l]) =>
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={16} />{l}</button>)}
       </div>
       <div className={`rc-dm-stage show-${tab}`}>
-        <figure className="dm-tv"><Frame src={`${base}#/race/screen?demo`} w={1280} h={720} kind="tv" title="빔 화면" onFrame={onFrame} /><figcaption><Monitor size={14} />빔 프로젝터</figcaption></figure>
+        <figure className="dm-tv"><Frame src={`${base}#/race/screen?demo`} w={1280} h={720} kind="tv" title="중계 화면" onFrame={onFrame} /><figcaption><Monitor size={14} />노트북·TV 중계 화면 (있으면, 선택)</figcaption></figure>
         <figure className="dm-r"><Frame src={`${base}#/race?demo&as=r1`} w={390} h={800} kind="ph" title="대표 폰" onFrame={onFrame} /><figcaption><Smartphone size={14} />1팀 드라이버 폰</figcaption></figure>
         <figure className="dm-f"><Frame src={`${base}#/race/fan?demo&as=f1`} w={390} h={800} kind="ph" title="참관 폰" onFrame={onFrame} /><figcaption><Megaphone size={14} />2팀 응원단 폰</figcaption></figure>
       </div>
@@ -133,8 +133,8 @@ export default function RaceDemo() {
       <div className="dm-card">
         <h2><Megaphone size={20} />응원단</h2>
         <ul className="dm-rules">
-          <li>빔 QR 로 들어와 이름과 응원할 팀만 고르면 끝</li>
-          <li>응원 이모지가 빔 화면에 떠올라요</li>
+          <li>단톡방 링크로 들어와 이름과 응원할 팀만 고르면 끝. 빔 없이 각자 폰이 중계 화면이에요</li>
+          <li>💬 채팅·응원 이모지가 모두의 폰 화면에 흘러가요</li>
           <li>풀악셀 라운드에선 <b>응원단 연타</b>가 우리 차 거리에 더해져요(인원이 달라도 공평하게 평균)</li>
         </ul>
       </div>
@@ -147,6 +147,6 @@ export default function RaceDemo() {
         </ul>
       </div>
     </section>
-    <footer className="dm-foot">빔 #/race/screen · 드라이버 #/race · 응원단 #/race/fan · 진행자 #/race/admin</footer>
+    <footer className="dm-foot">드라이버 #/race · 응원단 #/race/fan · 진행자 #/race/admin · (선택) 노트북 중계 #/race/screen</footer>
   </div>
 }

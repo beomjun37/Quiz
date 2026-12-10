@@ -66,7 +66,7 @@ function Console({ pin, onLogout }) {
     <header className="rc-admin-head">
       <b>🏁 브레인 악셀 그랑프리 · 진행자</b>
       <span>지금: <b>{PHASE[view.phase]}</b>{view.stage && ['intro', 'play', 'result'].includes(view.phase) && ` · ${ROUNDS[view.stage].icon} ${ROUNDS[view.stage].name}`}</span>
-      <a href="#/race/screen" target="_blank" rel="noreferrer">빔 화면 열기 ↗</a>
+      <a href="#/race/screen" target="_blank" rel="noreferrer">중계 화면(노트북용·선택) ↗</a>
     </header>
 
     <section className="panel rc-ctl">
@@ -92,7 +92,7 @@ function Console({ pin, onLogout }) {
     <section className="panel">
       <h3>응원단</h3>
       <div className="rc-fanstat">{view.teams.map((t) => <div key={t.team} style={{ '--tc': TEAMS[t.team].color }}><b>{TEAMS[t.team].label}</b> 응원단 {t.fans}명</div>)}</div>
-      <p className="lead">응원단 링크: <code>{`${location.origin}${location.pathname}#/race/fan`}</code></p>
+      <ShareLinks />
       <div className="rc-row2">
         <button className={`rc-ghost ${view.chat_on === false ? '' : 'on'}`} disabled={busy} onClick={() => act('chat', { on: view.chat_on === false })}>💬 채팅 {view.chat_on === false ? '꺼짐 → 켜기' : '켜짐 → 끄기'}</button>
         <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('빔에 쌓인 채팅을 모두 지울까요?', { ok: '지우기', danger: true })) act('chat_clear') }}>채팅 지우기</button>
@@ -145,4 +145,14 @@ function Codes({ info, view, act, busy }) {
       <button className="primary sm" disabled={!dirty || busy} onClick={() => act('set_codes', { codes })}>인증번호 저장</button>
     </div>
   </div>
+}
+
+// 빔이 없으니 링크를 단톡방에 공유한다
+function ShareLinks() {
+  const [done, setDone] = useState('')
+  const base = `${location.origin}${location.pathname}`
+  const links = [['📣 응원단(팀원)', `${base}#/race/fan`], ['🏎️ 드라이버(팀 대표)', `${base}#/race`]]
+  const copy = async (u, k) => { try { await navigator.clipboard.writeText(u); setDone(k) } catch { window.prompt('복사해서 공유하세요', u) } setTimeout(() => setDone(''), 1500) }
+  return <div className="gp-share">{links.map(([k, u]) => <div key={k}><b>{k}</b><code>{u}</code><button className="rc-ghost" onClick={() => copy(u, k)}>{done === k ? '복사됨 ✓' : '링크 복사'}</button></div>)}
+    <p className="lead">빔 없이 각자 폰으로 봐요. 이 링크를 단톡방에 올려 주세요. 드라이버에게는 인증번호도 같이 알려 주세요.</p></div>
 }

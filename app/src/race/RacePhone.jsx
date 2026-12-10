@@ -4,7 +4,8 @@ import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
-import { Car, Lights, goState, lightsState, recordText } from './parts'
+import { Car, Lights, RaceStrip, goState, lightsState, recordText, zoneCells } from './parts'
+import { FeedLayer, Intro, PitBoard, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
 import ZoneMap, { placeOf } from './ZoneMap'
 import { Entry } from './Join'
 import { RacerPick } from './Pick'
@@ -17,7 +18,11 @@ const buzz = (p) => { try { navigator.vibrate?.(p) } catch { /* iOS 미지원 */
 export default function RacePhone({ fanOnly = false }) {
   const [me, setMe] = useState(() => (DEMO ? demoMe() : store.get('me')))
   const id = me?.role === 'racer' ? me.token : me?.id
-  const { view, error, refetch } = useRace(id ?? null, me?.role === 'racer' ? 1000 : 2500)
+  // 빔 없이 각자 폰으로 본다: 경기 중엔 응원단도 자주 읽는다(1.2초), 평소엔 2.5초
+  const [busy, setBusy] = useState(false)
+  const { floats, chats, onCheers, onChats } = useFeed(6)
+  const { view, error, refetch } = useRace(id ?? null, me?.role === 'racer' ? 1000 : busy ? 1200 : 2500, { withCheers: !!me, onCheers, onChats })
+  useEffect(() => { setBusy(view?.phase === 'play') }, [view?.phase])
   const save = (v) => { if (DEMO) return; store.set('me', v); setMe(v) }
   useEffect(() => { if (view && id && view._for === id && !view.me) save(null) }, [view, id]) // eslint-disable-line
 
@@ -32,6 +37,7 @@ export default function RacePhone({ fanOnly = false }) {
     {!full && <div className="gp-topbar"><i className="gp-checker" /><b>BRAIN ACCEL GRAND PRIX</b></div>}
     {error && view && <div className="err">연결이 잠깐 끊겼어요. 다시 잇는 중…</div>}
     {body}
+    {me && view?.me && !(me.role === 'racer' && view.phase === 'play') && <FeedLayer floats={floats} chats={chats} m />}
   </div>
 }
 
@@ -65,15 +71,15 @@ function Driver({ view, token, refetch }) {
   switch (view.phase) {
     case 'lobby': return <>{head}<div className="gp-garage big"><Car team={me.team} avatar={me.avatar} size={2.2} /></div>
       <h1 className="title gp-title">그리드에 섰어요!</h1><p className="lead">4라운드로 서열을 가려요. 라운드마다 1등 3점 · 2등 2점 · 3등 1점, 결승은 2배!</p><Schedule view={view} /></>
-    case 'intro': return <>{head}<RoundCard stage={view.stage} /><p className="lead center-t">진행자가 시작하면 이 폰으로 플레이해요. 👀</p><MiniTower view={view} me={me.team} /></>
+    case 'intro': return <>{head}<RoundCard stage={view.stage} /><p className="lead center-t">진행자가 시작하면 이 화면이 바로 경기 화면으로 바뀌어요. 👀</p><MiniTower view={view} me={me.team} /></>
     case 'play':
       if (view.stage === 'r1') return <R1 view={view} token={token} team={me.team} />
       if (view.stage === 'r2') return <Tapper view={view} who={token} team={me.team} racer />
       if (view.stage === 'r3') return <R3 view={view} token={token} team={me.team} refetch={refetch} />
       return <Pit view={view} token={token} />
-    case 'result': return <>{head}<StageResult view={view} team={me.team} /><MiniTower view={view} me={me.team} /></>
-    case 'podium': return <>{head}<div className="center"><div style={{ fontSize: 64 }}>🥁</div><h1 className="title">시상대 발표 중!</h1><p className="lead">빔 화면을 봐 주세요.</p></div></>
-    default: return <>{head}<RacerPick view={view} token={token} refetch={refetch} /></>
+    case 'result': return <>{head}<StageResult view={view} team={me.team} /><div className="gp-mob"><ResultBoard view={view} m /></div><MiniTower view={view} me={me.team} /></>
+    case 'podium': return <>{head}<div className="gp-mob"><Podium view={view} m /></div></>
+    default: return <>{head}<RacerPick view={view} token={token} refetch={refetch} /><div className="gp-mob"><Benefits view={view} m /></div></>
   }
 }
 
@@ -131,7 +137,9 @@ function R1({ view, token, team }) {
         : st.pre > 0 ? <><b>손가락 준비</b><small>화면 아무 데나 누르면 돼요 · {st.pre}</small></>
           : st.out ? <b className="gp-go">GO!</b> : <><b>기다려…</b><small>불이 모두 꺼지면 탭!</small></>}
     </div>
-    <div className="gp-tapzone">{r ? '' : 'TAP'}</div>
+    {r ? <div className="gp-rivals">{view.teams.filter((t) => t.name).map((t) => { const x = t.runs?.find((y) => y.a === view.attempt)
+      return <div key={t.team} className={t.team === team ? 'me' : ''} style={{ '--tc': TEAMS[t.team].color }}><span>{t.avatar}</span><b>{TEAMS[t.team].label}</b><em className="num">{x ? (x.foul ? 'FOUL' : x.val != null ? (x.val / 1000).toFixed(3) : '✓') : '…'}</em></div> })}</div>
+      : <div className="gp-tapzone">TAP</div>}
   </div>
 }
 
@@ -165,7 +173,8 @@ function Tapper({ view, who, team, racer = false }) {
   return <div className={`gp-r2 ${g.live ? 'racing' : ''}`} style={{ '--tc': tc, '--rpm': Math.min(1, rate / 12) }}>
     <div className="gp-r2-head"><b>{racer ? '🔥 풀악셀' : `🔥 ${TEAMS[team].label} 슬립스트림`}</b><span className="num">{g.live ? `${g.left.toFixed(1)}초` : g.ended ? '종료' : '곧 출발'}</span></div>
     <div className="gp-r2-bar"><i style={{ width: `${g.live ? (g.left / 10) * 100 : g.ended ? 0 : 100}%` }} /></div>
-    <div className="gp-gauge"><div className="gp-gauge-arc" /><i className="gp-needle" /><b className="num">{Math.max(count, racer ? (view.teams.find((x) => x.team === team)?.runs?.[0]?.val ?? 0) : (view.me?.taps ?? 0))}</b><small>{racer ? 'TAPS' : '응원 연타'}</small></div>
+    <RaceStrip view={view} me={team} />
+    <div className="gp-gauge sm"><div className="gp-gauge-arc" /><i className="gp-needle" /><b className="num">{Math.max(count, racer ? (view.teams.find((x) => x.team === team)?.runs?.[0]?.val ?? 0) : (view.me?.taps ?? 0))}</b><small>{racer ? 'TAPS' : '응원 연타'}</small></div>
     {g.count > 0 && <Countdown n={g.count} />}
     <button className="gp-tapbtn" onPointerDown={tap} disabled={!g.live} aria-label="연타">{g.ended ? '🏁 FINISH' : g.live ? 'TAP!' : 'READY'}</button>
     <p className="gp-r2-tip">{racer ? '팀원들 연타가 슬립스트림으로 더해져요!' : '내 연타가 우리 대표 차를 밀어 줘요!'}</p>
@@ -175,7 +184,6 @@ function Tapper({ view, who, team, racer = false }) {
 // ── R3 눈치 존: 아바타를 점수 칸으로. 겹치면 충돌 0점 ──
 const SPEED = 0.8
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
-export const zoneCells = (zones) => (zones ?? []).map((v) => ({ value: v, icon: v === 5 ? '🏆' : v === 3 ? '🔥' : v === 2 ? '⚡' : '🛞' }))
 function R3({ view, token, team }) {
   const now = useNow(100)
   const g = goState(view, now)
@@ -281,7 +289,7 @@ function Pit({ view, token }) {
   return <div className={`gp-pit ${hidden ? 'dark' : ''} ${isDone ? 'done' : ''}`}>
     <div className="gp-r3-head"><b>⏱️ 피트스톱 · FINAL</b><span>포인트 2배</span></div>
     <div className="gp-watch num">{isDone ? 'STOP' : pre > 0 ? pre : hidden ? '??.??' : (el / 1000).toFixed(2)}</div>
-    <p className="gp-pit-msg">{isDone ? '멈췄어요! 기록은 빔 화면에서 공개돼요 🥁' : pre > 0 ? '시계가 0부터 올라가요. 정확히 10.00초에 STOP!' : hidden ? '시계가 사라졌어요… 마음속으로 세세요' : '10.00초에 멈추세요!'}</p>
+    <p className="gp-pit-msg">{isDone ? '멈췄어요! 기록은 결과 발표 때 공개돼요 🥁' : pre > 0 ? '시계가 0부터 올라가요. 정확히 10.00초에 STOP!' : hidden ? '시계가 사라졌어요… 마음속으로 세세요' : '10.00초에 멈추세요!'}</p>
     <button className="gp-stopbtn" onPointerDown={stop} disabled={isDone || pre > 0}>STOP</button>
   </div>
 }
@@ -298,24 +306,30 @@ function Fan({ view, fid, onLeave }) {
   }
   if (view.phase === 'play' && view.stage === 'r2') return <Tapper view={view} who={fid} team={me.team} />
   const ourT = view.teams.find((t) => t.team === me.team)
+  const board = view.phase === 'lobby' ? <FanStage view={view} team={me.team} />
+    : view.phase === 'intro' ? <Intro view={view} m />
+      : view.phase === 'play' ? (view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <PitBoard view={view} m />)
+        : view.phase === 'result' ? <ResultBoard view={view} m />
+          : view.phase === 'podium' ? <Podium view={view} m /> : <Benefits view={view} m />
   return <>
     <div className="gp-driverbar fan" style={{ '--tc': TEAMS[me.team].color }}>
       <span className="gp-dnum">📣</span><span className="gp-dname"><b>{me.name}</b><small>{TEAMS[me.team].label} 응원단 · 드라이버 {ourT?.name ?? '입장 전'}</small></span>
       <span className="gp-dpts num">{ourT?.total ?? 0}<small>PTS</small></span>
     </div>
-    <FanStage view={view} team={me.team} />
-    {view.phase !== 'lobby' && <MiniTower view={view} me={me.team} />}
+    {view.phase !== 'lobby' && <div className="gp-mob" key={`${view.phase}:${view.stage}`}>{board}</div>}
+    {view.phase === 'lobby' && board}
+    {['intro', 'play', 'result'].includes(view.phase) && <MiniTower view={view} me={me.team} />}
     <FanChat view={view} fid={fid} />
     {view.phase !== 'end' && <div className="panel rc-stack">
       <b>{TEAMS[me.team].label}에게 응원 보내기</b>
       <div className="rc-cheers">{CHEERS.map((e) => <button key={e} onClick={() => cheer(e)} aria-label={`응원 ${e}`}>{e}</button>)}</div>
-      {sent && <p key={sent.k} className="rc-sent">{sent.e} 빔 화면으로 날아갔어요!</p>}
+      {sent && <p key={sent.k} className="rc-sent">{sent.e} 모두의 화면에 날아갔어요!</p>}
     </div>}
     <button className="link" onClick={onLeave}>이름·응원 팀 바꾸기</button>
   </>
 }
 
-// 응원단 채팅: 빔 화면에 탄막처럼 흘러간다(30자, 2초에 한 번)
+// 응원단 채팅: 모두의 화면에 탄막처럼 흘러간다(30자, 2초에 한 번)
 function FanChat({ view, fid }) {
   const [text, setText] = useState('')
   const [err, setErr] = useState('')
@@ -330,7 +344,7 @@ function FanChat({ view, fid }) {
   const feed = [...(view.chat_recent ?? [])]
   mine.forEach((m) => { if (!feed.some((f) => f.body === m.body && f.name === m.name)) feed.push(m) })
   return <div className="panel gp-chat">
-    <b>💬 응원 채팅 <small>빔 화면에 흘러가요</small></b>
+    <b>💬 응원 채팅 <small>모두의 화면에 흘러가요</small></b>
     <div className="gp-chat-feed">{feed.slice(-6).map((c) => <p key={c.id}><b style={{ color: TEAMS[c.team]?.color }}>{c.name}</b>{c.body}</p>)}
       {!feed.length && <p className="gp-chat-empty">첫 응원을 남겨 보세요!</p>}</div>
     {view.chat_on === false ? <p className="lead">지금은 채팅이 꺼져 있어요.</p> : <>
@@ -347,9 +361,9 @@ function FanChat({ view, fid }) {
 function FanStage({ view, team }) {
   if (view.phase === 'lobby') return <div className="panel"><b>🏁 곧 출발해요!</b><p className="lead">드라이버 {joined(view).length}/3명 입장. 2라운드 <b>풀악셀</b>에서는 응원단 연타가 우리 차를 밀어 줘요!</p><Schedule view={view} /></div>
   if (view.phase === 'intro') return <RoundCard stage={view.stage} compact />
-  if (view.phase === 'play') return <div className="panel gp-watching"><b>{ROUNDS[view.stage].icon} {ROUNDS[view.stage].name} 진행 중</b><p className="lead">빔 화면 집중! 응원 이모지로 기 살려 주세요 🔥</p></div>
+  if (view.phase === 'play') return <div className="panel gp-watching"><b>{ROUNDS[view.stage].icon} {ROUNDS[view.stage].name} 진행 중</b><p className="lead">응원 이모지로 기 살려 주세요 🔥</p></div>
   if (view.phase === 'result') { const p = view.teams.find((t) => t.team === team)?.points?.[view.stage]
     return <div className="panel"><b>{ROUNDS[view.stage].name} 결과</b><p className="lead">우리 팀 <b>P{p?.place ?? '-'}</b> · +{p?.pts ?? 0}점 · {recordText(view.stage, p?.score)}</p></div> }
-  if (view.phase === 'podium') return <div className="panel"><b>🥁 시상대 발표 중!</b><p className="lead">빔 화면을 봐 주세요.</p></div>
+  if (view.phase === 'podium') return <div className="panel"><b>🥁 시상대 발표 중!</b></div>
   return <div className="panel"><b>🏆 최종 순위</b><p className="lead">{view.ranks.map((t, i) => `${i + 1}등 ${TEAMS[t].label}`).join(' · ')}</p></div>
 }

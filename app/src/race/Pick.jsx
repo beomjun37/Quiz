@@ -32,7 +32,7 @@ export function RacerPick({ view, token, refetch }) {
   </div>
 }
 
-// 1등 대표: 요리 대결 순서 정하기 → 확정하면 빔에 표시
+// 1등 대표: 요리 대결 순서 정하기 → 확정하면 모두의 화면에 표시
 function CookOrder({ view, token, refetch }) {
   const [order, setOrder] = useState(view.cook_order?.length === 3 ? view.cook_order : [])
   const [err, setErr] = useState('')
@@ -43,7 +43,7 @@ function CookOrder({ view, token, refetch }) {
     <b>🍳 요리 대결 순서 정하기</b>
     {done ? <>
       <div className="rc-order">{view.cook_order.map((t, i) => <div key={t} style={{ '--tc': TEAMS[t].color }}><small>{i + 1}번째</small><b>{TEAMS[t].label}</b></div>)}</div>
-      <p className="lead">확정! 빔 화면에 떴어요.</p>
+      <p className="lead">확정! 모두의 화면에 떴어요.</p>
     </> : <>
       <p className="lead">먼저 할 팀부터 차례로 눌러 주세요.</p>
       <div className="rc-order pick">{[1, 2, 3].map((t) => { const i = order.indexOf(t)
