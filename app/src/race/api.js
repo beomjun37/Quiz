@@ -1,4 +1,4 @@
-// 브레인 악셀 레이스 데이터 소스. 송년회 퀴즈(useView)와 같은 방식, 테이블만 rc_ 로 따로.
+// 브레인 악셀 그랑프리 데이터 소스. 송년회 퀴즈(useView)와 같은 방식, 테이블만 rc_ 로 따로.
 //  1) rc_state Realtime 구독 + 진행자 'bump' 방송 → 바로 다시 읽기
 //  2) 폴링(소켓이 조용히 죽는 LTE 대비)
 //  3) 화면 복귀·온라인 복귀 시 재조회
@@ -32,11 +32,24 @@ function useDemoRace(me, onCheers) {
   return { view, error: null, refetch: async () => view }
 }
 
+// 팀 색: F1 중계처럼 또렷하게(드레스 코드 옐로·레드·그린과 겹치지 않게)
 export const TEAMS = {
-  1: { label: '1팀', color: '#4c8dff' },
-  2: { label: '2팀', color: '#ff6fb5' },
-  3: { label: '3팀', color: '#a78bfa' },
+  1: { label: '1팀', color: '#3b82ff', code: 'T1' },
+  2: { label: '2팀', color: '#ff8a00', code: 'T2' },
+  3: { label: '3팀', color: '#19e3c3', code: 'T3' },
 }
+// 라운드: 1·2·3등 3·2·1점, 결승 2배
+export const ROUNDS = {
+  r1: { no: 'ROUND 1', name: '스타트 신호', en: 'LIGHTS OUT', icon: '🚦', tries: 3,
+    rule: '빨간불 5개가 모두 꺼지는 순간 탭! 먼저 누르면 부정출발', how: '3번 출발해서 반응 시간 합이 짧은 순' },
+  r2: { no: 'ROUND 2', name: '풀악셀', en: 'FULL THROTTLE', icon: '🔥', tries: 1,
+    rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반' },
+  r3: { no: 'ROUND 3', name: '눈치 존', en: 'MIND GAME', icon: '🧠', tries: 3,
+    rule: '4칸 중 점수 칸에 서세요. 다른 대표와 겹치면 충돌, 0점!', how: '3랩 동안 얻은 점수 합' },
+  fin: { no: 'FINAL', name: '피트스톱', en: 'PIT STOP', icon: '⏱️', tries: 1,
+    rule: '정확히 10.00초에 멈추세요. 3초 뒤 시계가 사라져요', how: '10초에 가장 가까운 순 · 포인트 2배' },
+}
+export const ORDER = ['r1', 'r2', 'r3', 'fin']
 export const AVATARS = ['🐯', '🐰', '🐻', '🦊', '🐼', '🐸', '🐧', '🦄', '🐶', '🐱']
 export const CHEERS = ['👏', '🔥', '🚀', '💪', '😂', '❤️']
 export const DRESS = {
@@ -44,7 +57,6 @@ export const DRESS = {
   red: { label: '레드', hex: '#ff5a5f', ink: '#2a0002' },
   green: { label: '그린', hex: '#3ddc97', ink: '#00261a' },
 }
-export const TOPIC = { trend: '트렌드 세터', brain: '브레인 악셀' }
 export const BENEFITS = [
   ['드레스 코드 색 선택 1순위', '요리 대결 재료 선택 1순위', '요리 대결 순서 결정권'],
   ['드레스 코드 색 선택 2순위', '요리 대결 재료 선택 2순위'],
@@ -141,20 +153,19 @@ export function useRace(me, pollMs = 2500, { withCheers = false, onCheers } = {}
   return { view, error, refetch }
 }
 
-/** 남은 초(서버 시각 기준). 문제 공개 후 3초는 '준비' → 음수 대신 ready 로 알려 준다 */
-export function useClock(startIso, limit) {
-  const calc = () => {
-    if (!startIso) return { left: 0, ready: 0 }
-    const el = (serverNow() - Date.parse(startIso)) / 1000
-    return el < 0 ? { left: limit, ready: Math.ceil(-el) } : { left: Math.max(0, limit - el), ready: 0 }
-  }
-  const [v, setV] = useState(calc)
-  useEffect(() => { setV(calc()); const t = setInterval(() => setV(calc()), 200); return () => clearInterval(t) }, [startIso, limit]) // eslint-disable-line
-  return v
+/** 서버 시각(ms)을 주기적으로 다시 그린다. 연출·카운트다운용 */
+export function useNow(ms = 100) {
+  const [t, setT] = useState(serverNow)
+  useEffect(() => { const k = setInterval(() => setT(serverNow()), ms); return () => clearInterval(k) }, [ms])
+  return t
 }
+export const at = (iso) => (iso ? Date.parse(iso) : null)
+export const fmtSec = (ms, d = 3) => (ms / 1000).toFixed(d)
 
 export const joined = (view) => (view?.teams ?? []).filter((t) => t.name)
 export const rankOf = (view, team) => (view?.ranks ?? []).indexOf(team) + 1
+// 종합 순위(타이밍 타워): 포인트 합 → 팀 번호
+export const standings = (view) => joined(view).slice().sort((a, b) => b.total - a.total || a.team - b.team)
 
 // ── 정답 존 모드 ─────────────────────────────────────────
 // 맵은 0~1 좌표. 가운데 원은 출발점(답 없음), 나머지는 사분면 ①②③④.

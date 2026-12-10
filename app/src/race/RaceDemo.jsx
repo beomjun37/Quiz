@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, Monitor, Smartphone, Megaphone, Volume2, VolumeX, Users, Flag, Trophy, Gift } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, Monitor, Smartphone, Megaphone, Volume2, VolumeX, Users, Flag, Trophy, Gift, Timer, Brain, Flame } from 'lucide-react'
 import { buildSteps } from './demoScript'
 
 // #/race/demo — 브레인 악셀 레이스 진행 미리보기. 실제 앱 화면(빔·대표 폰·참관 폰)을 대본대로 재생한다.
 // 화면들은 ?demo 로 열려서 서버에 붙지 않고, 이 페이지가 postMessage 로 보내는 상태만 그린다.
 const CHAPTERS = [
-  { name: '입장', icon: Users, desc: '대표 3명은 인증번호, 참관 팀원은 QR' },
-  { name: '레이스', icon: Flag, desc: '4지선다 10문제 · 빨리 맞힐수록 멀리' },
-  { name: '최종 순위', icon: Trophy, desc: '3등 → 2등 → 1등 발표' },
-  { name: '혜택', icon: Gift, desc: '드레스 코드 색 · 요리 대결 순서' },
+  { name: '입장', icon: Users, desc: '드라이버는 인증번호, 응원단은 QR' },
+  { name: 'R1 스타트 신호', icon: Flag, desc: '불이 꺼지는 순간 탭 · 반응속도' },
+  { name: 'R2 풀악셀', icon: Flame, desc: '10초 연타 + 응원단 슬립스트림' },
+  { name: 'R3 눈치 존', icon: Brain, desc: '점수 칸 심리전 · 겹치면 충돌' },
+  { name: '결승 피트스톱', icon: Timer, desc: '정확히 10초에 STOP · 2배' },
+  { name: '시상 · 혜택', icon: Trophy, desc: '챔피언 · 드레스 코드 · 요리 순서' },
 ]
 
 function useScale(ref, w) {
@@ -31,8 +33,7 @@ function Frame({ src, w, h, kind, title, onFrame }) {
 // 대본의 시각 값(ms 오프셋)을 지금 기준으로 바꾸고, 연출(부스터·순위 발표)이 단계에 들어올 때마다 다시 돌게 한다
 function live(step, visit) {
   const now = Date.now(), v = { ...step.view, server_now: new Date(now).toISOString() }
-  if (typeof v.q_started_at === 'number') v.q_started_at = new Date(now + v.q_started_at).toISOString()
-  if (v.flash?.at) v.flash = { ...v.flash, at: `${v.flash.at}:${visit}` }
+  for (const k of ['lights_at', 'go_at', 'end_at']) if (typeof v[k] === 'number') v[k] = new Date(now + v[k]).toISOString()
   v.phase_at = `${v.phase_at ?? v.phase}:${visit}`
   return { view: v, mes: step.mes }
 }
@@ -47,7 +48,7 @@ export default function RaceDemo() {
   const visit = useRef(0)
   const msg = useRef(null)
   const cur = steps[step]
-  useEffect(() => { document.title = '브레인 악셀 레이스 · 진행 미리보기' }, [])
+  useEffect(() => { document.title = '브레인 악셀 그랑프리 · 진행 미리보기' }, [])
   const send = (f) => { try { f.contentWindow.postMessage({ rcDemo: msg.current }, location.origin) } catch { /* noop */ } }
   useEffect(() => { visit.current++; msg.current = live(cur, visit.current); frames.current.forEach(send) }, [step]) // eslint-disable-line
   useEffect(() => {
@@ -69,15 +70,15 @@ export default function RaceDemo() {
 
   return <div className="demo">
     <header className="dm-hero">
-      <span className="dm-kicker">🏎️ 브레인 악셀 레이스 · 진행 미리보기</span>
-      <h1>문제를 풀면 아바타가 달린다</h1>
-      <p>팀 대표 3명이 4지선다를 풀어 트랙을 달리고, 참관 팀원은 폰으로 응원해요. 순위대로 드레스 코드 색과 요리 대결 혜택을 정해요. 아래는 실제 앱 화면을 대본대로 재생한 거예요. 눌러도 실제 게임에는 영향이 없어요.</p>
+      <span className="dm-kicker">🏁 BRAIN ACCEL GRAND PRIX · 진행 미리보기</span>
+      <h1>대표 3명, 4라운드로 서열을 가린다</h1>
+      <p>퀴즈 대신 반응속도 · 연타 · 심리전 · 시간 감각으로 붙어요. 응원단은 폰 연타로 우리 대표 차를 밀어 주고, 결승은 포인트 2배라 마지막까지 뒤집혀요. 아래는 실제 앱 화면을 대본대로 재생한 거예요. 눌러도 실제 게임에는 영향이 없어요.</p>
       <div className="dm-stats">
-        <span><b>3명</b>팀 대표</span><span><b>10문제</b>15초씩</span><span><b>+3·+2·+1</b>빠른 정답 순</span><span><b>2배</b>마지막 악셀 문제</span><span><b>+1칸</b>응원 부스터</span>
+        <span><b>3명</b>드라이버(팀 대표)</span><span><b>4라운드</b>약 10분</span><span><b>3·2·1점</b>라운드 순위</span><span><b>×2</b>결승 피트스톱</span><span><b>전원</b>응원단 연타 참여</span>
       </div>
     </header>
 
-    <section className="dm-flow rc-dm-flow" aria-label="진행 순서">
+    <section className="dm-flow rc-dm-flow gp-dm-flow" aria-label="진행 순서">
       {CHAPTERS.map((c, i) => {
         const Icon = c.icon, on = cur.chapter === c.name
         return <button key={c.name} className={`dm-chap ${on ? 'on' : ''}`} onClick={() => { go(steps.findIndex((s) => s.chapter === c.name)); setPlay(true) }}>
@@ -89,13 +90,13 @@ export default function RaceDemo() {
 
     <section className="dm-player">
       <div className="dm-tabs" role="tablist">
-        {[['tv', Monitor, '빔 화면'], ['r', Smartphone, '대표 폰'], ['f', Megaphone, '참관 폰']].map(([k, Icon, l]) =>
+        {[['tv', Monitor, '빔 화면'], ['r', Smartphone, '드라이버 폰'], ['f', Megaphone, '응원단 폰']].map(([k, Icon, l]) =>
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={16} />{l}</button>)}
       </div>
       <div className={`rc-dm-stage show-${tab}`}>
         <figure className="dm-tv"><Frame src={`${base}#/race/screen?demo`} w={1280} h={720} kind="tv" title="빔 화면" onFrame={onFrame} /><figcaption><Monitor size={14} />빔 프로젝터</figcaption></figure>
-        <figure className="dm-r"><Frame src={`${base}#/race?demo&as=r1`} w={390} h={800} kind="ph" title="대표 폰" onFrame={onFrame} /><figcaption><Smartphone size={14} />2팀 대표 폰</figcaption></figure>
-        <figure className="dm-f"><Frame src={`${base}#/race/fan?demo&as=f1`} w={390} h={800} kind="ph" title="참관 폰" onFrame={onFrame} /><figcaption><Megaphone size={14} />1팀 참관 폰</figcaption></figure>
+        <figure className="dm-r"><Frame src={`${base}#/race?demo&as=r1`} w={390} h={800} kind="ph" title="대표 폰" onFrame={onFrame} /><figcaption><Smartphone size={14} />1팀 드라이버 폰</figcaption></figure>
+        <figure className="dm-f"><Frame src={`${base}#/race/fan?demo&as=f1`} w={390} h={800} kind="ph" title="참관 폰" onFrame={onFrame} /><figcaption><Megaphone size={14} />2팀 응원단 폰</figcaption></figure>
       </div>
 
       <div className="dm-caption">
@@ -121,20 +122,20 @@ export default function RaceDemo() {
 
     <section className="dm-cards">
       <div className="dm-card">
-        <h2><Flag size={20} />점수 규칙</h2>
+        <h2><Flag size={20} />4라운드</h2>
         <ul className="dm-rules">
-          <li>정답자 중 <b>빨리 누른 순서</b>대로 +3 / +2 / +1칸, 틀리면 0칸</li>
-          <li>마지막 <b>악셀 문제</b>는 칸 수 2배(+6 / +4 / +2)</li>
-          <li>문제 공개 3초 뒤 보기가 열리고, 15초 안에 답해요</li>
-          <li>동점이면 정답 시간 합이 짧은 팀이 위</li>
+          <li><b>🚦 스타트 신호</b>: 빨간불이 꺼지는 순간 탭, 3번 합산(먼저 누르면 부정출발)</li>
+          <li><b>🔥 풀악셀</b>: 10초 연타 + 응원단 연타 슬립스트림</li>
+          <li><b>🧠 눈치 존</b>: 점수 칸에 서되 겹치면 충돌 0점, 3랩</li>
+          <li><b>⏱️ 피트스톱</b>: 정확히 10초에 STOP, 포인트 2배</li>
         </ul>
       </div>
       <div className="dm-card">
-        <h2><Megaphone size={20} />참관 팀원</h2>
+        <h2><Megaphone size={20} />응원단</h2>
         <ul className="dm-rules">
-          <li>빔 QR로 들어와 이름과 응원할 팀만 고르면 끝</li>
-          <li>응원 이모지를 보내면 빔 화면에 떠올라요</li>
-          <li><b>응원 부스터</b>: 같은 팀 3명이 누르면 대표가 다음에 맞힐 때 +1칸(팀당 1번)</li>
+          <li>빔 QR 로 들어와 이름과 응원할 팀만 고르면 끝</li>
+          <li>응원 이모지가 빔 화면에 떠올라요</li>
+          <li>풀악셀 라운드에선 <b>응원단 연타</b>가 우리 차 거리에 더해져요(인원이 달라도 공평하게 평균)</li>
         </ul>
       </div>
       <div className="dm-card">
@@ -146,6 +147,6 @@ export default function RaceDemo() {
         </ul>
       </div>
     </section>
-    <footer className="dm-foot">빔 #/race/screen · 참가 #/race · 참관 #/race/fan · 진행자 #/race/admin</footer>
+    <footer className="dm-foot">빔 #/race/screen · 드라이버 #/race · 응원단 #/race/fan · 진행자 #/race/admin</footer>
   </div>
 }
