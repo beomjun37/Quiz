@@ -1,4 +1,5 @@
 -- 브레인 악셀 레이스 — 팀 대표 3명이 문제를 풀어 트랙을 달리는 게임.
+-- Supabase 는 WHERE 없는 DELETE/UPDATE 를 막으므로(safeupdate) 전부 where 를 붙인다.
 -- 송년회 퀴즈(hq_*)와 완전히 따로 쓰도록 모든 객체에 rc_ 접두어. hq_ 테이블·함수는 건드리지 않는다.
 -- SQL Editor 에서 통째로 실행하면 된다(재실행 안전. 문제·인증번호는 처음 한 번만 넣는다).
 create extension if not exists pgcrypto;
@@ -16,6 +17,8 @@ create table if not exists rc_state (
   updated_at timestamptz not null default now()
 );
 insert into rc_state (id) values (1) on conflict do nothing;
+-- 답 방식: button(보기 누르기) | zone(아바타를 정답 칸으로 옮기기)
+alter table rc_state add column if not exists mode text not null default 'button';
 
 -- 진행자 PIN + 팀별 인증번호(4자리). 비공개.
 create table if not exists rc_config (
@@ -299,6 +302,31 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- 정답 존 모드: 대표가 아바타를 옮겨 들어간 칸이 답. 칸을 바꾸면 답과 '들어간 시각'이 바뀐다.
+-- p_zone null = 가운데 출발점(답 없음). 같은 칸을 다시 보내면 처음 들어간 시각을 그대로 둔다.
+create or replace function rc_zone(p_token uuid, p_zone int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s rc_state; t int; q rc_questions; ms int;
+begin
+  select team into t from rc_racers where token = p_token;
+  if t is null then raise exception 'NOT_RACER'; end if;
+  select * into s from rc_state where id = 1;
+  if s.phase <> 'q' or s.mode <> 'zone' then raise exception 'CLOSED'; end if;
+  ms := floor(extract(epoch from (clock_timestamp() - s.q_started_at)) * 1000);
+  if ms < 0 then raise exception 'NOT_YET'; end if;
+  if ms > 15500 then raise exception 'TOO_LATE'; end if;
+  if p_zone is null then
+    delete from rc_answers where team = t and qi = s.qi;
+  else
+    if p_zone not between 0 and 3 then raise exception 'BAD_CHOICE'; end if;
+    select * into q from rc_questions where idx = s.qi;
+    insert into rc_answers (team, qi, choice, ms, correct) values (t, s.qi, p_zone, ms, p_zone = q.answer)
+    on conflict (team, qi) do update set choice = excluded.choice, ms = excluded.ms, correct = excluded.correct
+      where rc_answers.choice <> excluded.choice;
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 -- ── 화면 데이터(폰·빔·진행자 공용) ─────────────────────────
 -- p_me: 대표 token 또는 참관자 id. p_cheers: 빔이 마지막으로 받은 응원 id(빔만 넘긴다)
 create or replace function rc_view(p_me uuid default null, p_cheers bigint default null)
@@ -321,7 +349,7 @@ begin
   return jsonb_build_object(
     'server_now', now(),
     'phase', s.phase, 'qi', s.qi, 'nq', nq, 'q_started_at', s.q_started_at, 'phase_at', s.phase_at,
-    'limit_sec', 15, 'ranks', s.ranks, 'cook_order', s.cook_order, 'flash', s.flash,
+    'limit_sec', 15, 'mode', s.mode, 'ranks', s.ranks, 'cook_order', s.cook_order, 'flash', s.flash,
     'me', me,
     'question', case when q.idx is not null and s.phase in ('q', 'answer') then jsonb_build_object(
       'idx', q.idx, 'topic', q.topic, 'q', q.q, 'opts', q.opts, 'accel', q.idx = nq - 1,
@@ -333,6 +361,7 @@ begin
         'votes', (select count(*) from rc_fans f where f.team = t.team and f.boosted),
         'boost', rc_boost_state(t.team),
         'submitted', a.team is not null,
+        'zone', case when s.mode = 'zone' and s.phase = 'q' then a.choice end,   -- 정답 존: 어느 칸에 서 있나(빔에 다 보인다)
         'result', case when rv and a.team is not null then jsonb_build_object('choice', a.choice, 'correct', a.correct, 'ms', a.ms, 'gain', a.gain, 'boost', a.boost) end
       ) order by t.team)
       from rc_totals() t left join rc_racers r on r.team = t.team
@@ -374,14 +403,14 @@ begin
     if p_action = 'next' then
       if s.phase = 'lobby' then
         if nq = 0 then raise exception 'NO_QUESTIONS'; end if;
-        delete from rc_answers; perform rc_go('q', 0);
+        delete from rc_answers where true; perform rc_go('q', 0);
       elsif s.phase = 'q' then
         perform rc_score(s.qi); perform rc_go('answer', s.qi);
       elsif s.phase = 'answer' then
         if s.qi + 1 < nq then perform rc_go('q', s.qi + 1);
         else update rc_state set ranks = rc_rank_now() where id = 1; perform rc_go('final', s.qi); end if;
       elsif s.phase = 'final' then
-        update rc_racers set color = null; update rc_state set cook_order = '{}' where id = 1;
+        update rc_racers set color = null where color is not null; update rc_state set cook_order = '{}' where id = 1;
         perform rc_go('pick', s.qi);
       elsif s.phase = 'pick' then perform rc_go('end', s.qi);
       end if;
@@ -394,20 +423,20 @@ begin
         update rc_state set phase = 'q', phase_at = now(), updated_at = now() where id = 1;   -- 시간은 이미 끝난 상태로 돌아간다
       elsif s.phase = 'final' then perform rc_go('answer', s.qi);
       elsif s.phase = 'pick' then
-        update rc_racers set color = null; update rc_state set cook_order = '{}' where id = 1;
+        update rc_racers set color = null where color is not null; update rc_state set cook_order = '{}' where id = 1;
         perform rc_go('final', s.qi);
       elsif s.phase = 'end' then perform rc_go('pick', s.qi);
       end if;
     end if;
 
   elsif p_action = 'restart' then                   -- 다시 시작: 대표·참관자는 그대로, 점수·투표·색만 지운다
-    delete from rc_answers; delete from rc_cheers;
-    update rc_fans set boosted = false; update rc_racers set color = null;
+    delete from rc_answers where true; delete from rc_cheers where true;
+    update rc_fans set boosted = false where boosted; update rc_racers set color = null where color is not null;
     update rc_state set ranks = '{}', cook_order = '{}', flash = '{}' where id = 1;
     perform rc_go('lobby', -1);
 
   elsif p_action = 'wipe' then                      -- 전체 초기화: 이름까지 전부 지운다(행사 후)
-    delete from rc_answers; delete from rc_cheers; delete from rc_fans; delete from rc_racers;
+    delete from rc_answers where true; delete from rc_cheers where true; delete from rc_fans where true; delete from rc_racers where true;
     update rc_state set ranks = '{}', cook_order = '{}', flash = '{}' where id = 1;
     perform rc_go('lobby', -1);
 
@@ -425,13 +454,18 @@ begin
   elsif p_action = 'save_questions' then            -- 문제 전체 바꾸기(대기 단계에서만)
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     if jsonb_typeof(p_arg->'questions') <> 'array' or jsonb_array_length(p_arg->'questions') not between 1 and 30 then raise exception 'BAD_QUESTIONS'; end if;
-    delete from rc_questions;
+    delete from rc_questions where true;
     i := 0;
     for e in select * from jsonb_array_elements(p_arg->'questions') loop
       insert into rc_questions (idx, topic, q, opts, answer)
       values (i, e->>'topic', btrim(e->>'q'), e->'opts', (e->>'answer')::int);
       i := i + 1;
     end loop;
+
+  elsif p_action = 'set_mode' then                  -- 답 방식 바꾸기(문제가 열려 있을 땐 안 됨)
+    if s.phase = 'q' then raise exception 'NOT_IN_Q'; end if;
+    if p_arg->>'mode' not in ('button', 'zone') then raise exception 'BAD_MODE'; end if;
+    update rc_state set mode = p_arg->>'mode', updated_at = now() where id = 1;
 
   elsif p_action = 'set_pin' then
     if char_length(coalesce(p_arg->>'pin', '')) not between 4 and 12 then raise exception 'BAD_NEW_PIN'; end if;
@@ -451,5 +485,5 @@ do $$ begin
 end $$;
 
 -- 지우기(필요할 때만):
--- drop function if exists rc_view, rc_admin, rc_join_racer, rc_join_fan, rc_answer, rc_cheer, rc_boost, rc_pick, rc_order, rc_score, rc_go, rc_totals, rc_rank_now, rc_boost_state;
+-- drop function if exists rc_view, rc_admin, rc_zone, rc_join_racer, rc_join_fan, rc_answer, rc_cheer, rc_boost, rc_pick, rc_order, rc_score, rc_go, rc_totals, rc_rank_now, rc_boost_state;
 -- drop table if exists rc_cheers, rc_answers, rc_questions, rc_fans, rc_racers, rc_config, rc_state;

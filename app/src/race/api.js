@@ -54,7 +54,7 @@ export const ERR = {
   BAD_CODE: '인증번호가 맞지 않아요', BAD_NAME: '이름을 1~10자로 적어 주세요', AVATAR_TAKEN: '다른 팀이 고른 아바타예요',
   TOO_LATE: '시간이 끝났어요', CLOSED: '지금은 할 수 없어요', NOT_YET: '잠깐만요, 곧 열려요', NOT_RACER: '대표 정보가 없어요. 다시 입장해 주세요',
   NOT_YOUR_TURN: '아직 내 차례가 아니에요', COLOR_TAKEN: '이미 다른 팀이 고른 색이에요', BAD_PIN: 'PIN 이 틀렸어요', PIN_LOCKED: '잠시 잠겼어요. 5분 뒤 다시',
-  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', FULL: '참관 인원이 다 찼어요',
+  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', NOT_IN_Q: '문제가 열려 있을 땐 바꿀 수 없어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', FULL: '참관 인원이 다 찼어요',
 }
 export const errText = (e) => { const m = String(e?.message ?? e); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : '연결이 불안정해요. 다시 눌러 주세요' }
 
@@ -155,3 +155,35 @@ export function useClock(startIso, limit) {
 
 export const joined = (view) => (view?.teams ?? []).filter((t) => t.name)
 export const rankOf = (view, team) => (view?.ranks ?? []).indexOf(team) + 1
+
+// ── 정답 존 모드 ─────────────────────────────────────────
+// 맵은 0~1 좌표. 가운데 원은 출발점(답 없음), 나머지는 사분면 ①②③④.
+export const ZONE_R = 0.14
+export const zoneOf = (x, y) => (Math.hypot(x - 0.5, y - 0.5) < ZONE_R ? null : (y < 0.5 ? 0 : 2) + (x < 0.5 ? 0 : 1))
+export const zoneCenter = (z) => ({ x: z % 2 ? 0.75 : 0.25, y: z < 2 ? 0.25 : 0.75 })
+
+// 아바타 위치는 DB 를 거치지 않고 Realtime 방송으로 주고받는다(빔·대표 폰만 듣는다).
+let moveCh = null
+const movers = new Set()
+function moveChannel() {
+  if (moveCh || DEMO) return moveCh
+  moveCh = supabase.channel('rc_move', { config: { broadcast: { self: false, ack: false } } })
+    .on('broadcast', { event: 'pos' }, ({ payload }) => movers.forEach((f) => f(payload)))
+    .subscribe()
+  return moveCh
+}
+export function sendMove(team, qi, x, y) {
+  try { moveChannel()?.send({ type: 'broadcast', event: 'pos', payload: { team, qi, x: +x.toFixed(3), y: +y.toFixed(3) } }) } catch { /* 칸 정보는 DB 로도 간다 */ }
+}
+/** 이번 문제(qi)에서 받은 팀별 위치 { [team]: {x, y} } */
+export function useMoves(qi) {
+  const [pos, setPos] = useState({})
+  const qiRef = useRef(qi); qiRef.current = qi
+  useEffect(() => { setPos({}) }, [qi])
+  useEffect(() => {
+    moveChannel()
+    const f = (p) => { if (p?.qi === qiRef.current) setPos((o) => ({ ...o, [p.team]: { x: p.x, y: p.y } })) }
+    movers.add(f); return () => movers.delete(f)
+  }, [])
+  return pos
+}

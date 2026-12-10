@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { fx, unlockAudio } from '../lib/fx'
 import { rpc } from '../lib/supabase'
-import { AVATARS, BENEFITS, CHEERS, DRESS, TEAMS, TOPIC, bump, demoMe, errText, joined, rankOf, store, useClock, useRace } from './api'
+import { AVATARS, BENEFITS, CHEERS, DRESS, TEAMS, TOPIC, bump, demoMe, errText, joined, rankOf, sendMove, store, useClock, useMoves, useRace, zoneOf } from './api'
+import ZoneMap from './ZoneMap'
 import { DEMO } from '../lib/demo'
 import Track from './Track'
 
@@ -117,9 +118,10 @@ function Racer({ view, token, refetch }) {
     case 'lobby': main = <div className="rc-stack">
       <div className="center"><div className="rc-hero-ava" style={{ '--tc': TEAMS[me.team].color }}>{me.avatar}</div>
         <h1 className="title">출발선에 섰어요!</h1><p className="lead">진행자가 시작하면 문제가 나와요.<br />정답을 빨리 맞힐수록 멀리 달려요.</p></div>
+      {view.mode === 'zone' && <div className="badge-on">🕹️ 정답 존 모드: 아바타를 정답 칸으로 옮겨요</div>}
       <Rules /><BoostInfo t={t} />
     </div>; break
-    case 'q': main = <RacerQuestion view={view} token={token} refetch={refetch} />; break
+    case 'q': main = view.mode === 'zone' ? <RacerZone view={view} token={token} refetch={refetch} /> : <RacerQuestion view={view} token={token} refetch={refetch} />; break
     case 'answer': main = <RacerResult view={view} t={t} />; break
     case 'final': main = <div className="center"><div style={{ fontSize: 64 }}>🥁</div><h1 className="title">최종 순위 발표 중!</h1><p className="lead">빔 화면을 봐 주세요.</p></div>; break
     case 'pick': case 'end': main = <RacerPick view={view} token={token} refetch={refetch} />; break
@@ -164,6 +166,88 @@ function RacerQuestion({ view, token, refetch }) {
     </div>
     {err && <div className="err">{err}</div>}
     {chosen != null ? <p className="lead center-t">제출 완료! 정답 공개를 기다려요.</p> : closed ? <p className="lead center-t">시간 종료!</p> : null}
+  </div>
+}
+
+// 정답 존 모드: 맵을 누르거나(그쪽으로 걸어감) 방향키를 꾹 눌러 아바타를 옮긴다. 시간이 끝날 때 서 있는 칸이 답.
+const SPEED = 0.75   // 1초에 맵 폭의 75%
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+function RacerZone({ view, token, refetch }) {
+  const q = view.question, team = view.me.team
+  const { left, ready } = useClock(view.q_started_at, view.limit_sec)
+  const closed = left <= 0 && !ready
+  const active = ready === 0 && !closed
+  const others = useMoves(view.qi)
+  const [pos, setPos] = useState({ x: 0.5, y: 0.5 })
+  const [err, setErr] = useState('')
+  const P = useRef({ x: 0.5, y: 0.5 }), target = useRef(null), dir = useRef(null), map = useRef(null)
+  const sent = useRef({ zone: null, at: 0, x: 0.5, y: 0.5 }), pending = useRef(null)
+  const qk = `${view.qi}:${view.q_started_at}`
+  useEffect(() => { P.current = { x: 0.5, y: 0.5 }; setPos(P.current); target.current = null; dir.current = null; sent.current = { zone: null, at: 0, x: 0.5, y: 0.5 }; setErr('') }, [qk])
+
+  // 칸이 바뀌면 0.15초 머문 뒤 서버에 알린다(경계에서 왔다 갔다 할 때 요청이 몰리지 않게)
+  const report = (z) => {
+    clearTimeout(pending.current)
+    pending.current = setTimeout(async () => {
+      if (sent.current.zone === z) return
+      sent.current.zone = z
+      try { await rpc('rc_zone', { p_token: token, p_zone: z }, { retry: false }); if (z != null) fx.tick(); bump() } catch (e) { sent.current.zone = undefined; setErr(errText(e)) }
+    }, 150)
+  }
+  useEffect(() => () => clearTimeout(pending.current), [])
+
+  useEffect(() => {
+    if (!active) return
+    let raf, last = performance.now()
+    const step = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now
+      let { x, y } = P.current
+      if (dir.current) { x += dir.current[0] * SPEED * dt; y += dir.current[1] * SPEED * dt }
+      else if (target.current) {
+        const dx = target.current.x - x, dy = target.current.y - y, d = Math.hypot(dx, dy)
+        if (d < 0.01) target.current = null
+        else { const k = Math.min(1, (SPEED * dt) / d); x += dx * k; y += dy * k }
+      }
+      x = Math.min(0.96, Math.max(0.04, x)); y = Math.min(0.96, Math.max(0.04, y))
+      if (x !== P.current.x || y !== P.current.y) {
+        P.current = { x, y }; setPos(P.current)
+        const z = zoneOf(x, y); if (z !== sent.current.zone) report(z)
+      }
+      // 위치 방송: 움직일 때만 0.2초에 한 번
+      const s = sent.current
+      if (now - s.at > 200 && (Math.abs(s.x - x) > 0.004 || Math.abs(s.y - y) > 0.004)) { s.at = now; s.x = x; s.y = y; sendMove(team, view.qi, x, y) }
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [active, qk]) // eslint-disable-line
+
+  const aim = (e) => {
+    if (!active || !map.current) return
+    const r = map.current.getBoundingClientRect()
+    target.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; dir.current = null
+  }
+  const hold = (k) => ({
+    onPointerDown: (e) => { e.preventDefault(); if (active) { dir.current = DIRS[k]; target.current = null } },
+    onPointerUp: () => { dir.current = null }, onPointerLeave: () => { dir.current = null }, onPointerCancel: () => { dir.current = null },
+    onContextMenu: (e) => e.preventDefault(),
+  })
+  const z = zoneOf(pos.x, pos.y)
+  return <div className="rc-stack grow">
+    <QHead q={q} view={view} />
+    <h1 className="title rc-q sm">{q.q}</h1>
+    {ready > 0 ? <div className="rc-ready num">{ready}</div> : <Timer left={left} limit={view.limit_sec} />}
+    <ZoneMap q={q} teams={view.teams} positions={others} me={{ team, ...pos }} mapRef={map}
+      onPointerDown={(e) => { aim(e); e.currentTarget.setPointerCapture?.(e.pointerId) }} onPointerMove={(e) => { if (e.buttons) aim(e) }} />
+    <div className="rc-zstatus">{closed ? (z != null ? `시간 종료! ${z + 1}번으로 냈어요` : '시간 종료! 칸에 못 들어갔어요')
+      : z != null ? <>지금 <b>{z + 1}번</b> 칸에 있어요</> : ready > 0 ? '곧 출발! 맵을 누르면 그쪽으로 달려가요' : '정답 칸으로 달려가세요!'}</div>
+    <div className="rc-dpad" aria-label="방향키">
+      <button className="u" {...hold('up')} aria-label="위">▲</button>
+      <button className="l" {...hold('left')} aria-label="왼쪽">◀</button>
+      <button className="r" {...hold('right')} aria-label="오른쪽">▶</button>
+      <button className="d" {...hold('down')} aria-label="아래">▼</button>
+    </div>
+    {err && <div className="err">{err}</div>}
   </div>
 }
 
