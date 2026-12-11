@@ -5,7 +5,7 @@ import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 import { startScreenFit } from '../lib/fit'
 import { DEMO } from '../lib/demo'
 import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, useMoves, useNow, useRace } from './api'
-import { BRAIN_LAPS, Car, Checker, CmdCard, HowTo, Confetti, Lights, TimingTower, brainCommands, brainEnd, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
+import { Car, Checker, HowTo, Confetti, Lights, TimingTower, bbHint, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
 import { BananaBar, BananaFlash } from './banana'
 import { PredictBars, PredKings } from './predict'
 import ZoneMap from './ZoneMap'
@@ -51,7 +51,7 @@ export default function RaceScreen() {
   switch (view.phase) {
     case 'lobby': main = <Lobby view={view} />; break
     case 'intro': main = <Intro view={view} />; break
-    case 'play': main = view.stage === 'r1' ? <R1Board view={view} /> : view.stage === 'r2' ? <R2Board view={view} /> : view.stage === 'r3' ? <R3Board view={view} /> : <BrainBoard view={view} />; break
+    case 'play': main = view.stage === 'r1' ? <R1Board view={view} /> : view.stage === 'r2' ? <R2Board view={view} /> : view.stage === 'r3' ? <R3Board view={view} /> : <BaseballBoard view={view} />; break
     case 'result': main = <ResultBoard view={view} />; break
     case 'podium': main = <Podium view={view} />; break
     default: main = <Benefits view={view} />
@@ -254,32 +254,35 @@ export function R3Board({ view, m = false }) {
   </div>
 }
 
-// ── 결승 피트스톱 ──
-// ── 결승 브레인 랩(관전): 모든 폰과 같은 지시가 같은 시각에 뜬다. 드라이버가 리타이어하면 💥 ──
-export function BrainBoard({ view, m = false }) {
-  const now = useNow(60)
-  const cmds = useMemo(() => brainCommands(view.seed), [view.seed])
-  const g0 = at(view.go_at)
-  const el = now - g0
-  const pre = el < 0 ? Math.ceil(-el / 1000) : 0
-  const cur = cmds.find((c) => el >= c.t0 && el < c.t1)
-  const lap = cur ? cur.i + 1 : Math.min(BRAIN_LAPS, cmds.filter((c) => c.t1 <= el).length)
+// ── 결승 숫자야구(관전): 팀별 힌트가 실시간으로 뜬다. 숫자는 경기가 끝나야 공개 ──
+const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+export function BaseballBoard({ view, m = false }) {
+  const now = useNow(250)
+  const g = goState(view, now)
   const all = joined(view)
-  const out = (t) => t.runs?.[0]
-  const alive = all.filter((t) => !out(t) || out(t).val >= BRAIN_LAPS)
-  const seen = useRef(new Set())
-  useEffect(() => { all.forEach((t) => { const r = out(t); if (r && !seen.current.has(t.team)) { seen.current.add(t.team); r.val >= BRAIN_LAPS ? sfx.fanfare() : sfx.fail() } }) })
-  const lastLap = useRef(0)
-  useEffect(() => { if (cur && cur.i !== lastLap.current) { lastLap.current = cur.i; sfx.lap() } }, [cur?.i]) // eslint-disable-line
-  const ended = el > brainEnd(cmds) || all.every((t) => out(t))
-  return <div className="gp-brainb">
-    <div className="gp-brainb-top"><span className="gp-clock num">{pre ? pre : `LAP ${lap}`}</span><span>{pre ? '곧 출발! 지시대로 색을 누르세요' : ended ? '🏁 브레인 랩 종료!' : `생존 ${alive.length}명 · 갈수록 빨라져요`}</span></div>
-    {pre ? <div className="gp-bigcount" key={pre}>{pre}</div> : ended ? <div className={`gp-cmd ${m ? '' : 'big'} idle`}><b>🏁</b><small>결과 발표를 기다려요</small></div> : <CmdCard cmd={cur} big={!m} />}
-    {cur && !ended && <div className="gp-cmdbar"><i key={cur.i} style={{ animationDuration: `${cur.t1 - cur.t0}ms` }} /></div>}
-    <div className="gp-brainb-drivers">{all.map((t) => { const r = out(t)
-      return <div key={t.team} className={`gp-bd ${r ? (r.val >= BRAIN_LAPS ? 'win' : 'dead') : 'alive'}`} style={{ '--tc': TEAMS[t.team].color }}>
-        <Car team={t.team} avatar={t.avatar} size={m ? 0.5 : 0.8} className={r && r.val < BRAIN_LAPS ? 'spin' : ''} />
-        <b>{TEAMS[t.team].label}</b><em>{r ? (r.val >= BRAIN_LAPS ? '🏁 완주!' : `💥 ${r.val}랩 통과 · 리타이어`) : '생존 중'}</em></div> })}</div>
+  const done = (t) => t.runs?.[0]
+  const seen = useRef({})
+  useEffect(() => {   // 새 힌트 소리: 홈런 팡파르, 2S 긴장음, 그 외 딸깍
+    all.forEach((t) => { const bb = t.bb ?? [], k = seen.current[t.team] ?? bb.length; seen.current[t.team] = bb.length
+      bb.slice(k).forEach((x) => { x.s === 3 ? sfx.fanfare() : x.s === 2 ? sfx.ding() : sfx.lap() })
+      if (done(t)?.foul && k < bb.length) sfx.fail() })
+  })
+  const ended = g.ended || (all.length > 0 && all.every(done))
+  const secret = view.bb_secret
+  return <div className={`gp-bbb ${m ? 'm' : ''}`}>
+    <div className="gp-bbb-top">
+      <span className="gp-clock num">{g.count ? g.count : ended ? 'END' : fmtClock(g.left)}</span>
+      <span>{g.count ? '곧 시작! 비밀 숫자 3자리를 맞혀라' : ended ? '🏁 숫자야구 종료!' : `최대 10번 · 적게 맞힐수록 1등`}</span>
+    </div>
+    <div className="gp-bbb-secret">{(secret ?? '???').split('').map((d, i) => <b key={i} className={secret ? 'open' : ''}>{d}</b>)}<small>{secret ? '정답 공개!' : '비밀 숫자'}</small></div>
+    <div className="gp-bbb-cols">{all.map((t) => { const r = done(t), bb = t.bb ?? []
+      return <div key={t.team} className={`gp-bbc ${r ? (r.foul ? 'dead' : 'win') : ''}`} style={{ '--tc': TEAMS[t.team].color }}>
+        <div className="gp-bbc-head"><span className="ava">{t.avatar}</span><b>{TEAMS[t.team].label}</b><em className="num">{m ? `${bb.length}번` : `${bb.length}/10`}</em></div>
+        {r && <div className="gp-bbc-done">{r.foul ? '💥 실패' : m ? `⚾ ${r.val}번 만에` : `⚾ 홈런! ${r.val}번 만에`}</div>}
+        <ol>{bb.slice().reverse().slice(0, m ? 4 : 10).map((x) => <li key={x.n} className={x.s === 3 ? 'hr' : x.s === 2 ? 'hot' : x.s + x.b === 0 ? 'out' : ''}>
+          <span className="num">{x.n}</span>{(!m || x.g) && <code>{x.g ?? '●●●'}</code>}<b>{m && x.s === 3 ? '⚾' : bbHint(x.s, x.b)}</b></li>)}</ol>
+        {!bb.length && !r && <p className="gp-bbc-wait">{g.live ? '생각 중… 🤔' : '대기'}</p>}
+      </div> })}</div>
   </div>
 }
 
@@ -299,8 +302,9 @@ function awards(view) {
     const cr = all.map((t) => ({ t, n: (t.runs ?? []).filter((r) => r.val != null && r.pts === 0).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]
     if (cr) out.push(`💥 충돌왕 ${cr.t.avatar} ${L(cr.t)} (${cr.n}번 쾅)`)
   } else {
-    const best = all.slice().sort((a, b) => (b.runs?.[0]?.val ?? -1) - (a.runs?.[0]?.val ?? -1))[0]
-    if (best?.runs?.[0]) out.push(`🧠 브레인왕 ${best.avatar} ${L(best)} ${Math.min(BRAIN_LAPS, best.runs[0].val)}랩 통과`)
+    if (view.bb_secret) out.push(`🔓 정답 ${view.bb_secret.split('').join(' ')}`)
+    const best = all.filter((t) => t.runs?.[0] && !t.runs[0].foul).sort((a, b) => a.runs[0].val - b.runs[0].val || a.runs[0].pts - b.runs[0].pts)[0]
+    if (best) out.push(`⚾ 홈런왕 ${best.avatar} ${L(best)} ${best.runs[0].val}번 만에`)
   }
   return out
 }

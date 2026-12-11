@@ -1,5 +1,5 @@
 -- 🏁 브레인 악셀 그랑프리 — 팀 대표 3명이 4라운드 미니게임으로 서열을 가린다.
---   R1 스타트 신호(반응속도) · R2 풀악셀(연타 + 팀원 연타) · R3 눈치 존(심리전) · 결승 브레인 랩(청기백기 서바이벌, 2배)
+--   R1 스타트 신호(반응속도) · R2 풀악셀(연타 + 팀원 연타) · R3 눈치 존(심리전) · 결승 숫자야구(추리, 2배)
 --   라운드 결과 때 꼴찌 팀은 1등에게 🍌 바나나(-1점)를 한 번 던질 수 있다
 -- 송년회 퀴즈(hq_*)와 완전히 따로. 모든 객체에 rc_ 접두어. hq_ 는 건드리지 않는다.
 -- Supabase 는 WHERE 없는 DELETE/UPDATE 를 막으므로(safeupdate) 전부 where 를 붙인다.
@@ -122,6 +122,19 @@ create table if not exists rc_bananas (
   at timestamptz not null default now()
 );
 alter table rc_bananas enable row level security;
+
+-- ⚾ 결승 숫자야구: 모든 대표가 같은 비밀 숫자(서버에만 있음)를 맞힌다
+alter table rc_config add column if not exists bb_secret text;
+create table if not exists rc_guesses (
+  team int not null,
+  n int not null,                              -- 몇 번째 추측
+  guess text not null,
+  s int not null,
+  b int not null,
+  at timestamptz not null default now(),
+  primary key (team, n)
+);
+alter table rc_guesses enable row level security;
 -- 🔮 응원단 우승 예측: 라운드 소개 때 '이번 라운드 1등'을 찍는다. 맞히면 +1(결승 +2)
 create table if not exists rc_preds (
   fan uuid not null references rc_fans(id) on delete cascade,
@@ -177,9 +190,10 @@ begin
   elsif p_stage = 'r3' then
     select array_agg(v order by random()) into z from unnest(array[5, 3, 2, 1]) v;
     update rc_state set lights_at = null, go_at = now() + interval '3 seconds', end_at = now() + interval '15 seconds', zones = z where id = 1;
-  else                                                                  -- 브레인 랩: 지시 순서는 seed 로 모든 폰이 같게 만든다
-    update rc_state set lights_at = null, go_at = now() + interval '4 seconds', end_at = now() + interval '50 seconds',
-      seed = floor(random() * 1000000000)::int where id = 1;
+  else                                                                  -- 숫자야구: 1~9 중 서로 다른 3자리, 제한 3분
+    delete from rc_guesses where true;
+    update rc_config set bb_secret = (select string_agg(d::text, '') from (select d from generate_series(1, 9) d order by random() limit 3) z) where id = 1;
+    update rc_state set lights_at = null, go_at = now() + interval '4 seconds', end_at = now() + interval '184 seconds' where id = 1;
   end if;
   update rc_state set phase = 'play', stage = p_stage, attempt = p_attempt, phase_at = now(), updated_at = now() where id = 1;
 end $$;
@@ -221,8 +235,10 @@ begin
         when 'r2' then coalesce((select val from rc_runs x where x.team = r.team and x.stage = 'r2' and x.attempt = 1), 0)
                        + coalesce((select round(0.5 * sum(n)::numeric / greatest(count(*) filter (where n > 0), 1)) from rc_taps t where t.team = r.team), 0)::int
         when 'r3' then coalesce((select sum(pts) from rc_runs x where x.team = r.team and x.stage = 'r3'), 0)
-        -- 브레인 랩: 살아남은 랩 수가 많은 순, 같으면 반응 시간 합이 짧은 순 → 랩 × 100000 - 반응 합
-        else coalesce((select val * 100000 - least(coalesce(pts, 99999), 99999) from rc_runs x where x.team = r.team and x.stage = 'fin' and x.attempt = 1), -1)
+        -- 숫자야구: 맞힌 팀 = 1000000 - 횟수 × 10000 - 걸린 초(적은 횟수 → 빠른 순)
+        --          못 맞힌 팀 = 가장 가까웠던 추측 (S+B) × 10 + S (0~32)
+        else coalesce((select 1000000 - val * 10000 - least(coalesce(pts, 0) / 1000, 9999) from rc_runs x where x.team = r.team and x.stage = 'fin' and x.attempt = 1 and not x.foul),
+                      (select max((g.s + g.b) * 10 + g.s) from rc_guesses g where g.team = r.team), 0)
       end::int as score
     from rc_racers r
   ), ranked as (
@@ -450,12 +466,52 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ⚾ 숫자야구 추측: 서버가 S·B 를 계산한다. 맞히면(3S) 기록, 10번 다 쓰면 실패. 모두 끝나면 바로 종료
+create or replace function rc_guess(p_token uuid, p_guess text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s rc_state; t int; sec text; k int; st int := 0; bl int := 0; i int;
+begin
+  select team into t from rc_racers where token = p_token;
+  if t is null then raise exception 'NOT_RACER'; end if;
+  select * into s from rc_state where id = 1 for update;              -- 추측은 한 번에 하나씩(마지막 대표가 끝나면 확실히 종료)
+  if s.phase <> 'play' or s.stage <> 'fin' then raise exception 'CLOSED'; end if;
+  if clock_timestamp() < s.go_at then raise exception 'NOT_YET'; end if;
+  if clock_timestamp() > s.end_at + interval '1 second' then raise exception 'TOO_LATE'; end if;
+  if coalesce(p_guess, '') !~ '^[1-9]{3}$' or substr(p_guess, 1, 1) = substr(p_guess, 2, 1) or substr(p_guess, 1, 1) = substr(p_guess, 3, 1) or substr(p_guess, 2, 1) = substr(p_guess, 3, 1) then
+    raise exception 'BAD_GUESS';
+  end if;
+  if exists (select 1 from rc_runs where team = t and stage = 'fin' and attempt = 1) then raise exception 'ALREADY'; end if;
+  select count(*) into k from rc_guesses where team = t;
+  if k >= 10 then raise exception 'ALREADY'; end if;
+  if exists (select 1 from rc_guesses where team = t and guess = p_guess) then raise exception 'SAME_GUESS'; end if;
+  select bb_secret into sec from rc_config where id = 1;
+  for i in 1..3 loop
+    if substr(p_guess, i, 1) = substr(sec, i, 1) then st := st + 1;
+    elsif position(substr(p_guess, i, 1) in sec) > 0 then bl := bl + 1; end if;
+  end loop;
+  k := k + 1;
+  insert into rc_guesses (team, n, guess, s, b) values (t, k, p_guess, st, bl);
+  if st = 3 then
+    insert into rc_runs (team, stage, attempt, val, pts) values (t, 'fin', 1, k, (extract(epoch from clock_timestamp() - s.go_at) * 1000)::int);
+  elsif k >= 10 then
+    insert into rc_runs (team, stage, attempt, val, foul) values (t, 'fin', 1, k, true);
+  end if;
+  -- 모든 대표가 끝났으면 타이머를 바로 끝낸다
+  if not exists (select 1 from rc_racers r where not exists (select 1 from rc_runs x where x.team = r.team and x.stage = 'fin' and x.attempt = 1)) then
+    update rc_state set end_at = least(end_at, clock_timestamp()), updated_at = now() where id = 1;
+  else
+    update rc_state set updated_at = now() where id = 1;
+  end if;
+  return jsonb_build_object('ok', true, 'n', k, 's', st, 'b', bl, 'solved', st = 3);
+end $$;
+
 -- ── 화면 데이터 ─────────────────────────────────────────
 create or replace function rc_view(p_me uuid default null, p_cheers bigint default null, p_chat bigint default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare s rc_state; me jsonb := null; rk int[];
+declare s rc_state; me jsonb := null; rk int[]; myteam int;
 begin
   select * into s from rc_state where id = 1;
+  if p_me is not null then select team into myteam from rc_racers where token = p_me; end if;
   rk := case when s.phase = 'result' then rc_standings() end;
   if p_me is not null then
     select jsonb_build_object('role', 'racer', 'team', team, 'name', name, 'avatar', avatar) into me from rc_racers r where token = p_me;
@@ -483,6 +539,7 @@ begin
     'mvp', case when s.stage = 'r2' and s.phase = 'result' then (select jsonb_build_object('name', f.name, 'team', f.team, 'n', t.n)
         from rc_taps t join rc_fans f on f.id = t.fan where t.n > 0 order by t.n desc limit 1) end,
     'ranks', s.ranks, 'cook_order', s.cook_order, 'me', me,
+    'bb_secret', case when s.stage = 'fin' and s.phase in ('result', 'podium', 'pick', 'end') then (select bb_secret from rc_config where id = 1) end,
     'teams', (select jsonb_agg(jsonb_build_object(
         'team', g.team, 'name', r.name, 'avatar', r.avatar, 'color', r.color, 'slot', r.slot,
         'fans', (select count(*) from rc_fans f where f.team = g.team),
@@ -492,7 +549,10 @@ begin
         'runs', (select coalesce(jsonb_agg(jsonb_build_object('a', attempt, 'val', val, 'done', true, 'foul', foul, 'pts', pts) order by attempt), '[]')
                  from rc_runs x where x.team = g.team and x.stage = s.stage),
         'fan_taps', case when s.stage = 'r2' then (select coalesce(sum(n), 0) from rc_taps t where t.team = g.team) end,
-        'fan_active', case when s.stage = 'r2' then (select count(*) from rc_taps t where t.team = g.team and n > 0) end
+        'fan_active', case when s.stage = 'r2' then (select count(*) from rc_taps t where t.team = g.team and n > 0) end,
+        -- ⚾ 숫자야구 추측 기록: 경기 중에는 내 팀 숫자만 보이고, 다른 팀은 힌트(S·B)만
+        'bb', case when s.stage = 'fin' and s.phase <> 'intro' then (select coalesce(jsonb_agg(jsonb_build_object('n', n, 's', x.s, 'b', x.b,
+            'g', case when s.phase <> 'play' or g.team = myteam then guess end) order by n), '[]') from rc_guesses x where x.team = g.team) end
       ) order by g.team)
       from generate_series(1, 3) g(team) left join rc_racers r on r.team = g.team),
     'fan_names', case when s.phase = 'lobby' then (select coalesce(jsonb_agg(jsonb_build_object('team', team, 'name', name) order by created_at), '[]') from rc_fans) end,
@@ -536,7 +596,7 @@ begin
     end if;
     if p_action = 'next' then
       if s.phase = 'lobby' then
-        delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true;
+        delete from rc_runs where true; delete from rc_guesses where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true;
         update rc_state set phase = 'intro', stage = 'r1', attempt = 0, phase_at = now(), updated_at = now() where id = 1;
       elsif s.phase = 'intro' then perform rc_open(s.stage, 1);
       elsif s.phase = 'play' then
@@ -557,6 +617,7 @@ begin
         else update rc_state set phase = 'result', stage = rc_stage_prev(s.stage), attempt = case when rc_stage_prev(s.stage) in ('r1', 'r3') then 3 else 1 end, phase_at = now(), updated_at = now() where id = 1; end if;
       elsif s.phase = 'play' then
         delete from rc_runs where stage = s.stage and attempt = s.attempt;
+        if s.stage = 'fin' then delete from rc_guesses where true; end if;
         if s.attempt > 1 then perform rc_open(s.stage, s.attempt - 1);
         else delete from rc_runs where stage = s.stage; update rc_state set phase = 'intro', attempt = 0, phase_at = now(), updated_at = now() where id = 1; end if;
       elsif s.phase = 'result' then
@@ -576,12 +637,12 @@ begin
     perform rc_open(s.stage, s.attempt);
 
   elsif p_action = 'restart' then
-    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
+    delete from rc_runs where true; delete from rc_guesses where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
     update rc_racers set color = null, slot = null where color is not null or slot is not null;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 
   elsif p_action = 'wipe' then
-    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
+    delete from rc_runs where true; delete from rc_guesses where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
     delete from rc_fans where true; delete from rc_racers where true;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 

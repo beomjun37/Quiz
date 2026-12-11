@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, RotateCcw, Trash2 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { ask, ConfirmHost } from '../lib/confirm'
 import { DRESS, ORDER, ROUNDS, TEAMS, bump, errText, joined, standings, useNow, useRace } from './api'
-import { brainCommands, brainEnd, goState, lightsState } from './parts'
-import { BrainBoard, Intro, R1Board, R2Board, R3Board, ResultBoard, Podium } from './RaceScreen'
+import { goState, lightsState } from './parts'
+import { BaseballBoard, Intro, R1Board, R2Board, R3Board, ResultBoard, Podium } from './RaceScreen'
 import { useWakeLock } from './wake'
 import { serverNow } from '../lib/clock'
 
@@ -43,7 +43,7 @@ function nextLabel(v) {
 function hostSay(v) {
   if (v.phase === 'lobby') return '드라이버 3명 입장을 확인하고, 응원단은 빔 QR 로 들어오게 해 주세요.'
   if (v.phase === 'intro') return `${ROUNDS[v.stage].rule}. ${ROUNDS[v.stage].how}. 응원단은 지금 폰에서 🔮 1등 예측! (${Object.values(v.preds ?? {}).reduce((a, b) => a + b, 0)}명 찍음)`
-  if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '높은 점수 칸을 노리되, 겹치면 충돌이에요. 끝날 때 서 있는 칸이 점수!', fin: '화면 지시대로 색을 누르세요! "누르지 마"에 낚이면 리타이어, 갈수록 빨라져요.' }[v.stage]
+  if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '높은 점수 칸을 노리되, 겹치면 충돌이에요. 끝날 때 서 있는 칸이 점수!', fin: '비밀 숫자 3자리를 맞혀요! S는 숫자·자리 다 맞음, B는 숫자만 맞음. 적은 횟수로 맞힌 팀이 우승, 최대 10번 · 3분. 응원단은 힌트 보고 같이 추리!' }[v.stage]
   if (v.phase === 'result') return v.stage !== 'fin' ? '아래 순위부터 공개돼요. 꼴찌 팀은 지금 1등에게 🍌 바나나(-1점)를 던질 수 있어요. "던져! 던져!"' : '결승 결과! 포인트 2배가 더해져요.'
   if (v.phase === 'podium') return '3위 → 2위 → 챔피언 순서로 발표됩니다. 두구두구!'
   if (v.phase === 'pick') return '1등 → 2등 순서로 각자 폰에서 드레스 코드 색과 요리 차례를 골라요. 3등은 남은 것 + 마지막 설거지·정리 미션!'
@@ -55,7 +55,7 @@ function stillRunning(v) {
   const now = serverNow(), end = v.end_at ? Date.parse(v.end_at) : 0
   if (v.stage === 'fin') {
     const all = joined(v); if (all.length && all.every((t) => t.runs?.length)) return false
-    return v.go_at && now < Date.parse(v.go_at) + brainEnd(brainCommands(v.seed))
+    return now < end
   }
   if (v.stage === 'r1') return now < end && joined(v).some((t) => !t.runs?.find((r) => r.a === v.attempt))
   return now < end
@@ -65,7 +65,7 @@ function AdminBoard({ view }) {
   if (view.phase === 'intro') return <Intro view={view} m />
   if (view.phase === 'result') return <ResultBoard view={view} m />
   if (view.phase === 'podium') return <Podium view={view} m />
-  return view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r2' ? <R2Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <BrainBoard view={view} m />
+  return view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r2' ? <R2Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <BaseballBoard view={view} m />
 }
 
 function Console({ pin, onLogout }) {

@@ -5,8 +5,8 @@ import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
-import { BRAIN_LAPS, COLORS, Car, CmdCard, HowTo, Lights, RaceStrip, brainCommands, brainEnd, goState, lightsState, recordText, zoneCells } from './parts'
-import { BrainBoard, FeedLayer, Intro, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
+import { Car, HowTo, Lights, RaceStrip, bbHint, goState, lightsState, recordText, zoneCells } from './parts'
+import { BaseballBoard, FeedLayer, Intro, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
 import { BananaBar, BananaFlash } from './banana'
 import { PredictBars, PredictCard, PredictStatus, PredKings } from './predict'
 import ZoneMap, { placeOf } from './ZoneMap'
@@ -96,7 +96,7 @@ function Driver({ view, token, refetch }) {
       if (view.stage === 'r1') return <R1 view={view} token={token} team={me.team} />
       if (view.stage === 'r2') return <Tapper view={view} who={token} team={me.team} racer />
       if (view.stage === 'r3') return <R3 view={view} token={token} team={me.team} refetch={refetch} />
-      return DEMO ? <div className="gp-mob"><BrainBoard view={view} m /></div> : <Brain view={view} token={token} team={me.team} />
+      return <Baseball view={view} token={token} team={me.team} />
     case 'result': return <>{head}<StageResult view={view} team={me.team} /><BananaBar view={view} me={me} who={token} onDone={refetch} /><div className="gp-mob"><ResultBoard view={view} m /></div><MiniTower view={view} me={me.team} /></>
     case 'podium': return <>{head}<div className="gp-mob"><Podium view={view} m /></div></>
     default: return <>{head}<RacerPick view={view} token={token} refetch={refetch} /><div className="gp-mob"><Benefits view={view} m /></div></>
@@ -294,73 +294,57 @@ function R3({ view, token, team }) {
   </div>
 }
 
-// ── 결승 브레인 랩: 지시대로 색 버튼. 함정에 낚이거나 시간 안에 못 누르면 리타이어 ──
-function Brain({ view, token, team }) {
-  const cmds = useMemo(() => brainCommands(view.seed), [view.seed])
-  const start = useRef(null)                  // 이 폰에서 GO 가 된 순간(performance 시각)
-  const st = useRef({ idx: 0, done: new Set(), react: 0, laps: 0, dead: false, sent: false })
-  const [, re] = useState(0)
-  const [res, setRes] = useState(null)        // { laps, dead, why }
-  const [flash, setFlash] = useState(null)    // 방금 누른 결과 ok | bad
-  const key = `${view.go_at}:${view.seed}`
-  const done = view.teams.find((x) => x.team === team)?.runs?.[0]
-  useEffect(() => { start.current = null; st.current = { idx: 0, done: new Set(), react: 0, laps: 0, dead: false, sent: false }; setRes(null) }, [key])
-  const finish = async (dead, why) => {
-    const s = st.current; if (s.sent) return
-    s.sent = true; s.dead = dead
-    setRes({ laps: s.laps, dead, why })
-    if (dead) { sfx.fail(); buzz([120, 60, 120]) } else { sfx.fanfare(); buzz([60, 40, 60, 40, 200]) }
-    try { await rpc('rc_run', { p_token: token, p_attempt: 1, p_val: s.laps, p_foul: false, p_extra: Math.round(s.react) }); bump() } catch { /* noop */ }
+// ── 결승 숫자야구: 키패드로 3자리 추측 → 서버가 S·B 힌트. 메모판으로 숫자 지우기 ──
+function Baseball({ view, token, team }) {
+  const now = useNow(250)
+  const g = goState(view, now)
+  const mine = view.teams.find((x) => x.team === team)
+  const bb = mine?.bb ?? [], done = mine?.runs?.[0]
+  const [inp, setInp] = useState('')
+  const [memo, setMemo] = useState({})        // 숫자 → 1(✕ 없음) · 2(○ 있음)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [last, setLast] = useState(null)      // 방금 받은 힌트(서버 반영 전에도 바로 보이게)
+  const key = view.go_at
+  useEffect(() => { setInp(''); setMemo({}); setLast(null); setErr('') }, [key])
+  const rows = last && !bb.some((x) => x.n === last.n) ? [...bb, last] : bb
+  const solved = done ? !done.foul : rows.some((x) => x.s === 3)
+  const over = done || solved || rows.length >= 10 || g.ended
+  const press = (d) => { if (busy || over || !g.live) return; setErr(''); if (inp.includes(d) || inp.length >= 3) return; setInp(inp + d); sfx.tap(); buzz(8) }
+  const submit = async () => {
+    if (inp.length !== 3 || busy || over) return
+    setBusy(true); setErr('')
+    try {
+      const r = await rpc('rc_guess', { p_token: token, p_guess: inp }, { retry: false })
+      setLast({ n: r.n, s: r.s, b: r.b, g: inp }); setInp('')
+      if (r.solved) { sfx.fanfare(); buzz([60, 40, 60, 40, 200]) } else if (r.n >= 10) { sfx.fail(); buzz([120, 60, 120]) } else { r.s === 2 ? sfx.ding() : sfx.lap(); buzz(20) }
+      bump()
+    } catch (e) { setErr(errText(e)); if (/SAME_GUESS|BAD_GUESS/.test(String(e?.message))) setInp('') }
+    setBusy(false)
   }
-  useEffect(() => {
-    if (done) return
-    let raf
-    const loop = () => {
-      if (start.current == null && serverNow() >= at(view.go_at)) start.current = performance.now()
-      const s = st.current
-      if (start.current != null && !s.sent) {
-        const el = performance.now() - start.current
-        // 시간이 끝난 지시 처리: 눌러야 했는데 안 눌렀으면 탈락, '누르지 마'는 통과
-        for (const c of cmds) {
-          if (c.t1 > el || s.done.has(c.i)) continue
-          s.done.add(c.i)
-          if (c.needTap) { finish(true, '시간 초과! 못 눌렀어요'); break }
-          s.laps++; sfx.lap()
-        }
-        if (!s.sent && el > brainEnd(cmds)) finish(false)
-      }
-      re((n) => n + 1)
-      if (!st.current.sent) raf = requestAnimationFrame(loop)
-    }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [key, done]) // eslint-disable-line
-  const el = start.current != null ? performance.now() - start.current : -1
-  const cur = el >= 0 ? cmds.find((c) => el >= c.t0 && el < c.t1) : null
-  const pre = start.current == null ? Math.max(1, Math.ceil((at(view.go_at) - serverNow()) / 1000)) : 0
-  const press = (ci, e) => {
-    const s = st.current
-    if (s.sent || !cur || s.done.has(cur.i)) return
-    s.done.add(cur.i)
-    if (cur.valid.includes(ci)) {
-      s.laps++; if (cur.needTap) s.react += (e.timeStamp || performance.now()) - start.current - cur.t0
-      setFlash({ ok: true, k: cur.i }); sfx.tap(); buzz(15)
-    } else { setFlash({ ok: false, k: cur.i }); finish(true, cur.kind === 'dont' ? '누르지 말랬는데! 낚였어요' : '틀린 색!') }
-  }
-  const r = res ?? (done ? { laps: done.val, dead: done.val < BRAIN_LAPS } : null)
-  if (r) return <div className={`gp-brain over ${r.dead ? 'dead' : 'win'}`}>
-    <div className="gp-r3-head"><b>🧠 브레인 랩 · FINAL</b><span>포인트 2배</span></div>
-    <div className="gp-garage"><Car team={team} avatar={view.me.avatar} size={1.6} className={r.dead ? 'spin' : ''} /></div>
-    <div className="gp-brain-res"><b>{r.dead ? '💥 리타이어!' : '🏁 완주!'}</b><em className="num">{r.laps}랩 통과</em>{r.why && <small>{r.why}</small>}</div>
+  const mark = (d) => setMemo((m) => ({ ...m, [d]: ((m[d] ?? 0) + 1) % 3 }))
+  const head = <div className="gp-r3-head"><b>⚾ 숫자야구 · FINAL</b><span className="num">{g.count ? '' : g.ended ? '종료' : `${Math.floor(g.left / 60)}:${String(Math.floor(g.left % 60)).padStart(2, '0')}`}</span><span className="num">{rows.length}/10번</span></div>
+  const log = <ol className="gp-bblog">{rows.slice().reverse().map((x) => <li key={x.n} className={x.s === 3 ? 'hr' : x.s === 2 ? 'hot' : x.s + x.b === 0 ? 'out' : ''}>
+    <span className="num">{x.n}</span><code>{x.g ?? '●●●'}</code><b>{bbHint(x.s, x.b)}</b></li>)}</ol>
+  if (over) return <div className={`gp-bb over ${solved ? 'win' : 'dead'}`}>
+    {head}
+    <div className="gp-brain-res"><b>{solved ? '⚾ 홈런!' : g.ended && !rows.length ? '⏱ 시간 종료' : '💥 아웃!'}</b>
+      <em className="num">{solved ? `${rows.length}번 만에 맞혔어요` : '이번엔 못 맞혔어요'}</em></div>
+    {log}
     <p className="lead center-t">다른 드라이버가 끝날 때까지 기다려요 🥁</p>
   </div>
-  return <div className="gp-brain">
-    <div className="gp-r3-head"><b>🧠 브레인 랩</b><span className="num">{cur ? `LAP ${cur.i + 1}` : ''}</span><span>{st.current.laps}랩 통과</span></div>
-    {pre > 0 ? <Countdown n={pre} /> : null}
-    <CmdCard cmd={cur} />
-    <div className="gp-cmdbar">{cur && <i key={cur.i} style={{ animationDuration: `${cur.t1 - cur.t0}ms` }} />}</div>
-    <div className="gp-cbtns">{COLORS.map((c, i) => <button key={c.k} style={{ '--cc': c.hex }} onPointerDown={(e) => { e.preventDefault(); press(i, e) }} aria-label={c.name}>{c.name}</button>)}</div>
-    {flash && <i key={`f${flash.k}`} className={`gp-pressflash ${flash.ok ? 'ok' : 'bad'}`} />}
+  return <div className="gp-bb">
+    {head}
+    {g.count > 0 && <Countdown n={g.count} />}
+    <p className="gp-bb-rule"><b>S</b> 숫자·자리 다 맞음 · <b>B</b> 숫자만 맞음 · <b>OUT</b> 하나도 없음</p>
+    <div className="gp-bb-slots">{[0, 1, 2].map((i) => <b key={i} className={inp[i] ? 'on' : ''}>{inp[i] ?? ''}</b>)}</div>
+    <div className="gp-bb-keys">{'123456789'.split('').map((d) => <button key={d} className={`m${memo[d] ?? 0}`} disabled={!g.live || inp.includes(d)} onClick={() => press(d)}>{d}</button>)}
+      <button className="del" disabled={!inp} onClick={() => setInp(inp.slice(0, -1))} aria-label="지우기">⌫</button>
+      <button className="go" disabled={inp.length !== 3 || busy || !g.live} onClick={submit}>{busy ? '…' : '던지기!'}</button>
+    </div>
+    {err && <div className="err">{err}</div>}
+    <div className="gp-bb-memo"><small>📝 메모 (눌러서 ✕ 없음 → ○ 있음)</small><div>{'123456789'.split('').map((d) => <button key={d} className={`m${memo[d] ?? 0}`} onClick={() => mark(d)}>{d}</button>)}</div></div>
+    {rows.length > 0 && log}
   </div>
 }
 
@@ -378,7 +362,7 @@ function Fan({ view, fid, onLeave }) {
   const ourT = view.teams.find((t) => t.team === me.team)
   const board = view.phase === 'lobby' ? <FanStage view={view} team={me.team} />
     : view.phase === 'intro' ? <Intro view={view} m />
-      : view.phase === 'play' ? (view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <BrainBoard view={view} m />)
+      : view.phase === 'play' ? (view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <BaseballBoard view={view} m />)
         : view.phase === 'result' ? <ResultBoard view={view} m />
           : view.phase === 'podium' ? <Podium view={view} m /> : <Benefits view={view} m />
   return <>
