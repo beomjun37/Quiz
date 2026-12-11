@@ -5,7 +5,7 @@ import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 import { startScreenFit } from '../lib/fit'
 import { DEMO } from '../lib/demo'
 import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, useMoves, useNow, useRace } from './api'
-import { BRAIN_LAPS, Car, Checker, CmdCard, Confetti, Lights, TimingTower, brainCommands, brainEnd, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
+import { BRAIN_LAPS, Car, Checker, CmdCard, HowTo, Confetti, Lights, TimingTower, brainCommands, brainEnd, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
 import { BananaBar, BananaFlash } from './banana'
 import ZoneMap from './ZoneMap'
 import { sfx } from './sfx'
@@ -140,7 +140,7 @@ export function Intro({ view, m = false }) {
     <div className="gp-intro-no">{r.no}</div>
     <div className="gp-intro-en">{r.en}</div>
     <h1><span>{r.icon}</span>{r.name}</h1>
-    <p className="gp-intro-rule">{r.rule}</p>
+    <HowTo stage={view.stage} m={m} />
     <p className="gp-intro-how">🏁 {r.how}{view.stage === 'fin' ? '' : ' · 1등 3점 · 2등 2점 · 3등 1점'}</p>
     <div className="gp-intro-cars">{joined(view).map((t) => <Car key={t.team} team={t.team} avatar={t.avatar} size={m ? 0.62 : 1.1} />)}</div>
   </div>
@@ -166,7 +166,7 @@ export function R1Board({ view, m = false }) {
   const fastest = Math.min(...all.map((t) => t.runs?.find((r) => r.a === view.attempt && !r.foul)?.val ?? 9999))
   return <div className={`gp-r1b ${st.out ? 'out' : ''}`}>
     <Lights on={st.on} out={st.out} />
-    <div className="gp-r1b-msg">{st.pre > 0 ? `START ${view.attempt} · 준비 ${st.pre}` : st.out ? 'LIGHTS OUT!' : '…'}</div>
+    <div className="gp-r1b-msg">{st.pre > 0 ? `출발 ${view.attempt}/3 · 준비 ${st.pre}` : st.out ? 'LIGHTS OUT! 탭!' : `빨간불 ${st.on}/5 … 다 꺼지면 탭!`}</div>
     <div className="gp-r1b-cards">{all.map((t) => <div key={t.team} className="gp-r1card" style={{ '--tc': TEAMS[t.team].color }}>
       <div className="gp-r1card-head"><span>{t.avatar}</span><b>{TEAMS[t.team].label}</b><small>{t.name}</small></div>
       <div className="gp-tries">{[1, 2, 3].map((a) => { const r = t.runs?.find((x) => x.a === a)
