@@ -64,14 +64,14 @@ export const DRESS = {
   green: { label: '그린', hex: '#3ddc97', ink: '#00261a' },
 }
 export const BENEFITS = [
-  ['드레스 코드 색 선택 1순위', '요리 대결 순서 결정권'],
-  ['드레스 코드 색 선택 2순위'],
-  ['남은 드레스 코드 색', '설거지·정리 미션 🧽'],
+  ['드레스 코드 색 1순위로 고르기', '요리 대결 차례 1순위로 고르기'],
+  ['드레스 코드 색 2순위로 고르기', '요리 대결 차례 2순위로 고르기'],
+  ['남은 색 · 남은 요리 차례', '설거지·마지막 정리 미션 🧽'],
 ]
 export const ERR = {
   BAD_CODE: '인증번호가 맞지 않아요', BAD_NAME: '이름을 1~10자로 적어 주세요', AVATAR_TAKEN: '다른 팀이 고른 아바타예요',
   TOO_LATE: '시간이 끝났어요', CLOSED: '지금은 할 수 없어요', NOT_YET: '잠깐만요, 곧 열려요', NOT_RACER: '대표 정보가 없어요. 다시 입장해 주세요',
-  NOT_YOUR_TURN: '아직 내 차례가 아니에요', COLOR_TAKEN: '이미 다른 팀이 고른 색이에요', BAD_PIN: 'PIN 이 틀렸어요', PIN_LOCKED: '잠시 잠겼어요. 5분 뒤 다시',
+  NOT_YOUR_TURN: '아직 내 차례가 아니에요', COLOR_TAKEN: '이미 다른 팀이 고른 색이에요', SLOT_TAKEN: '이미 다른 팀이 고른 차례예요', BAD_SLOT: '요리 차례를 골라 주세요', BAD_PIN: 'PIN 이 틀렸어요', PIN_LOCKED: '잠시 잠겼어요. 5분 뒤 다시',
   ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', NOT_IN_Q: '문제가 열려 있을 땐 바꿀 수 없어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', CHAT_OFF: '지금은 채팅이 꺼져 있어요', TOO_FAST: '조금 천천히! 2초에 한 번 보낼 수 있어요', BAD_TEXT: '1~30자로 적어 주세요', FULL: '참관 인원이 다 찼어요', NOT_LAST: '꼴찌 팀만 던질 수 있어요', NO_TARGET: '던질 상대가 없어요', ALREADY: '이번 라운드 바나나는 이미 날아갔어요',
 }
 export const errText = (e) => { const m = String(e?.message ?? e); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : '연결이 불안정해요. 다시 눌러 주세요' }

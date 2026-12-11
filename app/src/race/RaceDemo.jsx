@@ -10,7 +10,7 @@ const CHAPTERS = [
   { name: 'R2 풀악셀', icon: Flame, desc: '10초 연타 + 응원단 슬립스트림' },
   { name: 'R3 눈치 존', icon: Users, desc: '점수 칸 심리전 · 겹치면 충돌' },
   { name: '결승 브레인 랩', icon: Brain, desc: '청기백기 서바이벌 · 2배' },
-  { name: '시상 · 혜택', icon: Trophy, desc: '챔피언 · 드레스 코드 · 요리 순서' },
+  { name: '시상 · 혜택', icon: Trophy, desc: '챔피언 · 순위대로 색·요리 차례 뽑기' },
 ]
 
 function useScale(ref, w) {
@@ -143,9 +143,9 @@ export default function RaceDemo() {
       <div className="dm-card">
         <h2><Gift size={20} />순위별 혜택</h2>
         <ul className="dm-rules">
-          <li><b>1등</b>: 드레스 코드 색 1순위 · 요리 대결 순서 결정권</li>
-          <li><b>2등</b>: 드레스 코드 색 2순위</li>
-          <li><b>3등</b>: 남은 색 · 설거지·정리 미션 🧽</li>
+          <li><b>1등</b>: 드레스 코드 색 · 요리 대결 차례 1순위로 고르기</li>
+          <li><b>2등</b>: 드레스 코드 색 · 요리 대결 차례 2순위로 고르기</li>
+          <li><b>3등</b>: 남은 색 · 남은 차례 · 설거지·마지막 정리 미션 🧽</li>
         </ul>
       </div>
     </section>

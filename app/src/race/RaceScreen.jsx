@@ -377,12 +377,13 @@ export function Benefits({ view, m = false }) {
         <div className="rc-bhead"><span className="rc-brank">{i + 1}등</span><span className="rc-pod-ava sm">{r?.avatar}</span><b>{TEAMS[tm].label}</b><span className="rc-bname">{r?.name}</span></div>
         <ul>{BENEFITS[i].map((b) => <li key={b}>{b}</li>)}</ul>
         <div className={`rc-dress ${d ? 'set' : ''}`} style={d ? { background: d.hex, color: d.ink } : {}}>
-          {d ? <>👗 {d.label}</> : turn === tm && view.phase === 'pick' ? '👗 색 고르는 중…' : '👗 대기'}</div>
+          {d ? <>👗 {d.label}</> : turn === tm && view.phase === 'pick' ? '🎯 고르는 중…' : '👗 대기'}</div>
+        {r?.slot && <div className="gp-bslot">🍳 요리 {r.slot}번째</div>}
       </div> })}</div>
     {view.cook_order?.length === 3 ? <div className="rc-cook">
       <b>🍳 요리 대결 순서</b>
       {view.cook_order.map((t, i) => { const r = view.teams.find((x) => x.team === t)
         return <span key={t} style={{ '--tc': TEAMS[t].color }}><small>{i + 1}</small>{r?.avatar} {TEAMS[t].label}</span> })}
-    </div> : <div className="rc-cook wait">🍳 요리 대결 순서는 1등 팀이 정하는 중…</div>}
+    </div> : <div className="rc-cook wait">🍳 요리 대결 차례는 1등 → 2등 순서로 고르는 중…</div>}
   </div>
 }
