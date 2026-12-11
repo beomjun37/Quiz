@@ -4,12 +4,11 @@ import { useWakeLock } from './wake'
 import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
-import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
-import { Car, HowTo, Lights, RaceStrip, bbHint, goState, lightsState, recordText, zoneCells } from './parts'
+import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, standings, store, useNow, useRace } from './api'
+import { Car, HowTo, Lights, RaceStrip, bbHint, goState, lightsState, recordText } from './parts'
 import { BaseballBoard, FeedLayer, Intro, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
 import { BananaBar, BananaFlash } from './banana'
 import { PredictBars, PredictCard, PredictStatus, PredKings } from './predict'
-import ZoneMap, { placeOf } from './ZoneMap'
 import { Entry } from './Join'
 import { RacerPick } from './Pick'
 import { sfx } from './sfx'
@@ -211,11 +210,13 @@ function Tapper({ view, who, team, racer = false }) {
       pts.forEach(([x, y]) => pop(x, y))
       if (t - lastFx.current > 70) { lastFx.current = t; sfx.tap(); buzz(6) }
     }
+    // 데모: 손가락 대신 자동 연타로 손맛 연출을 보여 준다
+    const sim = DEMO ? setInterval(() => { if (!live.current) return; const b = el.getBoundingClientRect(); hit(1, [[b.left + b.width * (0.25 + Math.random() * 0.5), b.top + b.height * (0.3 + Math.random() * 0.4)]]) }, 95) : null
     const onTouch = (e) => { e.preventDefault(); hit(e.changedTouches.length, [...e.changedTouches].map((p) => [p.clientX, p.clientY])) }
     const onPointer = (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); hit(1, [[e.clientX, e.clientY]]) }
     el.addEventListener('touchstart', onTouch, { passive: false })
     el.addEventListener('pointerdown', onPointer)
-    return () => { el.removeEventListener('touchstart', onTouch); el.removeEventListener('pointerdown', onPointer); cancelAnimationFrame(raf.current); raf.current = 0; pool.forEach((f) => f.plus.remove()) }
+    return () => { el.removeEventListener('touchstart', onTouch); el.removeEventListener('pointerdown', onPointer); clearInterval(sim); cancelAnimationFrame(raf.current); raf.current = 0; pool.forEach((f) => f.plus.remove()) }
   }, [])
   const tc = TEAMS[team].color
   return <div className={`gp-r2 ${g.live ? 'racing' : ''}`} style={{ '--tc': tc }}>
@@ -230,85 +231,30 @@ function Tapper({ view, who, team, racer = false }) {
   </div>
 }
 
-// ── R3 눈치 존: 아바타를 점수 칸으로. 겹치면 충돌 0점 ──
-const SPEED = 0.8
-const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+// ── R3 눈치 숫자: 1~5 중 몰래 하나. 끝나기 전엔 바꿀 수 있고, 시간이 끝나면 한꺼번에 공개 ──
 function R3({ view, token, team }) {
   const now = useNow(100)
   const g = goState(view, now)
-  const active = g.live
-  const others = useMoves(view.attempt)
-  const [pos, setPos] = useState({ x: 0.5, y: 0.5 })
+  const mine = view.teams.find((x) => x.team === team)?.runs?.find((r) => r.a === view.attempt)?.val
+  const [sel, setSel] = useState(null)
   const [err, setErr] = useState('')
-  const P = useRef({ x: 0.5, y: 0.5 }), target = useRef(null), dir = useRef(null), map = useRef(null)
-  const sent = useRef({ zone: null, at: 0, x: 0.5, y: 0.5 }), pending = useRef(null)
-  const key = `${view.attempt}:${view.go_at}`
-  useEffect(() => { P.current = { x: 0.5, y: 0.5 }; setPos(P.current); target.current = null; dir.current = null; sent.current = { zone: null, at: 0, x: 0.5, y: 0.5 }; setErr('') }, [key])
-  const report = (z) => {
-    clearTimeout(pending.current)
-    pending.current = setTimeout(async () => {
-      if (sent.current.zone === z) return
-      sent.current.zone = z
-      try { await rpc('rc_zone', { p_token: token, p_zone: z }, { retry: false }); if (z != null) buzz(12); bump() } catch (e) { sent.current.zone = undefined; setErr(errText(e)) }
-    }, 120)
+  useEffect(() => { setSel(null); setErr('') }, [view.go_at])
+  const cur = sel ?? mine ?? null
+  const choose = async (n) => {
+    if (!g.live) return
+    setSel(n); setErr(''); sfx.tap(); buzz(15)
+    try { await rpc('rc_num', { p_token: token, p_n: n }, { retry: false }); bump() } catch (e) { setErr(errText(e)) }
   }
-  useEffect(() => () => clearTimeout(pending.current), [])
-  useEffect(() => {
-    if (!active) return
-    let raf, last = performance.now()
-    const step = (t) => {
-      const dt = Math.min(0.05, (t - last) / 1000); last = t
-      let { x, y } = P.current
-      if (dir.current) { x += dir.current[0] * SPEED * dt; y += dir.current[1] * SPEED * dt }
-      else if (target.current) {
-        const dx = target.current.x - x, dy = target.current.y - y, d = Math.hypot(dx, dy)
-        if (d < 0.01) target.current = null
-        else { const k = Math.min(1, (SPEED * dt) / d); x += dx * k; y += dy * k }
-      }
-      x = Math.min(0.96, Math.max(0.04, x)); y = Math.min(0.96, Math.max(0.04, y))
-      if (x !== P.current.x || y !== P.current.y) {
-        P.current = { x, y }; setPos(P.current)
-        const z = zoneOf(x, y); if (z !== sent.current.zone) report(z)
-      }
-      const s = sent.current
-      if (t - s.at > 200 && (Math.abs(s.x - x) > 0.004 || Math.abs(s.y - y) > 0.004)) { s.at = t; s.x = x; s.y = y; sendMove(team, view.attempt, x, y) }
-      raf = requestAnimationFrame(step)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [active, key]) // eslint-disable-line
-  const aim = (e) => {
-    if (!active || !map.current) return
-    const r = map.current.getBoundingClientRect()
-    target.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; dir.current = null
-  }
-  const hold = (k) => ({
-    onPointerDown: (e) => { e.preventDefault(); if (active) { dir.current = DIRS[k]; target.current = null } },
-    onPointerUp: () => { dir.current = null }, onPointerLeave: () => { dir.current = null }, onPointerCancel: () => { dir.current = null },
-    onContextMenu: (e) => e.preventDefault(),
-  })
-  const myT = view.teams.find((t) => t.team === team)
-  const shown = DEMO && myT?.runs?.find((r) => r.a === view.attempt) ? placeOf(myT, {}, view.attempt) : pos   // 데모는 대본 위치로
-  const z = zoneOf(shown.x, shown.y)
-  // 랩이 끝나면 결과: 같은 칸에 다른 대표가 있으면 충돌
-  const rivals = view.teams.filter((t) => t.team !== team && t.runs?.find((r) => r.a === view.attempt)?.val === z)
-  const cells = zoneCells(view.zones)
   return <div className="gp-r3">
-    <div className="gp-r3-head"><b>🧠 눈치 존</b><span>LAP {view.attempt} / 3</span><span className="num">{g.live ? `${Math.ceil(g.left)}초` : g.ended ? '종료' : ''}</span></div>
-    <ZoneMap cells={cells} teams={view.teams} positions={others} me={{ team, ...shown }} mapRef={map} lap={view.attempt}
-      onPointerDown={(e) => { aim(e); e.currentTarget.setPointerCapture?.(e.pointerId) }} onPointerMove={(e) => { if (e.buttons) aim(e) }} />
+    <div className="gp-r3-head"><b>🎯 눈치 숫자</b><span>{view.attempt} / 3판</span><span className="num">{g.live ? `${Math.ceil(g.left)}초` : g.ended ? '공개!' : ''}</span></div>
     {g.count > 0 && <Countdown n={g.count} />}
-    <div className={`gp-r3-status ${g.ended ? (z == null ? 'zero' : rivals.length ? 'crash' : 'win') : ''}`}>
-      {g.ended ? (z == null ? '피트에 남았어요 · 0점' : rivals.length ? `💥 ${rivals.map((r) => TEAMS[r.team].label).join('·')}와 충돌! 0점` : `+${cells[z]?.value}점 획득!`)
-        : z != null ? <>지금 <b>{cells[z]?.icon} {cells[z]?.value}점</b> 칸</> : g.count > 0 ? '높은 점수 칸을 노리되, 겹치면 충돌!' : '칸으로 달려가세요!'}
-    </div>
-    <div className="rc-dpad" aria-label="방향키">
-      <button className="u" {...hold('up')} aria-label="위">▲</button>
-      <button className="l" {...hold('left')} aria-label="왼쪽">◀</button>
-      <button className="r" {...hold('right')} aria-label="오른쪽">▶</button>
-      <button className="d" {...hold('down')} aria-label="아래">▼</button>
-    </div>
+    {!g.ended ? <>
+      <p className="gp-mind-q">몰래 하나 고르세요 🤫<small>남과 겹치면 무효 · 안 겹친 가장 큰 숫자가 승리</small></p>
+      <div className="gp-numpick">{[1, 2, 3, 4, 5].map((n) => <button key={n} className={cur === n ? 'on' : ''} disabled={!g.live} onClick={() => choose(n)}><b>{n}</b><small>{n}점</small></button>)}</div>
+      <div className={`gp-r3-status ${cur ? 'win' : ''}`}>{cur ? `✅ ${cur} 골랐어요 · 시간 안에 바꿀 수 있어요` : '아직 안 골랐어요! 안 고르면 0점'}</div>
+    </> : null}
     {err && <div className="err">{err}</div>}
+    <div className="gp-mob"><R3Board view={view} m /></div>
   </div>
 }
 
@@ -390,6 +336,7 @@ function Fan({ view, fid, onLeave }) {
     </div>
     {view.phase === 'intro' && <PredictCard view={view} fid={fid} />}
     {['play', 'result'].includes(view.phase) && <PredictStatus view={view} />}
+    {view.phase === 'play' && view.stage === 'r3' && <Telepathy view={view} fid={fid} />}
     {view.phase !== 'lobby' && <div className="gp-mob" key={`${view.phase}:${view.stage}`}>{board}</div>}
     {['pick', 'end'].includes(view.phase) && <PredKings view={view} />}
     {view.phase === 'lobby' && board}
@@ -403,6 +350,22 @@ function Fan({ view, fid, onLeave }) {
     </div>}
     <button className="link" onClick={onLeave}>이름·응원 팀 바꾸기</button>
   </>
+}
+
+// 🤝 응원단 텔레파시(R3): 우리 대표가 낼 숫자를 같이 찍는다. 공개 때 적중!
+function Telepathy({ view, fid }) {
+  const now = useNow(250)
+  const g = goState(view, now)
+  const [sel, setSel] = useState(null)
+  useEffect(() => { setSel(null) }, [view.go_at])
+  const cur = sel ?? view.me?.tele ?? null
+  const ours = view.teams.find((t) => t.team === view.me.team)?.runs?.find((r) => r.a === view.attempt)?.val
+  const pick = async (n) => { if (!g.live) return; setSel(n); buzz(10); try { await rpc('rc_tele', { p_fan: fid, p_n: n }, { retry: false }) } catch { /* 놓쳐도 괜찮다 */ } }
+  if (g.ended) return cur == null ? null : <div className={`gp-tele res ${ours == null ? '' : ours === cur ? 'hit' : 'miss'}`}>{ours == null ? '🤝 공개를 기다려요…' : ours === cur ? `🤝 텔레파시 성공! 우리 대표도 ${ours}` : `🤝 아깝다! 나는 ${cur}, 대표는 ${ours}`}</div>
+  return <div className="gp-tele">
+    <b>🤝 텔레파시: 우리 대표는 몇을 낼까?</b>
+    <div>{[1, 2, 3, 4, 5].map((n) => <button key={n} className={cur === n ? 'on' : ''} disabled={!g.live} onClick={() => pick(n)}>{n}</button>)}</div>
+  </div>
 }
 
 // 응원단 채팅: 모두의 화면에 탄막처럼 흘러간다(30자, 2초에 한 번)

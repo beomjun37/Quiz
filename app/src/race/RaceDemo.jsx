@@ -8,7 +8,7 @@ const CHAPTERS = [
   { name: '입장', icon: Users, desc: '드라이버는 인증번호, 응원단은 QR' },
   { name: 'R1 스타트 신호', icon: Flag, desc: '불이 꺼지는 순간 탭 · 반응속도' },
   { name: 'R2 풀악셀', icon: Flame, desc: '10초 연타 + 응원단 슬립스트림' },
-  { name: 'R3 눈치 존', icon: Users, desc: '점수 칸 심리전 · 겹치면 충돌' },
+  { name: 'R3 눈치 숫자', icon: Users, desc: '몰래 숫자 심리전 · 겹치면 무효' },
   { name: '결승 숫자야구', icon: Brain, desc: '뇌지컬 추리 · 2배' },
   { name: '시상 · 혜택', icon: Trophy, desc: '챔피언 · 순위대로 색·요리 차례 뽑기' },
 ]
@@ -127,7 +127,7 @@ export default function RaceDemo() {
         <ul className="dm-rules">
           <li><b>🚦 스타트 신호</b>: 빨간불이 꺼지는 순간 탭, 3번 합산(먼저 누르면 부정출발)</li>
           <li><b>🔥 풀악셀</b>: 10초 연타 + 응원단 연타 슬립스트림</li>
-          <li><b>👀 눈치 존</b>: 점수 칸에 서되 겹치면 충돌 0점, 3랩</li>
+          <li><b>🎯 눈치 숫자</b>: 1~5 중 몰래 하나, 겹치면 무효, 안 겹친 가장 큰 숫자만 점수, 3판</li>
           <li><b>⚾ 숫자야구</b>: 비밀 숫자 3자리를 S·B 힌트로 추리, 적은 횟수로 맞힌 팀이 우승, 포인트 2배</li>
           <li><b>🍌 바나나</b>: 라운드마다 꼴찌 팀이 1등에게 한 번(-1점)</li>
         </ul>

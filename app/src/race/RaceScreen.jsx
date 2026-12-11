@@ -4,11 +4,10 @@ import { Volume2, VolumeX } from 'lucide-react'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 import { startScreenFit } from '../lib/fit'
 import { DEMO } from '../lib/demo'
-import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, useMoves, useNow, useRace } from './api'
-import { Car, Checker, HowTo, Confetti, Lights, TimingTower, bbHint, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
+import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, refreshLocal, useNow, useRace } from './api'
+import { Car, Checker, HowTo, Confetti, Lights, TimingTower, bbHint, goState, lightsState, mindResult, r2dist, recordText } from './parts'
 import { BananaBar, BananaFlash } from './banana'
 import { PredictBars, PredKings } from './predict'
-import ZoneMap from './ZoneMap'
 import { sfx } from './sfx'
 
 const base = () => `${location.origin}${location.pathname}`
@@ -72,7 +71,7 @@ export default function RaceScreen() {
 
 function TopBar({ view }) {
   const r = view.stage && ROUNDS[view.stage]
-  const lap = view.phase === 'play' && r?.tries > 1 ? `${view.stage === 'r3' ? 'LAP' : 'START'} ${view.attempt}/${r.tries}` : null
+  const lap = view.phase === 'play' && r?.tries > 1 ? `${view.stage === 'r3' ? 'GAME' : 'START'} ${view.attempt}/${r.tries}` : null
   return <header className="gp-bar">
     <div className="gp-logo"><Checker /><b>BRAIN ACCEL</b><span>GRAND PRIX</span></div>
     <div className="gp-bar-round">{r && ['intro', 'play', 'result'].includes(view.phase) ? <><em>{r.no}</em><b>{r.icon} {r.name}</b>{lap && <span>{lap}</span>}</> : view.phase === 'podium' ? <b>🏆 PODIUM</b> : view.phase === 'lobby' ? <b>STARTING GRID</b> : <b>🎁 PRIZES</b>}</div>
@@ -219,38 +218,40 @@ export function R2Board({ view, m = false }) {
   </div>
 }
 
-// ── R3 눈치 존 ──
+// ── R3 눈치 숫자(관전): 고르는 중엔 ✅ 만, 시간이 끝나면 한꺼번에 공개 ──
 export function R3Board({ view, m = false }) {
   const now = useNow(100)
   const g = goState(view, now)
-  const moves = useMoves(view.attempt, !m)
-  const cells = zoneCells(view.zones)
   const all = joined(view)
-  const zoneOfTeam = (t) => t.runs?.find((r) => r.a === view.attempt)?.val
-  const reveal = useMemo(() => {
-    if (!g.ended) return null
-    const by = {}; all.forEach((t) => { const z = zoneOfTeam(t); if (z != null) (by[z] ??= []).push(t.team) })
-    return { crash: Object.keys(by).filter((z) => by[z].length > 1).map(Number), win: Object.keys(by).filter((z) => by[z].length === 1).map(Number), by }
-  }, [g.ended, JSON.stringify(all.map(zoneOfTeam))]) // eslint-disable-line
-  const played = useRef('')
-  useEffect(() => { if (reveal && played.current !== view.go_at) { played.current = view.go_at; reveal.crash.length ? (sfx.crash(), sfx.fail(0.8)) : sfx.score() } }, [reveal, view.go_at])
+  const res = mindResult(all, view.attempt)
+  const picked = (t) => !!t.runs?.find((r) => r.a === view.attempt)
+  const shown = g.ended && Object.keys(res.picks).length >= all.filter(picked).length   // 서버가 숫자를 풀어 준 뒤 공개
+  const allIn = all.length > 0 && all.every(picked)
+  const done = useRef({})
+  useEffect(() => {   // 공개 순간 이 화면만 다시 읽기 + 소리
+    const k = view.go_at
+    if (g.ended && !done.current[k]) { done.current[k] = 'asked'; refreshLocal() }
+    if (shown && done.current[k] !== 'shown') { done.current[k] = 'shown'; res.win ? (sfx.boom(), sfx.score()) : (sfx.crash(), sfx.fail(0.8)) }
+  })
+  const rolled = useRef('')
+  useEffect(() => { if (allIn && g.live && rolled.current !== view.go_at) { rolled.current = view.go_at; sfx.drumroll(Math.min(3, g.left)) } }, [allIn, g.live, view.go_at]) // eslint-disable-line
   const cnt = useRef(null)
   useEffect(() => { if (g.count && g.count !== cnt.current) { cnt.current = g.count; sfx.count() } else if (!g.count && cnt.current) { cnt.current = 0; sfx.count(true) } }, [g.count])
-  return <div className="gp-r3b">
-    <div className="gp-r3b-map">
-      <ZoneMap cells={cells} teams={view.teams} positions={g.ended ? {} : moves} big lap={view.attempt} reveal={reveal} />
-      {g.count > 0 && <div className="gp-bigcount" key={g.count}>{g.count}</div>}
-    </div>
-    <div className="gp-r3b-side">
-      <span className="gp-clock num">{g.live ? Math.ceil(g.left) : g.ended ? 'END' : '12'}</span>
-      <p>{g.ended ? (reveal?.crash.length ? '💥 충돌 발생!' : '모두 피했다!') : '겹치면 충돌, 0점!'}</p>
-      {all.map((t) => { const z = zoneOfTeam(t); const lapPts = g.ended ? (z == null || reveal?.crash.includes(z) ? 0 : cells[z].value) : null
-        const sum = (t.runs ?? []).filter((r) => r.a < view.attempt).reduce((s, r) => s + (r.pts ?? 0), 0)
-        return <div key={t.team} className="gp-r3b-row" style={{ '--tc': TEAMS[t.team].color }}>
-          <span>{t.avatar}</span><b>{TEAMS[t.team].label}</b>
-          <em className="num">{sum}{lapPts != null && <i className={lapPts ? 'up' : 'zero'}>{lapPts ? `+${lapPts}` : z != null ? '💥0' : '0'}</i>}</em>
-        </div> })}
-    </div>
+  const msg = g.count ? '곧 시작! 1~5 중 몰래 하나' : !g.ended ? (allIn ? '🥁 모두 골랐다! 곧 공개…' : '고르는 중… 겹치면 무효!')
+    : !shown ? '🥁 공개!' : res.win ? `🏆 ${TEAMS[res.win].label} ${res.winVal}${res.winVal === 3 ? '으로' : '로'} 승리! +${res.winVal}` : '💥 전부 겹쳤다! 이번 판 무승부'
+  return <div className={`gp-mind ${m ? 'm' : ''}`}>
+    <div className="gp-mind-top"><span className="gp-clock num">{g.count ? g.count : g.live ? Math.ceil(g.left) : 'END'}</span><span>{msg}</span></div>
+    <div className="gp-mind-cards">{all.map((t) => {
+      const v = res.picks[t.team], sum = (t.runs ?? []).filter((r) => r.a < view.attempt).reduce((a2, r) => a2 + (r.pts ?? 0), 0)
+      const st = !shown ? (picked(t) ? 'in' : 'wait') : v == null ? 'none' : res.win === t.team ? 'win' : res.dup(v) ? 'dup' : 'lose'
+      return <div key={t.team} className={`gp-mcard ${st}`} style={{ '--tc': TEAMS[t.team].color }}>
+        <div className="gp-mcard-head"><span>{t.avatar}</span><b>{TEAMS[t.team].label}</b></div>
+        <div className="gp-mcard-num num" key={st}>{shown ? (v ?? '–') : picked(t) ? '✅' : '🤔'}</div>
+        <small>{shown ? (st === 'win' ? `+${v}점` : st === 'dup' ? '💥 겹침' : v == null ? '안 고름' : '0점') : picked(t) ? '골랐다!' : '고르는 중'}</small>
+        <em className="num">누적 {sum + (shown && st === 'win' ? v : 0)}점</em>
+        {t.tele?.n > 0 && <i className="gp-mcard-tele">🤝 {t.tele.hit != null ? `텔레파시 ${t.tele.hit}/${t.tele.n}명 적중` : `응원단 ${t.tele.n}명 찍음`}</i>}
+      </div> })}</div>
+    {!m && <p className="gp-mind-rule">남과 안 겹친 숫자 중 <b>가장 큰 숫자</b>를 낸 사람만 그 숫자만큼 점수!</p>}
   </div>
 }
 
@@ -299,8 +300,10 @@ function awards(view) {
     const top = all.slice().sort((a, b) => (b.runs?.[0]?.val ?? 0) - (a.runs?.[0]?.val ?? 0))[0]
     if (top) out.push(`💪 연타왕 ${top.avatar} ${L(top)} ${top.runs?.[0]?.val ?? 0}회`)
   } else if (view.stage === 'r3') {
-    const cr = all.map((t) => ({ t, n: (t.runs ?? []).filter((r) => r.val != null && r.pts === 0).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]
-    if (cr) out.push(`💥 충돌왕 ${cr.t.avatar} ${L(cr.t)} (${cr.n}번 쾅)`)
+    const wins = all.map((t) => ({ t, n: (t.runs ?? []).filter((r) => r.pts > 0).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]
+    if (wins) out.push(`🎯 눈치왕 ${wins.t.avatar} ${L(wins.t)} (${wins.n}판 승)`)
+    const dups = all.map((t) => ({ t, n: (t.runs ?? []).filter((r) => r.val != null && all.some((o) => o !== t && o.runs?.some((x) => x.a === r.a && x.val === r.val))).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]
+    if (dups) out.push(`💥 겹침왕 ${dups.t.avatar} ${L(dups.t)} (${dups.n}번 겹침)`)
   } else {
     if (view.bb_secret) out.push(`🔓 정답 ${view.bb_secret.split('').join(' ')}`)
     const best = all.filter((t) => t.runs?.[0] && !t.runs[0].foul).sort((a, b) => a.runs[0].val - b.runs[0].val || a.runs[0].pts - b.runs[0].pts)[0]

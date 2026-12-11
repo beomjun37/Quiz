@@ -32,8 +32,8 @@ function Login({ onOk }) {
 function nextLabel(v) {
   const r = v.stage && ROUNDS[v.stage]
   if (v.phase === 'lobby') return `🚦 ${ROUNDS.r1.no} 소개`
-  if (v.phase === 'intro') return `▶ ${r.name} 시작${r.tries > 1 ? ` (${v.stage === 'r3' ? '랩' : '출발'} 1)` : ''}`
-  if (v.phase === 'play') return v.attempt < r.tries ? `▶ 다음 ${v.stage === 'r3' ? '랩' : '출발'} (${v.attempt + 1}/${r.tries})` : '🏁 라운드 결과'
+  if (v.phase === 'intro') return `▶ ${r.name} 시작${r.tries > 1 ? ` (${v.stage === 'r3' ? '판' : '출발'} 1)` : ''}`
+  if (v.phase === 'play') return v.attempt < r.tries ? `▶ 다음 ${v.stage === 'r3' ? '판' : '출발'} (${v.attempt + 1}/${r.tries})` : '🏁 라운드 결과'
   if (v.phase === 'result') return v.stage === 'fin' ? '🏆 시상대 발표' : `▶ ${ROUNDS[ORDER[ORDER.indexOf(v.stage) + 1]].no} 소개`
   if (v.phase === 'podium') return '🎁 혜택 선택으로'
   if (v.phase === 'pick') return '🏁 끝내기'
@@ -43,7 +43,7 @@ function nextLabel(v) {
 function hostSay(v) {
   if (v.phase === 'lobby') return '드라이버 3명 입장을 확인하고, 응원단은 빔 QR 로 들어오게 해 주세요.'
   if (v.phase === 'intro') return `${ROUNDS[v.stage].rule}. ${ROUNDS[v.stage].how}. 응원단은 지금 폰에서 🔮 1등 예측! (${Object.values(v.preds ?? {}).reduce((a, b) => a + b, 0)}명 찍음)`
-  if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '높은 점수 칸을 노리되, 겹치면 충돌이에요. 끝날 때 서 있는 칸이 점수!', fin: '비밀 숫자 3자리를 맞혀요! S는 숫자·자리 다 맞음, B는 숫자만 맞음. 적은 횟수로 맞힌 팀이 우승, 최대 10번 · 3분. 응원단은 힌트 보고 같이 추리!' }[v.stage]
+  if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '1~5 중 몰래 하나! 남과 겹치면 무효, 안 겹친 숫자 중 가장 큰 숫자를 낸 사람만 그만큼 점수. 응원단은 🤝 텔레파시로 우리 대표 숫자 맞히기!', fin: '비밀 숫자 3자리를 맞혀요! S는 숫자·자리 다 맞음, B는 숫자만 맞음. 적은 횟수로 맞힌 팀이 우승, 최대 10번 · 3분. 응원단은 힌트 보고 같이 추리!' }[v.stage]
   if (v.phase === 'result') return v.stage !== 'fin' ? '아래 순위부터 공개돼요. 꼴찌 팀은 지금 1등에게 🍌 바나나(-1점)를 던질 수 있어요. "던져! 던져!"' : '결승 결과! 포인트 2배가 더해져요.'
   if (v.phase === 'podium') return '3위 → 2위 → 챔피언 순서로 발표됩니다. 두구두구!'
   if (v.phase === 'pick') return '1등 → 2등 순서로 각자 폰에서 드레스 코드 색과 요리 차례를 골라요. 3등은 남은 것 + 마지막 설거지·정리 미션!'
@@ -107,7 +107,7 @@ function Console({ pin, onLogout }) {
         <button className="rc-ghost" disabled={busy || view.phase === 'lobby'} onClick={() => step('prev')}><ChevronLeft size={20} />이전</button>
         {nl && <button className={`primary ${view.phase === 'play' && stillRunning(view) ? 'gp-wait' : ''}`} disabled={busy} onClick={next}>{nl}<ChevronRight size={22} /></button>}
       </div>
-      {view.phase === 'play' && <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('지금 시도를 처음부터 다시 할까요?\n이번 시도 기록만 지워요.', { ok: '다시 하기' })) act('retry') }}><RotateCcw size={16} />이번 {view.stage === 'r3' ? '랩' : '시도'} 다시 하기</button>}
+      {view.phase === 'play' && <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('지금 시도를 처음부터 다시 할까요?\n이번 시도 기록만 지워요.', { ok: '다시 하기' })) act('retry') }}><RotateCcw size={16} />이번 {view.stage === 'r3' ? '판' : '시도'} 다시 하기</button>}
       {err && <div className="err">{err}</div>}
       {view.phase === 'play' && <Live view={view} info={info} />}
       {['intro', 'play', 'result', 'podium'].includes(view.phase) && <details className="gp-admin-view" open><summary>📺 참가자 화면 같이 보기</summary><div className="gp-mob"><AdminBoard view={view} /></div></details>}
@@ -149,10 +149,10 @@ function Live({ view, info }) {
       const r = t.runs?.find((x) => x.a === view.attempt)
       const txt = view.stage === 'r1' ? (r ? (r.foul ? '부정출발' : `${(r.val / 1000).toFixed(3)}초`) : '…')
         : view.stage === 'r2' ? `대표 ${t.runs?.[0]?.val ?? 0} + 응원 ${t.fan_taps ?? 0}(${t.fan_active ?? 0}명)`
-          : view.stage === 'r3' ? (r ? `${r.val + 1}번 칸(${view.zones[r.val]}점)` : '피트')
-            : r ? (r.val >= 25 ? '🏁 완주' : `💥 ${r.val}랩 통과 · 리타이어`) : '생존 중'
+          : view.stage === 'r3' ? (r ? (r.val != null ? `${r.val} 냄` : '✅ 골랐음') : '🤔 고르는 중')
+            : r ? (r.foul ? '💥 실패' : `⚾ ${r.val}번 만에`) : `${t.bb?.length ?? 0}번 던짐`
       return <span key={t.team} style={{ '--tc': TEAMS[t.team].color }}>{t.avatar} {TEAMS[t.team].label} {txt}</span> })}</div>
-    {view.stage !== 'r1' && view.stage !== 'r2' && <div className="lead">{view.stage === 'r3' ? '랩 결과는 시간이 끝나면 화면에 바로 나와요.' : '모두 리타이어하거나 완주하면 [라운드 결과]로 넘어가세요.'}</div>}
+    {view.stage !== 'r1' && view.stage !== 'r2' && <div className="lead">{view.stage === 'r3' ? '셋 다 고르면 3초 뒤 공개돼요. 공개를 보고 다음 판으로!' : '모두 맞히거나 10번을 다 쓰면 바로 끝나요. 그다음 [라운드 결과]로.'}</div>}
   </div>
 }
 
