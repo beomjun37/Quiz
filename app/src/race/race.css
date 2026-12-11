@@ -550,7 +550,8 @@
 .gp-gauge b { position: relative; font-size: 54px; font-weight: 900; font-style: italic; line-height: 1; z-index: 1; } .gp-gauge small { position: relative; color: #aaa; font-weight: 800; letter-spacing: 0.15em; font-size: 12px; }
 .gp-tapbtn { flex: 1; min-height: 200px; border-radius: 26px; font-size: 64px; font-weight: 900; font-style: italic; color: #000; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tc) 60%, #fff), var(--tc) 60%); box-shadow: 0 10px 0 color-mix(in srgb, var(--tc) 50%, #000), 0 20px 40px -10px var(--tc); user-select: none; -webkit-user-select: none; touch-action: manipulation; transition: transform 0.05s, box-shadow 0.05s; }
 .gp-tapbtn:active { transform: translateY(8px); box-shadow: 0 2px 0 color-mix(in srgb, var(--tc) 50%, #000); }
-.gp-tapbtn:disabled { opacity: 0.4; }
+.gp-tapbtn.off { opacity: 0.4; }
+.gp-tapbtn { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .gp-r2-tip { margin: 0; text-align: center; color: #aaa; font-size: 14px; }
 .gp-r3 { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .gp-r3 .rc-zmap { aspect-ratio: 1.2; }
