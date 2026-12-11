@@ -251,7 +251,7 @@ function R3({ view, token, team }) {
     {!g.ended ? <>
       <p className="gp-mind-q">몰래 하나 고르세요 🤫<small>남과 겹치면 무효 · 안 겹친 가장 큰 숫자가 승리</small></p>
       <div className="gp-numpick">{[1, 2, 3, 4, 5].map((n) => <button key={n} className={cur === n ? 'on' : ''} disabled={!g.live} onClick={() => choose(n)}><b>{n}</b><small>{n}점</small></button>)}</div>
-      <div className={`gp-r3-status ${cur ? 'win' : ''}`}>{cur ? `✅ ${cur} 골랐어요 · 시간 안에 바꿀 수 있어요` : '아직 안 골랐어요! 안 고르면 0점'}</div>
+      <div className={`gp-r3-status ${cur ? 'win' : ''}`}>{cur ? `✅ ${cur} 골랐어요 · 바꿀 수 있어요` : '아직 안 골랐어요! 안 고르면 0점'}</div>
     </> : null}
     {err && <div className="err">{err}</div>}
     <div className="gp-mob"><R3Board view={view} m /></div>

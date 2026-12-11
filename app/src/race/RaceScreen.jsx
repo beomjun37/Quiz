@@ -331,7 +331,7 @@ export function ResultBoard({ view, m = false }) {
         <span className="gp-rpos">P{t.p.place}</span>
         <Car team={t.team} avatar={t.avatar} size={m ? 0.55 : 0.8} />
         <span className="gp-rname"><b>{TEAMS[t.team].label}</b><small>{t.name}</small></span>
-        <span className="gp-rrec num">{vis ? recordText(view.stage, t.p.score) : '???'}</span>
+        <span className="gp-rrec num">{vis ? recordText(view.stage, t.p.score, m) : '???'}</span>
         <span className="gp-rpts num">{vis ? `+${t.p.pts}` : ''}</span>
       </div> })}</div>
     {shown >= rows.length && rows.length > 0 && <div className="gp-awards">{awards(view).map((a) => <span key={a}>{a}</span>)}</div>}

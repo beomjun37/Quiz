@@ -228,13 +228,19 @@ returns int language sql stable set search_path = public as $$
   where p.fan = p_fan and exists (select 1 from rc_points x where x.stage = p.stage and x.team = p.team and x.place = 1)
 $$;
 
+-- 풀악셀 응원 보너스: 팀 응원단 연타 상위 3명 평균의 절반(인원수와 상관없고, 대충 누른 사람은 빠진다). 아무도 안 눌렀으면 null
+create or replace function rc_fan_bonus(p_team int)
+returns int language sql stable set search_path = public as $$
+  select round(0.5 * avg(n))::int from (select n from rc_taps where team = p_team and n > 0 order by n desc limit 3) z
+$$;
+
 -- 라운드 정산: 기록 → 순위(동점은 같은 순위) → 포인트(1등 3·2등 2·3등 1, 결승 2배)
 create or replace function rc_settle(p_stage text)
 returns void language plpgsql set search_path = public as $$
 begin
   delete from rc_points where stage = p_stage;
   with fb as (
-    select t.team, round(0.5 * sum(t.n)::numeric / count(*))::int b from rc_taps t where t.n > 0 group by t.team
+    select g.team, rc_fan_bonus(g.team) b from generate_series(1, 3) g(team) where rc_fan_bonus(g.team) is not null
   ), base as (
     select r.team,
       case p_stage
@@ -585,6 +591,7 @@ begin
                      where f.team = g.team and e.attempt = s.attempt and x.val = e.n) end) end,
         'fan_taps', case when s.stage = 'r2' then (select coalesce(sum(n), 0) from rc_taps t where t.team = g.team) end,
         'fan_active', case when s.stage = 'r2' then (select count(*) from rc_taps t where t.team = g.team and n > 0) end,
+        'fan_bonus', case when s.stage = 'r2' then rc_fan_bonus(g.team) end,
         -- ⚾ 숫자야구 추측 기록: 경기 중에는 내 팀 숫자만 보이고, 다른 팀은 힌트(S·B)만
         'bb', case when s.stage = 'fin' and s.phase <> 'intro' then (select coalesce(jsonb_agg(jsonb_build_object('n', n, 's', x.s, 'b', x.b,
             'g', case when s.phase <> 'play' or g.team = myteam then guess end) order by n), '[]') from rc_guesses x where x.team = g.team) end
@@ -711,10 +718,10 @@ begin
 end $$;
 
 -- 내부 함수는 RPC 로 못 부르게
-revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int), rc_pred_pts(uuid) from public;
+revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int), rc_pred_pts(uuid), rc_fan_bonus(int) from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int), rc_pred_pts(uuid) from anon, authenticated';
+    execute 'revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int), rc_pred_pts(uuid), rc_fan_bonus(int) from anon, authenticated';
   end if;
 end $$;
 

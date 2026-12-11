@@ -979,8 +979,8 @@
 /* 풀악셀 탭 손맛 */
 .gp-tapbtn { position: relative; overflow: hidden; }
 .gp-tapplus { position: absolute; left: 0; top: 0; pointer-events: none; font-style: italic; font-weight: 900; font-size: 30px; color: #fff; text-shadow: 0 2px 0 #000; opacity: 0; will-change: transform, opacity; z-index: 2; }
-.gp-combo { text-align: center; font-weight: 900; font-size: 18px; color: #aaa; min-height: 24px; transition: color 0.15s, transform 0.15s; }
-.gp-combo.on { color: #fff; } .gp-combo.hot { color: #ff8a00; transform: scale(1.08); } .gp-combo.max { color: var(--gp-yel); transform: scale(1.15); text-shadow: 0 0 12px var(--gp-yel); animation: blink 0.4s infinite; }
+.gp-combo { text-align: center; font-weight: 900; font-size: 18px; color: #aaa; min-height: 28px; line-height: 28px; white-space: nowrap; overflow: hidden; transition: color 0.15s; }
+.gp-combo.on { color: #fff; } .gp-combo.hot { color: #ff8a00; font-size: 20px; } .gp-combo.max { color: var(--gp-yel); font-size: 22px; text-shadow: 0 0 12px var(--gp-yel); animation: blink 0.4s infinite; }
 
 /* ── 🎯 R3 눈치 숫자 ── */
 .gp-mind-q { margin: 4px 0 0; text-align: center; font-size: 22px; font-weight: 900; display: grid; gap: 2px; } .gp-mind-q small { font-size: 13px; color: #aaa; font-weight: 700; }
@@ -1018,3 +1018,4 @@
 /* 진행자 전용 숫자야구 정답 */
 .rc-secret { padding: 10px 12px; border-radius: 10px; background: #2a1d00; border: 1px dashed var(--gp-yel, #ffd400); font-weight: 800; }
 .rc-secret b { font-size: 26px; letter-spacing: 0.1em; color: var(--gp-yel, #ffd400); margin: 0 6px; } .rc-secret small { display: block; color: #bbb; font-weight: 600; font-size: 12px; }
+.gp-mob .gp-rname b, .gp-mob .gp-rname small, .gp-mob .gp-rrec { white-space: nowrap; }
