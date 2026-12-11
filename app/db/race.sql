@@ -620,7 +620,10 @@ begin
 
   if p_action = 'info' then
     return jsonb_build_object('ok', true, 'codes', (select codes from rc_config where id = 1),
-      'fin', (select coalesce(jsonb_agg(jsonb_build_object('team', team, 'val', val, 'ms', pts)), '[]') from rc_runs where stage = 'fin'));
+      'fin', (select coalesce(jsonb_agg(jsonb_build_object('team', team, 'val', val, 'ms', pts)), '[]') from rc_runs where stage = 'fin'),
+      -- ⚾ 진행자만: 숫자야구 정답과 팀별 추측(숫자 포함)
+      'secret', case when s.stage = 'fin' and s.phase <> 'intro' then (select bb_secret from rc_config where id = 1) end,
+      'guesses', case when s.stage = 'fin' then (select coalesce(jsonb_object_agg(z.team, z.l), '{}') from (select x.team, jsonb_agg(x.guess || ' ' || x.s || 'S' || x.b || 'B' order by x.n) l from rc_guesses x group by x.team) z) end);
 
   elsif p_action in ('next', 'prev') then
     if p_arg ? 'from_phase' and (p_arg->>'from_phase' <> s.phase or coalesce(p_arg->>'from_stage', '') <> coalesce(s.stage, '') or (p_arg->>'from_attempt')::int <> s.attempt) then
