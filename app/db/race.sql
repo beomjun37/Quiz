@@ -120,6 +120,14 @@ create table if not exists rc_bananas (
   at timestamptz not null default now()
 );
 alter table rc_bananas enable row level security;
+-- 🔮 응원단 우승 예측: 라운드 소개 때 '이번 라운드 1등'을 찍는다. 맞히면 +1(결승 +2)
+create table if not exists rc_preds (
+  fan uuid not null references rc_fans(id) on delete cascade,
+  stage text not null,
+  team int not null check (team between 1 and 3),
+  primary key (fan, stage)
+);
+alter table rc_preds enable row level security;
 alter table rc_fans add column if not exists last_chat timestamptz;
 alter table rc_state add column if not exists chat_on boolean not null default true;
 
@@ -188,6 +196,13 @@ $$;
 create or replace function rc_total(p_team int)
 returns int language sql stable set search_path = public as $$
   select (select coalesce(sum(pts), 0) from rc_points where team = p_team)::int - (select count(*) from rc_bananas where to_team = p_team)::int
+$$;
+
+-- 응원단 예측 점수(맞힌 라운드 수, 결승 2배)
+create or replace function rc_pred_pts(p_fan uuid)
+returns int language sql stable set search_path = public as $$
+  select coalesce(sum(case when p.stage = 'fin' then 2 else 1 end), 0)::int from rc_preds p
+  where p.fan = p_fan and exists (select 1 from rc_points x where x.stage = p.stage and x.team = p.team and x.place = 1)
 $$;
 
 -- 라운드 정산: 기록 → 순위(동점은 같은 순위) → 포인트(1등 3·2등 2·3등 1, 결승 2배)
@@ -371,6 +386,20 @@ begin
   return jsonb_build_object('ok', true, 'to', rk[1]);
 end $$;
 
+-- 🔮 예측: 라운드 소개 화면에서만(경기가 시작되면 잠김)
+create or replace function rc_predict(p_fan uuid, p_team int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s rc_state;
+begin
+  select * into s from rc_state where id = 1;
+  if s.phase <> 'intro' then raise exception 'CLOSED'; end if;
+  if not exists (select 1 from rc_fans where id = p_fan) then raise exception 'NOT_FAN'; end if;
+  if not exists (select 1 from rc_racers where team = p_team) then raise exception 'BAD_TEAM'; end if;
+  insert into rc_preds (fan, stage, team) values (p_fan, s.stage, p_team)
+  on conflict (fan, stage) do update set team = excluded.team;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create or replace function rc_pick(p_token uuid, p_color text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s rc_state; t int; turn int;
@@ -418,7 +447,8 @@ begin
   if p_me is not null then
     select jsonb_build_object('role', 'racer', 'team', team, 'name', name, 'avatar', avatar) into me from rc_racers r where token = p_me;
     if me is null then
-      select jsonb_build_object('role', 'fan', 'team', f.team, 'name', f.name, 'taps', coalesce(t.n, 0))
+      select jsonb_build_object('role', 'fan', 'team', f.team, 'name', f.name, 'taps', coalesce(t.n, 0),
+          'pred', (select team from rc_preds where fan = f.id and stage = s.stage), 'pred_pts', rc_pred_pts(f.id))
         into me from rc_fans f left join rc_taps t on t.fan = f.id where f.id = p_me;
     end if;
   end if;
@@ -432,6 +462,10 @@ begin
         and not exists (select 1 from rc_bananas where stage = s.stage) and rc_total(rk[1]) > rc_total(rk[array_length(rk, 1)])
         then rk[array_length(rk, 1)] end,
     'banana_to', case when s.phase = 'result' then rk[1] end,
+    -- 🔮 이번 라운드 응원단 예측(팀별 인원), 예측왕(결과·시상 때 상위 3명)
+    'preds', case when s.stage is not null then (select coalesce(jsonb_object_agg(team, n), '{}') from (select team, count(*) n from rc_preds where stage = s.stage group by team) z) end,
+    'pred_top', case when s.phase in ('result', 'podium', 'pick', 'end') then (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'team', team, 'pts', pts) order by pts desc, name), '[]')
+        from (select f.name, f.team, rc_pred_pts(f.id) pts from rc_fans f where exists (select 1 from rc_preds p where p.fan = f.id) order by 3 desc, 1 limit 3) z where pts > 0) end,
     -- 풀악셀 응원 MVP(결과 때)
     'mvp', case when s.stage = 'r2' and s.phase = 'result' then (select jsonb_build_object('name', f.name, 'team', f.team, 'n', t.n)
         from rc_taps t join rc_fans f on f.id = t.fan where t.n > 0 order by t.n desc limit 1) end,
@@ -489,7 +523,7 @@ begin
     end if;
     if p_action = 'next' then
       if s.phase = 'lobby' then
-        delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true;
+        delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true;
         update rc_state set phase = 'intro', stage = 'r1', attempt = 0, phase_at = now(), updated_at = now() where id = 1;
       elsif s.phase = 'intro' then perform rc_open(s.stage, 1);
       elsif s.phase = 'play' then
@@ -529,12 +563,12 @@ begin
     perform rc_open(s.stage, s.attempt);
 
   elsif p_action = 'restart' then
-    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_cheers where true; delete from rc_chat where true;
+    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
     update rc_racers set color = null where color is not null;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 
   elsif p_action = 'wipe' then
-    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_cheers where true; delete from rc_chat where true;
+    delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
     delete from rc_fans where true; delete from rc_racers where true;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 
@@ -565,10 +599,10 @@ begin
 end $$;
 
 -- 내부 함수는 RPC 로 못 부르게
-revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int) from public;
+revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int), rc_pred_pts(uuid) from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int) from anon, authenticated';
+    execute 'revoke execute on function rc_open(text, int), rc_lap_score(int, int[]), rc_settle(text), rc_standings(), rc_stage_next(text), rc_stage_prev(text), rc_total(int), rc_pred_pts(uuid) from anon, authenticated';
   end if;
 end $$;
 

@@ -7,6 +7,7 @@ import { DEMO } from '../lib/demo'
 import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, useMoves, useNow, useRace } from './api'
 import { BRAIN_LAPS, Car, Checker, CmdCard, HowTo, Confetti, Lights, TimingTower, brainCommands, brainEnd, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
 import { BananaBar, BananaFlash } from './banana'
+import { PredictBars, PredKings } from './predict'
 import ZoneMap from './ZoneMap'
 import { sfx } from './sfx'
 
@@ -141,6 +142,7 @@ export function Intro({ view, m = false }) {
     <div className="gp-intro-en">{r.en}</div>
     <h1><span>{r.icon}</span>{r.name}</h1>
     <HowTo stage={view.stage} m={m} />
+    {!m && <PredictBars view={view} />}
     <p className="gp-intro-how">🏁 {r.how}{view.stage === 'fin' ? '' : ' · 1등 3점 · 2등 2점 · 3등 1점'}</p>
     <div className="gp-intro-cars">{joined(view).map((t) => <Car key={t.team} team={t.team} avatar={t.avatar} size={m ? 0.62 : 1.1} />)}</div>
   </div>
@@ -359,6 +361,7 @@ export function Podium({ view, m = false }) {
           <div className="rc-pod-base">{place === 1 ? '1st' : place === 2 ? '2nd' : '3rd'}</div>
         </div> })}
     </div>
+    {win && <PredKings view={view} />}
     {win && <><Confetti n={m ? 50 : 120} /><div className="gp-champagne">🍾</div></>}
   </div>
 }

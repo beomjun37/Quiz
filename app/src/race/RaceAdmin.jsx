@@ -42,7 +42,7 @@ function nextLabel(v) {
 // 경기 중 진행자 안내 멘트
 function hostSay(v) {
   if (v.phase === 'lobby') return '드라이버 3명 입장을 확인하고, 응원단은 빔 QR 로 들어오게 해 주세요.'
-  if (v.phase === 'intro') return `${ROUNDS[v.stage].rule}. ${ROUNDS[v.stage].how}.`
+  if (v.phase === 'intro') return `${ROUNDS[v.stage].rule}. ${ROUNDS[v.stage].how}. 응원단은 지금 폰에서 🔮 1등 예측! (${Object.values(v.preds ?? {}).reduce((a, b) => a + b, 0)}명 찍음)`
   if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '높은 점수 칸을 노리되, 겹치면 충돌이에요. 끝날 때 서 있는 칸이 점수!', fin: '화면 지시대로 색을 누르세요! "누르지 마"에 낚이면 리타이어, 갈수록 빨라져요.' }[v.stage]
   if (v.phase === 'result') return v.stage !== 'fin' ? '아래 순위부터 공개돼요. 꼴찌 팀은 지금 1등에게 🍌 바나나(-1점)를 던질 수 있어요. "던져! 던져!"' : '결승 결과! 포인트 2배가 더해져요.'
   if (v.phase === 'podium') return '3위 → 2위 → 챔피언 순서로 발표됩니다. 두구두구!'

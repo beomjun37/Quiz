@@ -8,6 +8,7 @@ import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, j
 import { BRAIN_LAPS, COLORS, Car, CmdCard, HowTo, Lights, RaceStrip, brainCommands, brainEnd, goState, lightsState, recordText, zoneCells } from './parts'
 import { BrainBoard, FeedLayer, Intro, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
 import { BananaBar, BananaFlash } from './banana'
+import { PredictBars, PredictCard, PredictStatus, PredKings } from './predict'
 import ZoneMap, { placeOf } from './ZoneMap'
 import { Entry } from './Join'
 import { RacerPick } from './Pick'
@@ -90,7 +91,7 @@ function Driver({ view, token, refetch }) {
   switch (view.phase) {
     case 'lobby': return <>{head}<div className="gp-garage big"><Car team={me.team} avatar={me.avatar} size={1.8} /></div>
       <h1 className="title gp-title">그리드에 섰어요!</h1><p className="lead">4라운드로 서열을 가려요. 라운드마다 1등 3점 · 2등 2점 · 3등 1점, 결승은 2배!</p><Schedule view={view} /></>
-    case 'intro': return <>{head}<RoundCard stage={view.stage} /><p className="lead center-t">진행자가 시작하면 이 화면이 바로 경기 화면으로 바뀌어요. 👀</p><MiniTower view={view} me={me.team} /></>
+    case 'intro': return <>{head}<RoundCard stage={view.stage} /><p className="lead center-t">진행자가 시작하면 이 화면이 바로 경기 화면으로 바뀌어요. 👀</p><div className="panel"><PredictBars view={view} /></div><MiniTower view={view} me={me.team} /></>
     case 'play':
       if (view.stage === 'r1') return <R1 view={view} token={token} team={me.team} />
       if (view.stage === 'r2') return <Tapper view={view} who={token} team={me.team} racer />
@@ -371,10 +372,13 @@ function Fan({ view, fid, onLeave }) {
           : view.phase === 'podium' ? <Podium view={view} m /> : <Benefits view={view} m />
   return <>
     <div className="gp-driverbar fan" style={{ '--tc': TEAMS[me.team].color }}>
-      <span className="gp-dnum">📣</span><span className="gp-dname"><b>{me.name}</b><small>{TEAMS[me.team].label} 응원단 · 드라이버 {ourT?.name ?? '입장 전'}</small></span>
+      <span className="gp-dnum">📣</span><span className="gp-dname"><b>{me.name} {me.pred_pts > 0 && <em className="gp-predbadge">🔮{me.pred_pts}</em>}</b><small>{TEAMS[me.team].label} 응원단 · 드라이버 {ourT?.name ?? '입장 전'}</small></span>
       <span className="gp-dpts num">{ourT?.total ?? 0}<small>PTS</small></span>
     </div>
+    {view.phase === 'intro' && <PredictCard view={view} fid={fid} />}
+    {['play', 'result'].includes(view.phase) && <PredictStatus view={view} />}
     {view.phase !== 'lobby' && <div className="gp-mob" key={`${view.phase}:${view.stage}`}>{board}</div>}
+    {['pick', 'end'].includes(view.phase) && <PredKings view={view} />}
     {view.phase === 'lobby' && board}
     <BananaBar view={view} me={me} who={fid} />
     {['intro', 'play', 'result'].includes(view.phase) && <MiniTower view={view} me={me.team} />}
@@ -423,7 +427,7 @@ function FlowToggle() {
 }
 
 function FanStage({ view, team }) {
-  if (view.phase === 'lobby') return <div className="panel"><b>🏁 곧 출발해요!</b><p className="lead">드라이버 {joined(view).length}/3명 입장. 2라운드 <b>풀악셀</b>에서는 응원단 연타가 우리 차를 밀어 줘요!</p><Schedule view={view} /></div>
+  if (view.phase === 'lobby') return <div className="panel"><b>🏁 곧 출발해요!</b><p className="lead">드라이버 {joined(view).length}/3명 입장. 라운드마다 <b>🔮 1등 예측</b>(맞히면 점수), 2라운드 <b>풀악셀</b>에서는 응원단 연타가 우리 차를 밀어 줘요!</p><Schedule view={view} /></div>
   if (view.phase === 'intro') return <RoundCard stage={view.stage} compact />
   if (view.phase === 'play') return <div className="panel gp-watching"><b>{ROUNDS[view.stage].icon} {ROUNDS[view.stage].name} 진행 중</b><p className="lead">응원 이모지로 기 살려 주세요 🔥</p></div>
   if (view.phase === 'result') { const p = view.teams.find((t) => t.team === team)?.points?.[view.stage]
