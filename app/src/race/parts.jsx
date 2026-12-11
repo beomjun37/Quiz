@@ -15,7 +15,7 @@ export function Car({ team, avatar, size = 1, boost = false, crash = false, clas
 // ── F1 출발 신호(빨간불 5칸). on = 켜진 개수, out = 소등 ──
 export function Lights({ on, out = false, small = false }) {
   return <div className={`gp-lights ${small ? 'sm' : ''} ${out ? 'out' : ''}`} aria-label={out ? '소등' : `빨간불 ${on}개`}>
-    {[0, 1, 2, 3, 4].map((i) => <div key={i} className="gp-pod"><i /><i className={!out && i < on ? 'on' : ''} /><i className={!out && i < on ? 'on' : ''} /></div>)}
+    {[0, 1, 2, 3, 4].map((i) => <div key={i} className="gp-pod"><i className={!out && i < on ? 'on' : ''} /></div>)}
   </div>
 }
 /** r1 신호 상태: pre(준비, 남은 초) → on(켜진 개수) → out */
@@ -134,4 +134,17 @@ export function CmdCard({ cmd, big = false }) {
   else if (cmd.kind === 'ink') { prompt = '글자 색깔을 눌러!'; main = <b style={{ color: C.hex }}>{W.name}</b> }
   else { prompt = '글자 뜻대로 눌러!'; main = <b style={{ color: C.hex }}>{W.name}</b> }
   return <div className={`gp-cmd ${big ? 'big' : ''} k-${cmd.kind}`} key={cmd.i}>{main}<small>{prompt}</small></div>
+}
+
+// 라운드 방법 그림 3단계(처음 보는 사람도 바로 이해하게)
+export const HOWTO = {
+  r1: [['🔴', '빨간불이 하나씩 켜져요', '5개까지'], ['⚫', '한꺼번에 꺼져요', '타이밍은 랜덤'], ['👆', '그 순간 화면 탭!', '먼저 누르면 부정출발']],
+  r2: [['3️⃣', '3·2·1 카운트다운', ''], ['👆', '10초 동안 미친 듯이 연타', '드라이버'], ['📣', '응원단 연타도 더해져요', '우리 팀 차가 쭉쭉']],
+  r3: [['🗺️', '4칸에 점수가 있어요', '5·3·2·1점'], ['🕹️', '맵을 누르거나 방향키로 이동', '12초'], ['💥', '혼자 선 칸만 점수!', '겹치면 둘 다 0점']],
+  fin: [['📢', '지시가 번쩍 떠요', '"빨강 눌러!" 등'], ['🎨', '지시대로 색 버튼', '"누르지 마" 함정 주의'], ['💀', '틀리면 리타이어', '오래 버틴 순 · 2배']],
+}
+export function HowTo({ stage, m = false }) {
+  const steps = HOWTO[stage]; if (!steps) return null
+  return <ol className={`gp-howto ${m ? 'm' : ''}`}>{steps.map(([ic, t, sub], i) => <li key={i} style={{ animationDelay: `${0.25 + i * 0.35}s` }}>
+    <span className="gp-howto-n">{i + 1}</span><span className="gp-howto-ic">{ic}</span><b>{t}</b>{sub && <small>{sub}</small>}</li>)}</ol>
 }

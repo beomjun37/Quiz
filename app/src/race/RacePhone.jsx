@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { unlockAudio } from '../lib/fx'
+import { unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
+import { useWakeLock } from './wake'
 import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
-import { BRAIN_LAPS, COLORS, Car, CmdCard, Lights, RaceStrip, brainCommands, brainEnd, goState, lightsState, recordText, zoneCells } from './parts'
+import { BRAIN_LAPS, COLORS, Car, CmdCard, HowTo, Lights, RaceStrip, brainCommands, brainEnd, goState, lightsState, recordText, zoneCells } from './parts'
 import { BrainBoard, FeedLayer, Intro, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
 import { BananaBar, BananaFlash } from './banana'
 import ZoneMap, { placeOf } from './ZoneMap'
@@ -22,8 +23,13 @@ export default function RacePhone({ fanOnly = false }) {
   // 빔 없이 각자 폰으로 본다: 경기 중엔 응원단도 자주 읽는다(1.2초), 평소엔 2.5초
   const [busy, setBusy] = useState(false)
   const { floats, chats, onCheers, onChats } = useFeed(6)
+  const [flow, setFlow] = useState(() => store.get('flow') !== false)   // 채팅을 화면에 흘릴지(가리면 끌 수 있게)
+  useEffect(() => { const f = () => setFlow(store.get('flow') !== false); addEventListener('rc-flow', f); return () => removeEventListener('rc-flow', f) }, [])
   const { view, error, refetch } = useRace(id ?? null, me?.role === 'racer' ? 1000 : busy ? 1200 : 2500, { withCheers: !!me, onCheers, onChats })
   useEffect(() => { setBusy(view?.phase === 'play') }, [view?.phase])
+  useWakeLock(!!me)
+  // 단계가 바뀌면 맨 위로(채팅 보느라 내려가 있어도 경기 화면을 놓치지 않게)
+  useEffect(() => { if (me && view?.phase) try { scrollTo({ top: 0, behavior: 'smooth' }) } catch { /* noop */ } }, [view?.phase, view?.stage, view?.attempt]) // eslint-disable-line
   const save = (v) => { if (DEMO) return; store.set('me', v); setMe(v) }
   useEffect(() => { if (view && id && view._for === id && !view.me) save(null) }, [view, id]) // eslint-disable-line
 
@@ -35,10 +41,10 @@ export default function RacePhone({ fanOnly = false }) {
   else body = <Fan view={view} fid={me.id} onLeave={() => save(null)} />
   const full = view?.phase === 'play' && view?.me && (me?.role === 'racer' || view.stage === 'r2')
   return <div className={`phone rc-phone gp-phone ${full ? 'gp-full' : ''}`} onPointerDown={unlockAudio}>
-    {!full && <div className="gp-topbar"><i className="gp-checker" /><b>BRAIN ACCEL GRAND PRIX</b></div>}
+    {!full && <div className="gp-topbar"><i className="gp-checker" /><b>BRAIN ACCEL GRAND PRIX</b>{me && <SoundChip />}</div>}
     {error && view && <div className="err">연결이 잠깐 끊겼어요. 다시 잇는 중…</div>}
     {body}
-    {me && view?.me && !(me.role === 'racer' && view.phase === 'play') && <FeedLayer floats={floats} chats={chats} m />}
+    {me && view?.me && !(me.role === 'racer' && view.phase === 'play') && <FeedLayer floats={floats} chats={flow ? chats : []} m />}
     {me && view?.me && <BananaFlash view={view} m />}
   </div>
 }
@@ -49,8 +55,8 @@ function RoundCard({ stage, compact = false }) {
   return <div className={`gp-roundcard ${compact ? 'compact' : ''}`}>
     <small>{r.no} · {r.en}</small>
     <b><span>{r.icon}</span>{r.name}</b>
-    <p>{r.rule}</p>
-    {!compact && <em>{r.how}</em>}
+    <HowTo stage={stage} m />
+    {!compact && <em>🏁 {r.how}</em>}
   </div>
 }
 function Schedule({ view }) {
@@ -60,7 +66,18 @@ function MiniTower({ view, me }) {
   return <div className="gp-minitower">{standings(view).map((t, i) => <div key={t.team} className={t.team === me ? 'me' : ''} style={{ '--tc': TEAMS[t.team].color }}>
     <b>P{i + 1}</b><span>{t.avatar} {TEAMS[t.team].label} {t.name}</span><em className="num">{t.total}<small>pt</small></em></div>)}</div>
 }
-function Countdown({ n }) { return <div className="gp-count" key={n}>{n}</div> }
+function Countdown({ n }) {
+  useEffect(() => { if (n > 0) sfx.count() }, [n])
+  return <div className="gp-count" key={n}>{n}</div>
+}
+// 소리: 폰은 한 번 눌러야 소리가 난다(브라우저 정책). 위쪽 작은 버튼으로 켜고 끈다
+function SoundChip() {
+  const [, re] = useState(0)
+  useEffect(() => { const t = setInterval(() => re((n) => n + 1), 2000); return () => clearInterval(t) }, [])
+  if (DEMO) return null
+  const ready = audioReady(), on = sfxOn()
+  return <button className={`gp-sound ${ready && on ? 'on' : ''}`} onClick={() => { unlockAudio(); setSfxOn(!(ready && on)); setTimeout(() => { if (!(ready && on)) sfx.ding(); re((n) => n + 1) }, 60) }}>{ready && on ? '🔊' : '🔇 소리 켜기'}</button>
+}
 
 // ── 드라이버(팀 대표) ─────────────────────────────────
 function Driver({ view, token, refetch }) {
@@ -137,7 +154,7 @@ function R1({ view, token, team }) {
         : r.miss ? <><b>놓쳤어요</b><small>1.000초로 기록돼요</small></>
           : <><b className="num">{(r.ms / 1000).toFixed(3)}<small>초</small></b><small>{r.ms < 250 ? '번개 출발! ⚡' : r.ms < 350 ? '좋은 출발!' : '조금 늦었어요'}</small></>)
         : st.pre > 0 ? <><b>손가락 준비</b><small>화면 아무 데나 누르면 돼요 · {st.pre}</small></>
-          : st.out ? <b className="gp-go">GO!</b> : <><b>기다려…</b><small>불이 모두 꺼지면 탭!</small></>}
+          : st.out ? <b className="gp-go">GO!</b> : <><b>빨간불 {st.on}/5</b><small>다 켜졌다가 꺼지는 순간 탭!</small></>}
     </div>
     {r ? <div className="gp-rivals">{view.teams.filter((t) => t.name).map((t) => { const x = t.runs?.find((y) => y.a === view.attempt)
       return <div key={t.team} className={t.team === team ? 'me' : ''} style={{ '--tc': TEAMS[t.team].color }}><span>{t.avatar}</span><b>{TEAMS[t.team].label}</b><em className="num">{x ? (x.foul ? 'FOUL' : x.val != null ? (x.val / 1000).toFixed(3) : '✓') : '…'}</em></div> })}</div>
@@ -386,7 +403,7 @@ function FanChat({ view, fid }) {
   const feed = [...(view.chat_recent ?? [])]
   mine.forEach((m) => { if (!feed.some((f) => f.body === m.body && f.name === m.name)) feed.push(m) })
   return <div className="panel gp-chat">
-    <b>💬 응원 채팅 <small>모두의 화면에 흘러가요</small></b>
+    <div className="gp-chat-head"><b>💬 응원 채팅 <small>모두의 화면에 흘러가요</small></b><FlowToggle /></div>
     <div className="gp-chat-feed">{feed.slice(-6).map((c) => <p key={c.id}><b style={{ color: TEAMS[c.team]?.color }}>{c.name}</b>{c.body}</p>)}
       {!feed.length && <p className="gp-chat-empty">첫 응원을 남겨 보세요!</p>}</div>
     {view.chat_on === false ? <p className="lead">지금은 채팅이 꺼져 있어요.</p> : <>
@@ -398,6 +415,11 @@ function FanChat({ view, fid }) {
       {err && <div className="err">{err}</div>}
     </>}
   </div>
+}
+
+function FlowToggle() {
+  const [on, setOn] = useState(() => store.get('flow') !== false)
+  return <button className={`gp-flow ${on ? 'on' : ''}`} onClick={() => { store.set('flow', !on); setOn(!on); dispatchEvent(new Event('rc-flow')) }}>{on ? '흘리기 켬' : '흘리기 끔'}</button>
 }
 
 function FanStage({ view, team }) {

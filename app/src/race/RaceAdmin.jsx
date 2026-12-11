@@ -3,7 +3,10 @@ import { ChevronLeft, ChevronRight, RotateCcw, Trash2 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { ask, ConfirmHost } from '../lib/confirm'
 import { DRESS, ORDER, ROUNDS, TEAMS, bump, errText, joined, standings, useNow, useRace } from './api'
-import { goState, lightsState } from './parts'
+import { brainCommands, brainEnd, goState, lightsState } from './parts'
+import { BrainBoard, Intro, R1Board, R2Board, R3Board, ResultBoard, Podium } from './RaceScreen'
+import { useWakeLock } from './wake'
+import { serverNow } from '../lib/clock'
 
 const PKEY = 'rc-admin-pin'
 const PHASE = { lobby: '대기', intro: '라운드 소개', play: '경기 중', result: '라운드 결과', podium: '시상대', pick: '혜택 선택', end: '끝' }
@@ -47,7 +50,26 @@ function hostSay(v) {
   return '행사가 끝나면 [전체 초기화]로 이름을 지워 주세요.'
 }
 
+// 경기가 아직 진행 중인가(진행자 [다음] 실수 방지)
+function stillRunning(v) {
+  const now = serverNow(), end = v.end_at ? Date.parse(v.end_at) : 0
+  if (v.stage === 'fin') {
+    const all = joined(v); if (all.length && all.every((t) => t.runs?.length)) return false
+    return v.go_at && now < Date.parse(v.go_at) + brainEnd(brainCommands(v.seed))
+  }
+  if (v.stage === 'r1') return now < end && joined(v).some((t) => !t.runs?.find((r) => r.a === v.attempt))
+  return now < end
+}
+// 진행자 폰에서도 참가자와 같은 중계 화면
+function AdminBoard({ view }) {
+  if (view.phase === 'intro') return <Intro view={view} m />
+  if (view.phase === 'result') return <ResultBoard view={view} m />
+  if (view.phase === 'podium') return <Podium view={view} m />
+  return view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r2' ? <R2Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <BrainBoard view={view} m />
+}
+
 function Console({ pin, onLogout }) {
+  useWakeLock()
   const { view, refetch } = useRace(null, 1000)
   const [info, setInfo] = useState(null)
   const [err, setErr] = useState('')
@@ -61,6 +83,13 @@ function Console({ pin, onLogout }) {
   }
   if (!view) return <div className="rc-admin"><p>불러오는 중…</p></div>
   const step = (dir) => act(dir, { from_phase: view.phase, from_stage: view.stage ?? '', from_attempt: view.attempt })
+  // 실수 방지: 경기가 아직 진행 중인데 [다음]을 누르면 한 번 더 묻는다 / 드라이버가 3명이 아닌데 시작하면 묻는다
+  const next = async () => {
+    const n = joined(view).length
+    if (view.phase === 'lobby' && n < 3 && !(await ask(`드라이버가 ${n}명뿐이에요.\n그래도 시작할까요?`, { ok: '시작' }))) return
+    if (view.phase === 'play' && stillRunning(view) && !(await ask('아직 경기가 진행 중이에요.\n지금 넘기면 이번 시도가 끝나요. 넘길까요?', { ok: '넘기기', danger: true }))) return
+    step('next')
+  }
   const nl = nextLabel(view)
   return <div className="rc-admin gp-admin">
     <header className="rc-admin-head">
@@ -76,11 +105,12 @@ function Console({ pin, onLogout }) {
       <div className="host-say"><span>🎤</span><span>{hostSay(view)}</span></div>
       <div className="rc-ctl-btns">
         <button className="rc-ghost" disabled={busy || view.phase === 'lobby'} onClick={() => step('prev')}><ChevronLeft size={20} />이전</button>
-        {nl && <button className="primary" disabled={busy} onClick={() => step('next')}>{nl}<ChevronRight size={22} /></button>}
+        {nl && <button className={`primary ${view.phase === 'play' && stillRunning(view) ? 'gp-wait' : ''}`} disabled={busy} onClick={next}>{nl}<ChevronRight size={22} /></button>}
       </div>
       {view.phase === 'play' && <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('지금 시도를 처음부터 다시 할까요?\n이번 시도 기록만 지워요.', { ok: '다시 하기' })) act('retry') }}><RotateCcw size={16} />이번 {view.stage === 'r3' ? '랩' : '시도'} 다시 하기</button>}
       {err && <div className="err">{err}</div>}
       {view.phase === 'play' && <Live view={view} info={info} />}
+      {['intro', 'play', 'result', 'podium'].includes(view.phase) && <details className="gp-admin-view" open><summary>📺 참가자 화면 같이 보기</summary><div className="gp-mob"><AdminBoard view={view} /></div></details>}
       {view.phase === 'result' && view.stage !== 'fin' && <div className="lead">🍌 {view.banana ? `${view.banana.name}(${TEAMS[view.banana.from].label}) → ${TEAMS[view.banana.to].label} -1점` : view.banana_from ? `${TEAMS[view.banana_from].label}이 던질 수 있어요(1등 ${TEAMS[view.banana_to].label})` : '이번엔 던질 팀 없음(동점)'}</div>}
       {joined(view).length > 0 && view.phase !== 'lobby' && <div className="gp-admin-tower">{standings(view).map((t, i) => <span key={t.team} style={{ '--tc': TEAMS[t.team].color }}>P{i + 1} {t.avatar} {TEAMS[t.team].label} <b>{t.total}</b>pt</span>)}</div>}
     </section>
