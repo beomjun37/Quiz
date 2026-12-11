@@ -40,8 +40,8 @@ function nextLabel(v) {
 function hostSay(v) {
   if (v.phase === 'lobby') return '드라이버 3명 입장을 확인하고, 응원단은 빔 QR 로 들어오게 해 주세요.'
   if (v.phase === 'intro') return `${ROUNDS[v.stage].rule}. ${ROUNDS[v.stage].how}.`
-  if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '높은 점수 칸을 노리되, 겹치면 충돌이에요. 끝날 때 서 있는 칸이 점수!', fin: '시계는 3초 뒤 사라집니다. 정확히 10초에 STOP!' }[v.stage]
-  if (v.phase === 'result') return '빔에서 아래 순위부터 공개돼요. 포인트가 타이밍 타워에 더해집니다.'
+  if (v.phase === 'play') return { r1: '불이 하나씩 켜집니다. 다 꺼지면 탭! 먼저 누르면 부정출발이에요.', r2: '응원단도 같이 연타! 10초 동안 미친 듯이!', r3: '높은 점수 칸을 노리되, 겹치면 충돌이에요. 끝날 때 서 있는 칸이 점수!', fin: '화면 지시대로 색을 누르세요! "누르지 마"에 낚이면 리타이어, 갈수록 빨라져요.' }[v.stage]
+  if (v.phase === 'result') return v.stage !== 'fin' ? '아래 순위부터 공개돼요. 꼴찌 팀은 지금 1등에게 🍌 바나나(-1점)를 던질 수 있어요. "던져! 던져!"' : '결승 결과! 포인트 2배가 더해져요.'
   if (v.phase === 'podium') return '3위 → 2위 → 챔피언 순서로 발표됩니다. 두구두구!'
   if (v.phase === 'pick') return '1등 → 2등 순서로 드레스 코드 색을 고르고, 1등은 요리 대결 순서를 정해요.'
   return '행사가 끝나면 [전체 초기화]로 이름을 지워 주세요.'
@@ -66,7 +66,7 @@ function Console({ pin, onLogout }) {
     <header className="rc-admin-head">
       <b>🏁 브레인 악셀 그랑프리 · 진행자</b>
       <span>지금: <b>{PHASE[view.phase]}</b>{view.stage && ['intro', 'play', 'result'].includes(view.phase) && ` · ${ROUNDS[view.stage].icon} ${ROUNDS[view.stage].name}`}</span>
-      <a href="#/race/screen" target="_blank" rel="noreferrer">빔 화면 열기 ↗</a>
+      <a href="#/race/screen" target="_blank" rel="noreferrer">중계 화면(노트북용·선택) ↗</a>
     </header>
 
     <section className="panel rc-ctl">
@@ -81,6 +81,7 @@ function Console({ pin, onLogout }) {
       {view.phase === 'play' && <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('지금 시도를 처음부터 다시 할까요?\n이번 시도 기록만 지워요.', { ok: '다시 하기' })) act('retry') }}><RotateCcw size={16} />이번 {view.stage === 'r3' ? '랩' : '시도'} 다시 하기</button>}
       {err && <div className="err">{err}</div>}
       {view.phase === 'play' && <Live view={view} info={info} />}
+      {view.phase === 'result' && view.stage !== 'fin' && <div className="lead">🍌 {view.banana ? `${view.banana.name}(${TEAMS[view.banana.from].label}) → ${TEAMS[view.banana.to].label} -1점` : view.banana_from ? `${TEAMS[view.banana_from].label}이 던질 수 있어요(1등 ${TEAMS[view.banana_to].label})` : '이번엔 던질 팀 없음(동점)'}</div>}
       {joined(view).length > 0 && view.phase !== 'lobby' && <div className="gp-admin-tower">{standings(view).map((t, i) => <span key={t.team} style={{ '--tc': TEAMS[t.team].color }}>P{i + 1} {t.avatar} {TEAMS[t.team].label} <b>{t.total}</b>pt</span>)}</div>}
     </section>
 
@@ -92,7 +93,11 @@ function Console({ pin, onLogout }) {
     <section className="panel">
       <h3>응원단</h3>
       <div className="rc-fanstat">{view.teams.map((t) => <div key={t.team} style={{ '--tc': TEAMS[t.team].color }}><b>{TEAMS[t.team].label}</b> 응원단 {t.fans}명</div>)}</div>
-      <p className="lead">응원단 링크: <code>{`${location.origin}${location.pathname}#/race/fan`}</code></p>
+      <ShareLinks />
+      <div className="rc-row2">
+        <button className={`rc-ghost ${view.chat_on === false ? '' : 'on'}`} disabled={busy} onClick={() => act('chat', { on: view.chat_on === false })}>💬 채팅 {view.chat_on === false ? '꺼짐 → 켜기' : '켜짐 → 끄기'}</button>
+        <button className="rc-ghost" disabled={busy} onClick={async () => { if (await ask('빔에 쌓인 채팅을 모두 지울까요?', { ok: '지우기', danger: true })) act('chat_clear') }}>채팅 지우기</button>
+      </div>
     </section>
 
     <section className="panel rc-danger">
@@ -108,7 +113,6 @@ function Live({ view, info }) {
   const now = useNow(200)
   const g = view.stage === 'r1' ? null : goState(view, now)
   const l = view.stage === 'r1' ? lightsState(view, now) : null
-  const fin = Object.fromEntries((info?.fin ?? []).map((x) => [x.team, x.val]))
   return <div className="rc-curq">
     <div className="lead">{l ? (l.pre ? `준비 ${l.pre}` : l.out ? '소등! 반응 기록 중' : `빨간불 ${l.on}/5`) : g.count ? `시작까지 ${g.count}` : g.live ? `남은 시간 ${g.left.toFixed(1)}초` : '시간 종료 → 다음으로'}</div>
     <div className="rc-curq-teams">{joined(view).map((t) => {
@@ -116,9 +120,9 @@ function Live({ view, info }) {
       const txt = view.stage === 'r1' ? (r ? (r.foul ? '부정출발' : `${(r.val / 1000).toFixed(3)}초`) : '…')
         : view.stage === 'r2' ? `대표 ${t.runs?.[0]?.val ?? 0} + 응원 ${t.fan_taps ?? 0}(${t.fan_active ?? 0}명)`
           : view.stage === 'r3' ? (r ? `${r.val + 1}번 칸(${view.zones[r.val]}점)` : '피트')
-            : r ? `STOP ${fin[t.team] != null ? `${(fin[t.team] / 1000).toFixed(2)}초` : ''}` : '…'
+            : r ? (r.val >= 25 ? '🏁 완주' : `💥 ${r.val}랩 통과 · 리타이어`) : '생존 중'
       return <span key={t.team} style={{ '--tc': TEAMS[t.team].color }}>{t.avatar} {TEAMS[t.team].label} {txt}</span> })}</div>
-    {view.stage !== 'r1' && view.stage !== 'r2' && <div className="lead">{view.stage === 'r3' ? '랩 결과는 시간이 끝나면 빔에 바로 나와요.' : '기록은 [라운드 결과]에서 공개돼요.'}</div>}
+    {view.stage !== 'r1' && view.stage !== 'r2' && <div className="lead">{view.stage === 'r3' ? '랩 결과는 시간이 끝나면 화면에 바로 나와요.' : '모두 리타이어하거나 완주하면 [라운드 결과]로 넘어가세요.'}</div>}
   </div>
 }
 
@@ -141,4 +145,14 @@ function Codes({ info, view, act, busy }) {
       <button className="primary sm" disabled={!dirty || busy} onClick={() => act('set_codes', { codes })}>인증번호 저장</button>
     </div>
   </div>
+}
+
+// 빔이 없으니 링크를 단톡방에 공유한다
+function ShareLinks() {
+  const [done, setDone] = useState('')
+  const base = `${location.origin}${location.pathname}`
+  const links = [['📣 응원단(팀원)', `${base}#/race/fan`], ['🏎️ 드라이버(팀 대표)', `${base}#/race`]]
+  const copy = async (u, k) => { try { await navigator.clipboard.writeText(u); setDone(k) } catch { window.prompt('복사해서 공유하세요', u) } setTimeout(() => setDone(''), 1500) }
+  return <div className="gp-share">{links.map(([k, u]) => <div key={k}><b>{k}</b><code>{u}</code><button className="rc-ghost" onClick={() => copy(u, k)}>{done === k ? '복사됨 ✓' : '링크 복사'}</button></div>)}
+    <p className="lead">빔 없이 각자 폰으로 봐요. 이 링크를 단톡방에 올려 주세요. 드라이버에게는 인증번호도 같이 알려 주세요.</p></div>
 }

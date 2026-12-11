@@ -13,11 +13,13 @@ let demoState = null
 const demoSubs = new Set()
 if (DEMO) addEventListener('message', (e) => { if (e.origin === location.origin && e.data?.rcDemo) { demoState = e.data.rcDemo; demoSubs.forEach((f) => f()) } })
 export const demoMe = () => { const m = location.hash.match(/[?&]as=(\w+)/); if (!m) return null; return m[1].startsWith('r') ? { role: 'racer', token: m[1] } : { role: 'fan', id: m[1] } }
-function useDemoRace(me, onCheers) {
+function useDemoRace(me, onCheers, onChats) {
   const pick = () => (demoState ? { ...demoState.view, me: demoState.mes?.[me] ?? null, _for: me ?? null } : null)
   const [view, setView] = useState(pick)
   const seen = useRef(new Set())
   const cb = useRef(onCheers); cb.current = onCheers
+  const cb2 = useRef(onChats); cb2.current = onChats
+  const seen2 = useRef(new Set())
   useEffect(() => {
     const f = () => {
       const v = pick(); if (!v) return
@@ -25,6 +27,9 @@ function useDemoRace(me, onCheers) {
       const fresh = (v.cheers ?? []).filter((c) => !seen.current.has(c.id))
       fresh.forEach((c) => seen.current.add(c.id))
       if (fresh.length) cb.current?.(fresh)
+      const fresh2 = (v.chats ?? []).filter((c) => !seen2.current.has(c.id))
+      fresh2.forEach((c) => seen2.current.add(c.id))
+      if (fresh2.length) cb2.current?.(fresh2)
       setView(v)
     }
     demoSubs.add(f); f(); return () => demoSubs.delete(f)
@@ -44,14 +49,15 @@ export const ROUNDS = {
     rule: '빨간불 5개가 모두 꺼지는 순간 탭! 먼저 누르면 부정출발', how: '3번 출발해서 반응 시간 합이 짧은 순' },
   r2: { no: 'ROUND 2', name: '풀악셀', en: 'FULL THROTTLE', icon: '🔥', tries: 1,
     rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반' },
-  r3: { no: 'ROUND 3', name: '눈치 존', en: 'MIND GAME', icon: '🧠', tries: 3,
+  r3: { no: 'ROUND 3', name: '눈치 존', en: 'MIND GAME', icon: '👀', tries: 3,
     rule: '4칸 중 점수 칸에 서세요. 다른 대표와 겹치면 충돌, 0점!', how: '3랩 동안 얻은 점수 합' },
-  fin: { no: 'FINAL', name: '피트스톱', en: 'PIT STOP', icon: '⏱️', tries: 1,
-    rule: '정확히 10.00초에 멈추세요. 3초 뒤 시계가 사라져요', how: '10초에 가장 가까운 순 · 포인트 2배' },
+  fin: { no: 'FINAL', name: '브레인 랩', en: 'BRAIN LAP', icon: '🧠', tries: 1,
+    rule: '지시대로 색 버튼을 누르세요. 함정 지시에 낚이면 리타이어! 갈수록 빨라져요', how: '오래 살아남은 순 · 포인트 2배' },
 }
 export const ORDER = ['r1', 'r2', 'r3', 'fin']
 export const AVATARS = ['🐯', '🐰', '🐻', '🦊', '🐼', '🐸', '🐧', '🦄', '🐶', '🐱']
 export const CHEERS = ['👏', '🔥', '🚀', '💪', '😂', '❤️']
+export const QUICK_CHATS = ['가즈아!!', 'ㅋㅋㅋㅋㅋ', '침착해!', '역전 가자', '와 미쳤다', '아깝다ㅠㅠ']
 export const DRESS = {
   yellow: { label: '옐로', hex: '#ffd43b', ink: '#2a2000' },
   red: { label: '레드', hex: '#ff5a5f', ink: '#2a0002' },
@@ -66,7 +72,7 @@ export const ERR = {
   BAD_CODE: '인증번호가 맞지 않아요', BAD_NAME: '이름을 1~10자로 적어 주세요', AVATAR_TAKEN: '다른 팀이 고른 아바타예요',
   TOO_LATE: '시간이 끝났어요', CLOSED: '지금은 할 수 없어요', NOT_YET: '잠깐만요, 곧 열려요', NOT_RACER: '대표 정보가 없어요. 다시 입장해 주세요',
   NOT_YOUR_TURN: '아직 내 차례가 아니에요', COLOR_TAKEN: '이미 다른 팀이 고른 색이에요', BAD_PIN: 'PIN 이 틀렸어요', PIN_LOCKED: '잠시 잠겼어요. 5분 뒤 다시',
-  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', NOT_IN_Q: '문제가 열려 있을 땐 바꿀 수 없어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', FULL: '참관 인원이 다 찼어요',
+  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', NOT_IN_Q: '문제가 열려 있을 땐 바꿀 수 없어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', CHAT_OFF: '지금은 채팅이 꺼져 있어요', TOO_FAST: '조금 천천히! 2초에 한 번 보낼 수 있어요', BAD_TEXT: '1~30자로 적어 주세요', FULL: '참관 인원이 다 찼어요', NOT_LAST: '꼴찌 팀만 던질 수 있어요', NO_TARGET: '던질 상대가 없어요', ALREADY: '이번 라운드 바나나는 이미 날아갔어요',
 }
 export const errText = (e) => { const m = String(e?.message ?? e); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : '연결이 불안정해요. 다시 눌러 주세요' }
 
@@ -92,19 +98,21 @@ export function bump() { if (DEMO) return; try { bumpChannel().send({ type: 'bro
  * @param me 대표 token 또는 참관자 id (빔·진행자는 null)
  * @param withCheers 빔만 true: 새 응원 이모지를 같이 받는다
  */
-export function useRace(me, pollMs = 2500, { withCheers = false, onCheers } = {}) {
-  if (DEMO) return useDemoRace(me, onCheers) // eslint-disable-line react-hooks/rules-of-hooks -- 페이지마다 고정값
+export function useRace(me, pollMs = 2500, { withCheers = false, onCheers, onChats } = {}) {
+  if (DEMO) return useDemoRace(me, onCheers, onChats) // eslint-disable-line react-hooks/rules-of-hooks -- 페이지마다 고정값
   const [view, setView] = useState(null)
   const [error, setError] = useState(null)
   const meRef = useRef(me); meRef.current = me
   const cheerRef = useRef(null)
   const onCheersRef = useRef(onCheers); onCheersRef.current = onCheers
+  const chatRef = useRef(null)
+  const onChatsRef = useRef(onChats); onChatsRef.current = onChats
   const live = useRef(false)
 
   const refetch = useCallback(async () => {
     try {
       const asked = meRef.current ?? null
-      const v = await rpc('rc_view', { p_me: asked, p_cheers: withCheers ? (cheerRef.current ?? -1) : null })
+      const v = await rpc('rc_view', { p_me: asked, p_cheers: withCheers ? (cheerRef.current ?? -1) : null, p_chat: withCheers ? (chatRef.current ?? -1) : null })
       noteServerTime(v.server_now)
       if (asked !== (meRef.current ?? null)) return   // 그 사이 입장/퇴장했으면 낡은 응답은 버린다
       v._for = asked
@@ -112,6 +120,8 @@ export function useRace(me, pollMs = 2500, { withCheers = false, onCheers } = {}
         // 처음 열었을 땐 지난 응원은 건너뛰고 지금부터 띄운다
         if (cheerRef.current != null && v.cheers?.length) onCheersRef.current?.(v.cheers.filter((c) => c.id > cheerRef.current))
         cheerRef.current = Math.max(cheerRef.current ?? 0, v.cheer_last ?? 0)
+        if (chatRef.current != null && v.chats?.length) onChatsRef.current?.(v.chats.filter((c) => c.id > chatRef.current))
+        chatRef.current = Math.max(chatRef.current ?? 0, v.chat_last ?? 0)
       }
       setView(v); setError(null)
       return v
@@ -187,14 +197,15 @@ export function sendMove(team, qi, x, y) {
   try { moveChannel()?.send({ type: 'broadcast', event: 'pos', payload: { team, qi, x: +x.toFixed(3), y: +y.toFixed(3) } }) } catch { /* 칸 정보는 DB 로도 간다 */ }
 }
 /** 이번 문제(qi)에서 받은 팀별 위치 { [team]: {x, y} } */
-export function useMoves(qi) {
+export function useMoves(qi, enabled = true) {
   const [pos, setPos] = useState({})
   const qiRef = useRef(qi); qiRef.current = qi
   useEffect(() => { setPos({}) }, [qi])
   useEffect(() => {
+    if (!enabled) return   // 응원단 폰은 방송을 받지 않는다(50명 × 초당 여러 번은 무겁다) → DB 의 칸 정보로 그린다
     moveChannel()
     const f = (p) => { if (p?.qi === qiRef.current) setPos((o) => ({ ...o, [p.team]: { x: p.x, y: p.y } })) }
     movers.add(f); return () => movers.delete(f)
-  }, [])
+  }, [enabled])
   return pos
 }

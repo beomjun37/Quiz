@@ -4,14 +4,19 @@ const RACERS = { 1: ['하늘', '🐯'], 2: ['바다', '🐰'], 3: ['별님', '�
 const FANS = [['민지', 2], ['도윤', 2], ['서연', 1], ['지호', 3], ['하윤', 1], ['유나', 3], ['준서', 2]]
 let cheerId = 0
 const cheers = (list) => list.map(([team, emoji]) => ({ id: ++cheerId, team, emoji }))
+// 채팅: 화면에 흘릴 새 것(chats), 응원단 폰은 최근 6개(chat_recent)
+let chatId = 0
+const log = []
+const chats = (list) => { const out = list.map(([team, name, body]) => ({ id: ++chatId, team, name, body })); log.push(...out); return { chats: out, chat_recent: log.slice(-6) } }
 
 // points: { r1: [score, place, pts], ... } 팀별
 const P = {
   r1: { 1: [812, 2, 2], 2: [727, 1, 3], 3: [1550, 3, 1] },
   r2: { 1: [148, 1, 3], 2: [128, 2, 2], 3: [111, 3, 1] },
   r3: { 1: [5, 3, 1], 2: [7, 2, 2], 3: [8, 1, 3] },
-  fin: { 1: [20, 1, 6], 2: [310, 2, 4], 3: [1050, 3, 2] },
+  fin: { 1: [1790200, 1, 6], 2: [1293000, 2, 4], 3: [695900, 3, 2] },   // 브레인 랩: 랩 × 100000 - 반응 합
 }
+let BAN = {}   // 🍌 맞은 바나나 수(팀별)
 function teams(done, extra = {}) {
   return [1, 2, 3].map((t) => {
     const points = {}
@@ -19,7 +24,7 @@ function teams(done, extra = {}) {
     return {
       team: t, name: RACERS[t][0], avatar: RACERS[t][1], color: extra.colors?.[t] ?? null,
       fans: FANS.filter((f) => f[1] === t).length,
-      total: Object.values(points).reduce((a, p) => a + p.pts, 0), points,
+      total: Object.values(points).reduce((a, p) => a + p.pts, 0) - (BAN[t] ?? 0), bananas: BAN[t] ?? 0, points,
       runs: extra.runs?.[t] ?? [], fan_taps: extra.fan?.[t]?.[0] ?? null, fan_active: extra.fan?.[t]?.[1] ?? null,
     }
   })
@@ -32,24 +37,25 @@ const me = (taps = 0) => ({
 
 export function buildSteps() {
   const S = []
-  const base = { attempt: 0, zones: [], ranks: [], cook_order: [], fan_names: null, cheers: [], lights_at: null, go_at: null, end_at: null }
-  const push = (chapter, title, host, player, dur, view, mes = me()) => S.push({ chapter, title, host, player, dur, view: { ...base, ...view }, mes })
+  const base = { chat_on: true, chats: [], chat_recent: [], attempt: 0, zones: [], ranks: [], cook_order: [], fan_names: null, cheers: [], lights_at: null, go_at: null, end_at: null }
+  const push = (chapter, title, host, player, dur, view, mes = me()) => S.push({ chapter, title, host, player, dur, view: { ...base, chat_recent: log.slice(-6), ...view }, mes })
 
   // ── 입장 ──
-  push('입장', '스타팅 그리드', '드라이버 3명은 인증번호로, 응원단은 빔 QR 로 들어와요.',
-    '드라이버: 인증번호 → 이름 → 헬멧(아바타). 응원단: 이름 → 응원할 팀.', 6000,
-    { phase: 'lobby', stage: null, teams: teams([]), fan_names: FANS.map(([name, team]) => ({ name, team })) })
+  push('입장', '스타팅 그리드', '단톡방에 링크를 올려요. 드라이버 3명은 인증번호로, 응원단은 링크로 바로 들어와요.',
+    '드라이버: 인증번호 → 이름 → 헬멧(아바타). 응원단: 이름 → 응원할 팀 → 💬 채팅은 모두의 폰에 흘러가요.', 6000,
+    { phase: 'lobby', stage: null, teams: teams([]), fan_names: FANS.map(([name, team]) => ({ name, team })),
+      ...chats([[2, '민지', '바다 가즈아!!'], [1, '서연', '1팀 우승 각 ㅋㅋ'], [3, '지호', '별님 믿는다']]) })
 
   // ── R1 스타트 신호 ──
   push('R1 스타트 신호', 'ROUND 1 · 스타트 신호', '빨간불 5개가 하나씩 켜지고, 랜덤한 순간 한꺼번에 꺼져요.',
     '불이 다 꺼지는 순간 폰을 탭! 먼저 누르면 부정출발.', 5000, { phase: 'intro', stage: 'r1', teams: teams([]) })
-  push('R1 스타트 신호', '출발 1 · 빨간불…', '빔과 폰에 똑같이 불이 켜져요. 숨죽이는 순간!',
+  push('R1 스타트 신호', '출발 1 · 빨간불…', '드라이버 폰과 응원단 폰에 똑같이 불이 켜져요. 숨죽이는 순간!',
     '반응 시간은 폰이 직접 재서 통신 속도와 상관없이 공정해요.', 8500,
     { phase: 'play', stage: 'r1', attempt: 1, lights_at: 1200, go_at: 6600, end_at: 9600, teams: teams([]) })
   push('R1 스타트 신호', '출발 1 · 기록 공개', '3명의 반응 시간이 바로 떠요. 제일 빠른 기록은 보라색!',
     '3번 출발해서 합이 짧은 순서로 순위가 정해져요.', 5000,
     { phase: 'play', stage: 'r1', attempt: 1, lights_at: -8000, go_at: -2500, end_at: 500,
-      teams: teams([], { runs: { 1: [run(1, 268)], 2: [run(1, 231)], 3: [run(1, 0, true)] } }), cheers: cheers([[2, '🔥'], [3, '😂'], [1, '👏']]) })
+      teams: teams([], { runs: { 1: [run(1, 268)], 2: [run(1, 231)], 3: [run(1, 0, true)] } }), cheers: cheers([[2, '🔥'], [3, '😂'], [1, '👏']]), ...chats([[3, '유나', '부정출발 ㅋㅋㅋㅋㅋ'], [2, '도윤', '0.231 실화냐']]) })
   push('R1 스타트 신호', 'ROUND 1 결과', '아래 순위부터 한 줄씩 공개되고, 포인트가 왼쪽 타이밍 타워에 더해져요.',
     '1등 3점 · 2등 2점 · 3등 1점.', 6000, { phase: 'result', stage: 'r1', attempt: 3, teams: teams(['r1']) })
 
@@ -62,10 +68,19 @@ export function buildSteps() {
     '응원단도 우리 팀 차를 밀어 주려고 연타 중!', 3500,
     { phase: 'play', stage: 'r2', attempt: 1, go_at: -3000, end_at: 7000, teams: teams(['r1'], { runs: { 1: [run(1, 41)], 2: [run(1, 44)], 3: [run(1, 33)] }, fan: { 1: [26, 2], 2: [36, 3], 3: [20, 2] } }) }, me(26))
   push('R2 풀악셀', '막판 스퍼트', '1팀이 응원단 힘으로 치고 나가요!', '', 3500,
-    { phase: 'play', stage: 'r2', attempt: 1, go_at: -7000, end_at: 3000, teams: teams(['r1'], { runs: { 1: [run(1, 92)], 2: [run(1, 85)], 3: [run(1, 70)] }, fan: { 1: [58, 2], 2: [78, 3], 3: [44, 2] } }) }, me(58))
+    { phase: 'play', stage: 'r2', attempt: 1, go_at: -7000, end_at: 3000, teams: teams(['r1'], { runs: { 1: [run(1, 92)], 2: [run(1, 85)], 3: [run(1, 70)] }, fan: { 1: [58, 2], 2: [78, 3], 3: [44, 2] } }), ...chats([[1, '하윤', '손가락 불난다🔥'], [2, '민지', '더 빨리!!!']]) }, me(58))
   push('R2 풀악셀', 'FINISH', '10초 끝! 거리 = 대표 연타 + 응원단 슬립스트림.', '', 4500,
     { phase: 'play', stage: 'r2', attempt: 1, go_at: -11000, end_at: -1000, teams: teams(['r1'], { runs: { 1: [run(1, 128)], 2: [run(1, 110)], 3: [run(1, 96)] }, fan: { 1: [80, 2], 2: [108, 3], 3: [60, 2] } }) }, me(70))
-  push('R2 풀악셀', 'ROUND 2 결과', '1팀 1위! 종합은 1팀·2팀 동점.', '', 5500, { phase: 'result', stage: 'r2', attempt: 1, teams: teams(['r1', 'r2']) })
+  push('R2 풀악셀', 'ROUND 2 결과', '1팀 1위! 연타왕·응원 MVP 이름도 불러 줘요.', '', 6000,
+    { phase: 'result', stage: 'r2', attempt: 1, teams: teams(['r1', 'r2']), mvp: { name: '민지', team: 2, n: 41 } })
+  push('R2 풀악셀', '🍌 꼴찌 역전 찬스', '라운드가 끝나면 꼴찌 팀은 1등에게 바나나를 한 번 던질 수 있어요(-1점). 우리 팀 누구든 버튼 하나!',
+    '꼴찌 3팀 폰에 [🍌 바나나 던지기!] 버튼이 떠요. 다른 팀은 \'만지작…\' 을 보며 조마조마.', 5000,
+    { phase: 'result', stage: 'r2', attempt: 1, teams: teams(['r1', 'r2']), mvp: { name: '민지', team: 2, n: 41 }, banana_from: 3, banana_to: 1,
+      ...chats([[3, '지호', '던져!! 던져!!'], [1, '서연', '안돼ㅠㅠㅠ']]) })
+  BAN = { 1: 1 }
+  push('R2 풀악셀', '🍌 미끄덩!', '바나나가 날아가면 모든 폰에 1팀 차가 빙글빙글 + 띠로리~ 1팀 -1점.', '', 5000,
+    { phase: 'result', stage: 'r2', attempt: 1, teams: teams(['r1', 'r2']), mvp: { name: '민지', team: 2, n: 41 }, banana: { from: 3, to: 1, name: '지호', at: 'b1' },
+      ...chats([[3, '유나', 'ㅋㅋㅋㅋㅋㅋ 미끄덩']]) })
 
   // ── R3 눈치 존 ──
   push('R3 눈치 존', 'ROUND 3 · 눈치 존', '4칸마다 점수가 달라요(🏆5 🔥3 ⚡2 🛞1). 다른 대표와 같은 칸이면 충돌, 0점!',
@@ -76,23 +91,27 @@ export function buildSteps() {
     { phase: 'play', stage: 'r3', attempt: 1, zones: z, go_at: -3000, end_at: 9000, teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 0)], 2: [run(1, 0)], 3: [run(1, 1)] } }),
       cheers: cheers([[1, '😂'], [2, '🔥'], [3, '💪'], [1, '🚀']]) })
   push('R3 눈치 존', 'LAP 1 · 💥 CRASH!', '1팀·2팀이 둘 다 🏆5점 칸에 → 충돌로 0점. 3팀은 🔥3점 획득!', '', 6000,
-    { phase: 'play', stage: 'r3', attempt: 1, zones: z, go_at: -13000, end_at: -1000, teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 0)], 2: [run(1, 0)], 3: [run(1, 1)] } }) })
+    { phase: 'play', stage: 'r3', attempt: 1, zones: z, go_at: -13000, end_at: -1000, teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 0)], 2: [run(1, 0)], 3: [run(1, 1)] } }),
+      ...chats([[3, '지호', '눈치 백단 ㅋㅋ'], [1, '서연', '아 거길 왜 가ㅠㅠ'], [2, '준서', '충돌 미쳤다']]) })
   push('R3 눈치 존', 'ROUND 3 결과', '3랩 합계로 순위. 눈치 싸움에 강한 3팀이 1위!', '', 5500, { phase: 'result', stage: 'r3', attempt: 3, teams: teams(['r1', 'r2', 'r3']) })
 
-  // ── 결승 피트스톱 ──
-  push('결승 피트스톱', 'FINAL · 피트스톱 (포인트 2배)', '정확히 10.00초에 STOP! 시계는 3초 뒤에 사라져요.',
-    '2팀이 1점 앞선 상황. 결승 2배로 뒤집힐 수 있어요!', 5500, { phase: 'intro', stage: 'fin', teams: teams(['r1', 'r2', 'r3']) })
-  push('결승 피트스톱', '시계가 사라진다…', '빔도 폰도 3초 뒤 ??.?? 로 바뀌고 심장 소리가 쿵쿵.', '마음속으로 10초를 세요!', 9500,
-    { phase: 'play', stage: 'fin', attempt: 1, go_at: 2500, end_at: 22500, teams: teams(['r1', 'r2', 'r3']) })
-  push('결승 피트스톱', '모두 STOP!', '누가 10초에 가장 가까울까요? 기록은 결과에서 공개.', '', 4000,
-    { phase: 'play', stage: 'fin', attempt: 1, go_at: -12000, end_at: 8000, teams: teams(['r1', 'r2', 'r3'], { runs: { 1: [run(1, null)], 2: [run(1, null)], 3: [run(1, null)] } }) })
-  push('결승 피트스톱', 'FINAL 결과 · 역전!', '드럼 소리와 함께 3위부터 공개. 1팀 9.98초! 포인트 2배로 역전 우승.', '', 10000,
-    { phase: 'result', stage: 'fin', attempt: 1, teams: teams(['r1', 'r2', 'r3', 'fin'], { runs: { 1: [run(1, 9980)], 2: [run(1, 10310)], 3: [run(1, 11050)] } }) })
+  // ── 결승 브레인 랩 ──
+  push('결승 브레인 랩', 'FINAL · 브레인 랩 (포인트 2배)', '청기백기처럼 지시대로 색을 눌러요. "누르지 마"·글자 색 함정에 낚이면 리타이어, 갈수록 빨라져요.',
+    '2팀이 2점 앞선 상황. 결승 2배로 뒤집힐 수 있어요!', 6000, { phase: 'intro', stage: 'fin', teams: teams(['r1', 'r2', 'r3']) })
+  push('결승 브레인 랩', '지시가 번쩍!', '모든 폰에 같은 지시가 같은 순간 떠요. 드라이버는 4색 버튼으로, 응원단은 실시간 생존 중계로.',
+    '"빨강 눌러!", "✋ 초록만 누르지 마!", 파랑색으로 쓴 \'노랑\'… 헷갈리게!', 11000,
+    { phase: 'play', stage: 'fin', attempt: 1, seed: 20261211, go_at: 2500, end_at: 50000, teams: teams(['r1', 'r2', 'r3']), ...chats([[2, '민지', '침착해 바다!!'], [1, '하윤', '눈 크게 떠!']]) })
+  push('결승 브레인 랩', '💥 리타이어 속출', '틀리면 차가 빙글 돌며 띠로리~ 3팀 7랩, 2팀 13랩에서 리타이어! 1팀만 살아남았어요.', '', 6000,
+    { phase: 'play', stage: 'fin', attempt: 1, seed: 20261211, go_at: -36000, end_at: 14000,
+      teams: teams(['r1', 'r2', 'r3'], { runs: { 2: [run(1, 13, false, 7000)], 3: [run(1, 7, false, 4100)] } }), ...chats([[3, '유나', '글자 색 함정 ㅋㅋㅋ'], [2, '준서', '아깝다ㅠㅠ']]) })
+  push('결승 브레인 랩', 'FINAL 결과 · 역전!', '드럼 소리와 함께 3위부터 공개. 1팀 18랩 통과! 바나나 맞고도 포인트 2배로 역전 우승.', '', 10000,
+    { phase: 'result', stage: 'fin', attempt: 1, teams: teams(['r1', 'r2', 'r3', 'fin'], { runs: { 1: [run(1, 18, false, 9800)], 2: [run(1, 13, false, 7000)], 3: [run(1, 7, false, 4100)] } }),
+      ...chats([[1, '하윤', '바나나 맞고 우승 실화냐']]) })
 
   // ── 시상 · 혜택 ──
   const ranks = [1, 2, 3]
   const all = ['r1', 'r2', 'r3', 'fin']
-  push('시상 · 혜택', '🏆 CHAMPION', '3위 → 2위 → 챔피언. 우승은 꽃가루와 팡파르!', '', 12500, { phase: 'podium', stage: 'fin', ranks, teams: teams(all) })
+  push('시상 · 혜택', '🏆 CHAMPION', '3위 → 2위 → 챔피언. 우승은 꽃가루와 팡파르!', '', 12500, { phase: 'podium', stage: 'fin', ranks, teams: teams(all), ...chats([[1, '서연', '하늘 최고!!!'], [3, '유나', '다들 수고했어요👏']]) })
   push('시상 · 혜택', '1등이 드레스 코드 색 선택', '1등부터 폰에서 색을 고르고, 고른 색은 다음 사람 폰에서 사라져요.', '1등: 레드 선택!', 5000,
     { phase: 'pick', stage: 'fin', ranks, teams: teams(all, { colors: { 1: 'red' } }) })
   push('시상 · 혜택', '요리 대결 순서 확정', '2등 그린, 3등은 남은 옐로 + 설거지 미션. 1등은 요리 대결 순서를 정해요.', '순서: 2팀 → 3팀 → 1팀', 6000,

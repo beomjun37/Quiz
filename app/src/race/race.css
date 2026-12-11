@@ -591,3 +591,244 @@
 .gp-zmap.big .gp-zone { padding: 12px 18px !important; }
 .gp-dm-flow { grid-template-columns: repeat(6, 1fr); }
 @media (max-width: 900px) { .gp-dm-flow { grid-template-columns: 1fr; } }
+
+/* ---------- 응원 채팅 ---------- */
+.gp-danmaku { position: fixed; inset: 64px 0 0 0; pointer-events: none; overflow: hidden; z-index: 14; }
+.gp-danmaku span { position: absolute; left: 100%; white-space: nowrap; display: inline-flex; gap: 10px; align-items: center; padding: 6px 16px 6px 6px; border-radius: 999px; background: rgb(0 0 0 / 0.62); border: 2px solid var(--tc); font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 4px #000; animation-name: danmaku; animation-timing-function: linear; animation-fill-mode: both; }
+.gp-danmaku b { background: var(--tc); color: #000; padding: 2px 12px; border-radius: 999px; font-size: 20px; text-shadow: none; }
+@keyframes danmaku { from { transform: translateX(0); } to { transform: translateX(calc(-100vw - 100%)); } }
+.gp-chat { display: grid; gap: 10px; }
+.gp-chat > b small { font-size: 13px; color: #aaa; font-weight: 600; margin-left: 6px; }
+.gp-chat-feed { display: grid; gap: 4px; max-height: 168px; overflow: hidden; align-content: end; }
+.gp-chat-feed p { margin: 0; font-size: 15px; line-height: 1.4; animation: rise 0.3s var(--ease) both; overflow-wrap: anywhere; }
+.gp-chat-feed p b { margin-right: 6px; }
+.gp-chat-empty { color: #777; }
+.gp-chat-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.gp-chat-quick button { padding: 7px 12px; border-radius: 999px; background: var(--gp-panel2); border: 1px solid var(--gp-line); font-size: 15px; font-weight: 700; }
+.gp-chat-quick button:active { background: var(--gp-red); }
+.gp-chat-input { display: flex; gap: 8px; }
+.gp-chat-input input { flex: 1; min-width: 0; font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--gp-line); background: #0b0b0f; color: var(--fg); }
+.gp-chat-input input:focus { outline: none; border-color: var(--gp-red); }
+.gp-chat-input button { padding: 0 16px; border-radius: 12px; background: var(--gp-red); color: #fff; font-weight: 800; font-size: 16px; }
+.gp-admin .rc-ghost.on { border-color: #33ff88; color: #33ff88; }
+
+/* =====================================================================
+   📱 폰 중계(빔 없이 각자 폰으로 본다) — .gp-mob 안의 빔 보드를 폰 크기로
+   ===================================================================== */
+.gp-mob { position: relative; border-radius: 16px; background: radial-gradient(ellipse at 50% -20%, #2a0a0a, transparent 60%), #0b0b0f; border: 1px solid var(--gp-line); padding: 14px 12px; overflow: hidden; animation: stageIn 0.45s var(--ease) both; }
+.gp-mob .gp-bigcount { font-size: 120px; }
+/* 소개 */
+.gp-mob .gp-intro { gap: 4px; }
+.gp-mob .gp-intro-no { font-size: 50px; -webkit-text-stroke-width: 1.5px; }
+.gp-mob .gp-intro-en { font-size: 13px; letter-spacing: 0.25em; }
+.gp-mob .gp-intro h1 { font-size: 34px; gap: 8px; }
+.gp-mob .gp-intro-rule { font-size: 18px; max-width: none; }
+.gp-mob .gp-intro-how { font-size: 14px; }
+.gp-mob .gp-intro-cars { gap: 6px; margin-top: 10px; }
+/* R1 */
+.gp-mob .gp-r1b { gap: 10px; }
+.gp-mob .gp-r1b .gp-lights { gap: 5px; padding: 8px; } .gp-mob .gp-r1b .gp-pod { padding: 5px; gap: 5px; } .gp-mob .gp-r1b .gp-pod i { width: min(10vw, 48px); }
+.gp-mob .gp-r1b-msg { font-size: 22px; }
+.gp-mob .gp-r1b-cards { grid-template-columns: 1fr; gap: 6px; }
+.gp-mob .gp-r1card { grid-template-columns: 110px 1fr; align-items: center; padding: 8px 10px; border-top: 0; border-left: 4px solid var(--tc); }
+.gp-mob .gp-r1card-head span { font-size: 20px; } .gp-mob .gp-r1card-head b { font-size: 15px; } .gp-mob .gp-r1card-head small { display: none; }
+.gp-mob .gp-try { padding: 3px 2px; } .gp-mob .gp-try b { font-size: 15px; } .gp-mob .gp-try small { font-size: 10px; } .gp-mob .gp-try.foul b { font-size: 13px; }
+/* R3 */
+.gp-mob .gp-r3b { grid-template-columns: 1fr; gap: 10px; }
+.gp-mob .gp-zmap.big { min-height: 0; height: auto; aspect-ratio: 1.2; }
+.gp-mob .gp-zmap.big .gp-zval i { font-size: 20px; } .gp-mob .gp-zmap.big .gp-zval b { font-size: 36px; } .gp-mob .gp-zmap.big .gp-zval small { font-size: 12px; }
+.gp-mob .gp-zmap.big .gp-zone { padding: 8px 10px !important; }
+.gp-mob .gp-zmap.big .rc-zava span { width: 44px; height: 44px; font-size: 26px; border-width: 3px; }
+.gp-mob .gp-zmap.big .rc-zava small { font-size: 12px; }
+.gp-mob .gp-zmap.big .rc-zstart { font-size: 12px; }
+.gp-mob .gp-boom { font-size: 12px; }
+.gp-mob .gp-r3b-side { grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.gp-mob .gp-r3b-side .gp-clock { font-size: 34px; min-width: 0; } .gp-mob .gp-r3b-side p { font-size: 16px; }
+.gp-mob .gp-r3b-row { grid-column: 1 / -1; padding: 6px 10px; } .gp-mob .gp-r3b-row span { font-size: 20px; } .gp-mob .gp-r3b-row b { font-size: 15px; } .gp-mob .gp-r3b-row em { font-size: 20px; } .gp-mob .gp-r3b-row em i { font-size: 14px; }
+/* 피트스톱 */
+.gp-mob .gp-pitb { gap: 6px; padding: 10px 0; }
+.gp-mob .gp-pitb-label { font-size: 14px; } .gp-mob .gp-pitb-watch { font-size: 84px; } .gp-mob .gp-pitb-msg { font-size: 16px; text-align: center; }
+.gp-mob .gp-pitb-drivers { flex-wrap: wrap; justify-content: center; gap: 6px; } .gp-mob .gp-pitb-d { font-size: 14px; padding: 6px 10px; }
+/* 결과 */
+.gp-mob .gp-result { gap: 10px; }
+.gp-mob .gp-result h1 { font-size: 22px; }
+.gp-mob .gp-result-rows { gap: 6px; }
+.gp-mob .gp-result-row { grid-template-columns: 38px 64px 1fr auto 40px; gap: 6px; padding: 8px 10px; border-left-width: 4px; }
+.gp-mob .gp-rpos { font-size: 22px; } .gp-mob .gp-rname b { font-size: 16px; } .gp-mob .gp-rname small { font-size: 12px; }
+.gp-mob .gp-rrec { font-size: 15px; display: grid; justify-items: end; } .gp-mob .gp-rrec small { font-size: 11px; }
+.gp-mob .gp-rpts { font-size: 22px; }
+.gp-mob .gp-result-next { font-size: 14px; }
+/* 시상대 */
+.gp-mob .gp-podium-wrap { gap: 12px; padding: 6px 0; }
+.gp-mob .gp-podium-title { font-size: 28px; }
+.gp-mob .rc-podium { gap: 6px; }
+.gp-mob .rc-pod b { font-size: 17px; } .gp-mob .rc-pod span { font-size: 14px; } .gp-mob .rc-pod small { font-size: 12px; }
+.gp-mob .rc-pod-ava.q { width: 56px; height: 56px; font-size: 28px; }
+.gp-mob .rc-pod-base { font-size: 20px; margin-top: 6px; }
+.gp-mob .rc-pod.p1 .rc-pod-base { height: 110px; } .gp-mob .rc-pod.p2 .rc-pod-base { height: 80px; } .gp-mob .rc-pod.p3 .rc-pod-base { height: 60px; }
+.gp-mob .rc-pod.p1.in b { font-size: 22px; }
+.gp-mob .gp-champagne { font-size: 48px; right: 4%; top: 2%; }
+/* 혜택 */
+.gp-mob .rc-benefit-wrap { gap: 10px; }
+.gp-mob .rc-title { font-size: 26px; }
+.gp-mob .rc-bcards { grid-template-columns: 1fr; gap: 8px; }
+.gp-mob .rc-bcard { padding: 12px 14px; gap: 6px; border-width: 2px; border-radius: 14px; }
+.gp-mob .rc-brank { font-size: 24px; } .gp-mob .rc-bhead b { font-size: 18px; } .gp-mob .rc-bname { font-size: 14px; }
+.gp-mob .rc-pod-ava.sm { width: 34px; height: 34px; font-size: 20px; }
+.gp-mob .rc-bcard ul { font-size: 15px; gap: 2px; }
+.gp-mob .rc-dress { font-size: 18px; padding: 8px; }
+.gp-mob .rc-cook { flex-wrap: wrap; font-size: 16px; gap: 8px; padding: 10px; }
+.gp-mob .rc-cook small { width: 26px; height: 26px; font-size: 14px; }
+.gp-mob .rc-cook.wait { font-size: 14px; }
+/* 폰 탄막·이모지 */
+.gp-danmaku.m { position: fixed; inset: 0; z-index: 14; }
+.gp-danmaku.m span { font-size: 16px; padding: 3px 10px 3px 3px; gap: 6px; border-width: 1.5px; }
+.gp-danmaku.m b { font-size: 12px; padding: 1px 8px; }
+/* 풀악셀 미니 레이스 */
+.gp-strip { display: grid; gap: 4px; }
+.gp-strip > div { display: grid; grid-template-columns: 34px 1fr 50px; gap: 6px; align-items: center; font-size: 13px; }
+.gp-strip b { color: var(--tc); font-style: italic; }
+.gp-strip span { position: relative; height: 28px; border-radius: 6px; background: repeating-linear-gradient(90deg, #1b1b20 0 20px, #222229 20px 22px); border-right: 6px solid; border-image: repeating-linear-gradient(#fff 0 4px, #111 4px 8px) 6; }
+.gp-strip i { position: absolute; top: 0; width: 28px; height: 28px; border-radius: 50%; background: #0d0d12; border: 2px solid var(--tc); display: grid; place-items: center; font-style: normal; font-size: 16px; transition: left 0.6s linear; }
+.gp-strip em { font-style: normal; font-weight: 900; text-align: right; }
+.gp-strip > div.me span { box-shadow: 0 0 0 1px var(--tc); }
+.gp-gauge.sm { height: 118px; }
+.gp-gauge.sm .gp-gauge-arc { width: 190px; height: 95px; top: 8px; -webkit-mask: radial-gradient(circle at 50% 100%, transparent 0 66px, #000 67px); mask: radial-gradient(circle at 50% 100%, transparent 0 66px, #000 67px); }
+.gp-gauge.sm .gp-needle { top: 101px; width: 84px; }
+.gp-gauge.sm b { font-size: 44px; }
+/* R1 다른 드라이버 기록 */
+.gp-rivals { flex: 1; display: grid; gap: 6px; align-content: start; }
+.gp-rivals > div { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; background: var(--gp-panel); border-left: 4px solid var(--tc); border-radius: 8px; }
+.gp-rivals > div.me { background: color-mix(in srgb, var(--tc) 18%, var(--gp-panel)); }
+.gp-rivals span { font-size: 22px; } .gp-rivals b { color: var(--tc); font-style: italic; } .gp-rivals em { font-style: normal; font-weight: 900; font-size: 22px; }
+.gp-share { display: grid; gap: 8px; margin-bottom: 10px; }
+.gp-share > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.gp-share code { grid-column: 1; font-size: 13px; color: #aaa; word-break: break-all; }
+.gp-share button { grid-row: 1 / span 2; grid-column: 2; }
+/* 폰 세로 배치에서 줄어들지 않게 */
+.gp-phone > * { flex-shrink: 0; }
+.gp-phone.gp-full > .gp-r1, .gp-phone.gp-full > .gp-r2, .gp-phone.gp-full > .gp-r3, .gp-phone.gp-full > .gp-pit { flex: 1 0 auto; }
+.gp-chat { grid-template-columns: minmax(0, 1fr); }
+.gp-chat-input input { width: 100%; }
+.gp-chat-input button { flex: none; }
+/* 데모: 폰 두 대가 주인공, 노트북 중계는 옆에 작게 */
+.rc-dm-stage { grid-template-columns: 250px 250px minmax(0, 1fr); }
+.rc-dm-stage .dm-f { order: 1; } .rc-dm-stage .dm-r { order: 2; } .rc-dm-stage .dm-tv { order: 3; opacity: 0.85; }
+@media (max-width: 900px) { .rc-dm-stage { grid-template-columns: 1fr; } }
+
+/* =====================================================================
+   🧠 결승 브레인 랩 · 🍌 바나나 · 웃긴 실패 연출 · 이름 호명
+   ===================================================================== */
+.gp-car.spin { animation: carSpin 1.4s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes carSpin { 0% { transform: rotate(0) translateX(0); } 60% { transform: rotate(900deg) translateX(10px); } 80% { transform: rotate(1060deg) translateX(-4px); } 100% { transform: rotate(1080deg); } }
+
+/* 지시 카드 */
+.gp-cmd { display: grid; justify-items: center; gap: 4px; padding: 18px 10px; border-radius: 18px; background: #0b0b0f; border: 2px solid var(--gp-line); animation: cmdIn 0.18s ease-out both; text-align: center; }
+.gp-cmd b { font-size: 64px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 4px 0 #000; }
+.gp-cmd small { font-size: 22px; font-weight: 800; color: #fff; }
+.gp-cmd.k-dont { border-color: var(--gp-red); background: radial-gradient(circle, rgb(225 6 0 / 0.18), #0b0b0f 70%); }
+.gp-cmd.k-dont small { color: #ff8a8a; }
+.gp-cmd.k-ink, .gp-cmd.k-word { border-color: #a855f7; }
+.gp-cmd.idle b { color: #555; }
+.gp-cmd.big { padding: 26px 20px; } .gp-cmd.big b { font-size: 130px; } .gp-cmd.big small { font-size: 40px; }
+@keyframes cmdIn { from { transform: scale(1.25); opacity: 0; } }
+.gp-cmdbar { height: 8px; border-radius: 4px; background: #222; overflow: hidden; }
+.gp-cmdbar i { display: block; height: 100%; background: var(--gp-yel); animation: cmdBar linear forwards; transform-origin: left; }
+@keyframes cmdBar { from { transform: scaleX(1); } to { transform: scaleX(0); background: var(--gp-red); } }
+
+/* 드라이버 폰: 색 버튼 4개 */
+.gp-brain { flex: 1; display: flex; flex-direction: column; gap: 10px; position: relative; user-select: none; -webkit-user-select: none; }
+.gp-cbtns { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; min-height: 260px; touch-action: manipulation; }
+.gp-cbtns button { border-radius: 22px; background: var(--cc); color: #000; font-size: 30px; font-weight: 900; box-shadow: 0 8px 0 color-mix(in srgb, var(--cc) 50%, #000); transition: transform 0.05s, box-shadow 0.05s; }
+.gp-cbtns button:active { transform: translateY(6px); box-shadow: 0 2px 0 color-mix(in srgb, var(--cc) 50%, #000); }
+.gp-pressflash { position: fixed; inset: 0; pointer-events: none; animation: pressFlash 0.35s ease-out forwards; z-index: 5; }
+.gp-pressflash.ok { background: rgb(51 255 136 / 0.25); } .gp-pressflash.bad { background: rgb(225 6 0 / 0.5); }
+@keyframes pressFlash { to { opacity: 0; } }
+.gp-brain.over { align-items: stretch; }
+.gp-brain-res { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.gp-brain-res b { font-size: 44px; font-weight: 900; font-style: italic; } .gp-brain.dead .gp-brain-res b { color: #ff6b6b; } .gp-brain.win .gp-brain-res b { color: #33ff88; }
+.gp-brain-res em { font-style: normal; font-size: 30px; font-weight: 900; color: var(--gp-yel); } .gp-brain-res small { color: #ccc; font-size: 16px; }
+
+/* 관전 보드 */
+.gp-brainb { flex: 1; display: grid; align-content: center; gap: 14px; position: relative; }
+.gp-brainb-top { display: flex; align-items: baseline; gap: 16px; } .gp-brainb-top span:last-child { font-size: 22px; font-weight: 800; color: #ddd; }
+.gp-brainb-drivers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.gp-bd { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; border-radius: 12px; background: var(--gp-panel); border-top: 4px solid var(--tc); }
+.gp-bd b { color: var(--tc); font-style: italic; font-size: 20px; } .gp-bd em { font-style: normal; font-weight: 800; font-size: 16px; }
+.gp-bd.alive em { color: #33ff88; } .gp-bd.dead { opacity: 0.75; } .gp-bd.dead em { color: #ff6b6b; animation: land 0.4s var(--ease) both; } .gp-bd.win em { color: var(--gp-yel); }
+.gp-mob .gp-brainb { gap: 10px; } .gp-mob .gp-brainb-top .gp-clock { font-size: 32px; min-width: 0; } .gp-mob .gp-brainb-top span:last-child { font-size: 15px; }
+.gp-mob .gp-cmd b { font-size: 52px; } .gp-mob .gp-cmd small { font-size: 18px; }
+.gp-mob .gp-brainb-drivers { gap: 6px; } .gp-mob .gp-bd { padding: 8px 4px; } .gp-mob .gp-bd b { font-size: 14px; } .gp-mob .gp-bd em { font-size: 12px; text-align: center; }
+
+/* 이름 호명 */
+.gp-awards { display: flex; flex-wrap: wrap; gap: 8px; }
+.gp-awards span { padding: 6px 14px; border-radius: 999px; background: rgb(255 212 0 / 0.12); border: 1px solid rgb(255 212 0 / 0.5); color: var(--gp-yel); font-weight: 800; font-size: 20px; animation: sbPop 0.6s var(--ease) both; }
+.gp-awards span:nth-child(2) { animation-delay: 0.25s; }
+.gp-mob .gp-awards span { font-size: 13px; padding: 4px 10px; }
+
+/* 🍌 바나나 */
+.gp-banana { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: rgb(255 212 0 / 0.1); border: 2px dashed rgb(255 212 0 / 0.5); }
+.gp-banana > span { font-size: 30px; } .gp-banana p { margin: 0; flex: 1; font-size: 17px; line-height: 1.4; } .gp-banana em { font-style: normal; color: #ff6b6b; font-weight: 900; }
+.gp-banana.mine { border-style: solid; border-color: var(--gp-yel); animation: blink 1.4s infinite; }
+.gp-banana.mine button { width: 100%; min-height: 64px; border-radius: 16px; background: var(--gp-yel); color: #000; font-size: 24px; font-weight: 900; box-shadow: 0 6px 0 #8a7400; }
+.gp-banana.mine button:active { transform: translateY(5px); box-shadow: 0 1px 0 #8a7400; }
+.gp-banana.wait { opacity: 0.85; }
+.gp-result .gp-banana p { font-size: 22px; }
+.gp-bflash { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; align-content: center; gap: 10px; background: radial-gradient(circle, color-mix(in srgb, var(--tc) 35%, transparent), rgb(0 0 0 / 0.8)); pointer-events: none; animation: sbIn 0.25s both; text-align: center; }
+.gp-bflash-peel { font-size: 160px; animation: peel 0.7s cubic-bezier(0.3, 1.4, 0.6, 1) both; }
+.gp-bflash.m .gp-bflash-peel { font-size: 96px; }
+@keyframes peel { from { transform: translate(-60vw, -40vh) rotate(-540deg) scale(0.4); } }
+.gp-bflash-car { animation: land 0.4s 0.6s both; }
+.gp-bflash-car .gp-car.spin { animation-delay: 0.7s; }
+.gp-bflash b { font-size: 64px; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0 30px var(--tc); animation: land 0.5s 0.9s both; } .gp-bflash.m b { font-size: 34px; }
+.gp-bflash b em { font-style: normal; color: #ff3b3b; }
+.gp-bflash small { font-size: 24px; color: #fff; opacity: 0.9; } .gp-bflash.m small { font-size: 15px; }
+
+/* =====================================================================
+   점검 보정: 작은 폰(320px)·가독성(최소 12px)·저가폰 성능
+   ===================================================================== */
+.rc-cheers { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.rc-cheers button { font-size: clamp(20px, 7vw, 28px); }
+.rc-avatars { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.rc-avatars button { font-size: clamp(24px, 8vw, 32px); }
+.gp-garage .gp-car { max-width: 100%; }
+.gp-minitower small, .gp-dpts small { font-size: 12px; }
+.gp-mob .gp-try small { font-size: 12px; } .gp-mob .gp-try b { font-size: 16px; }
+.gp-try small { font-size: 13px; }
+.gp-mob .gp-result-row { grid-template-columns: 36px 84px 1fr auto 40px; }
+.gp-mob .gp-car-num, .gp-strip .gp-car-num { display: none; }
+.gp-mob .gp-rname small, .gp-mob .gp-rrec small { font-size: 12px; }
+/* 결과 줄: filter(흑백) 대신 투명도만(그리기 비용 줄이기) */
+.gp-result-row { filter: none !important; transition: opacity 0.4s; }
+/* 바나나·카운트 등 큰 글자는 작은 폰에서 줄인다 */
+@media (max-width: 360px) {
+  .gp-phone { padding-left: 12px; padding-right: 12px; }
+  .gp-entry-hero b { font-size: 44px; }
+  .gp-cmd b { font-size: 52px; } .gp-cmd small { font-size: 18px; }
+  .gp-tapbtn { font-size: 52px; min-height: 170px; }
+  .gp-r1-msg b { font-size: 34px; } .gp-go { font-size: 54px !important; }
+  .gp-myresult b { font-size: 60px; }
+  .gp-banana.mine button { font-size: 20px; }
+  .gp-cbtns { min-height: 220px; } .gp-cbtns button { font-size: 26px; }
+  .gp-mob .gp-result-row { grid-template-columns: 32px 70px 1fr auto 36px; gap: 4px; padding: 8px; }
+}
+.gp-r2-bar i { width: 100% !important; transform-origin: left; transition: transform 0.1s linear; }
+.gp-brainb { grid-template-columns: minmax(0, 1fr); }
+.gp-brainb-drivers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gp-bd { min-width: 0; overflow: hidden; }
+.gp-mob .gp-brainb-top { flex-wrap: wrap; gap: 4px 10px; }
+.gp-mob .gp-cmd { padding: 14px 8px; }
+.gp-tapbtn { will-change: transform; }
+/* 게이지: 숫자는 바늘 아래쪽에(바늘이 숫자를 가로지르지 않게) */
+.gp-gauge.sm { height: 150px; }
+.gp-gauge.sm b { margin-top: 0; }
+.gp-gauge.sm .gp-needle { width: 70px; }
+/* 충돌 표시는 칸 아래쪽에(점수 숫자를 가리지 않게) */
+.gp-boom { top: auto; bottom: 8px; }
+/* CRASH 표시: 점수 숫자 반대쪽 아래/위 모서리 */
+.gp-zone .gp-boom { left: auto; right: auto; transform: none; }
+.gp-zone.c0 .gp-boom { right: 8px; bottom: 8px; top: auto; }
+.gp-zone.c1 .gp-boom { left: 8px; bottom: 8px; top: auto; }
+.gp-zone.c2 .gp-boom { right: 8px; top: 8px; bottom: auto; }
+.gp-zone.c3 .gp-boom { left: 8px; top: 8px; bottom: auto; }
+.gp-mob .gp-boom, .gp-phone .gp-boom { font-size: 12px; padding: 1px 6px; }
