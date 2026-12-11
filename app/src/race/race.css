@@ -981,3 +981,36 @@
 .gp-tapplus { position: absolute; left: 0; top: 0; pointer-events: none; font-style: italic; font-weight: 900; font-size: 30px; color: #fff; text-shadow: 0 2px 0 #000; opacity: 0; will-change: transform, opacity; z-index: 2; }
 .gp-combo { text-align: center; font-weight: 900; font-size: 18px; color: #aaa; min-height: 24px; transition: color 0.15s, transform 0.15s; }
 .gp-combo.on { color: #fff; } .gp-combo.hot { color: #ff8a00; transform: scale(1.08); } .gp-combo.max { color: var(--gp-yel); transform: scale(1.15); text-shadow: 0 0 12px var(--gp-yel); animation: blink 0.4s infinite; }
+
+/* ── 🎯 R3 눈치 숫자 ── */
+.gp-mind-q { margin: 4px 0 0; text-align: center; font-size: 22px; font-weight: 900; display: grid; gap: 2px; } .gp-mind-q small { font-size: 13px; color: #aaa; font-weight: 700; }
+.gp-numpick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.gp-numpick button { min-height: 86px; border-radius: 16px; background: var(--gp-panel2); border: 2px solid var(--gp-line); color: #fff; display: grid; place-items: center; align-content: center; gap: 2px; touch-action: manipulation; transition: transform 0.12s, background 0.12s; }
+.gp-numpick button b { font-size: 40px; font-weight: 900; line-height: 1; } .gp-numpick button small { font-size: 12px; color: #aaa; font-weight: 800; }
+.gp-numpick button.on { background: var(--gp-yel); border-color: var(--gp-yel); color: #000; transform: translateY(-4px) scale(1.05); box-shadow: 0 8px 20px -6px var(--gp-yel); } .gp-numpick button.on small { color: #000; }
+.gp-numpick button:disabled { opacity: 0.4; }
+.gp-mind { display: grid; gap: 14px; min-width: 0; }
+.gp-mind-top { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; } .gp-mind-top span:last-child { font-size: 24px; font-weight: 900; color: #fff; }
+.gp-mind-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.gp-mcard { min-width: 0; display: grid; justify-items: center; gap: 6px; padding: 14px 8px; border-radius: 16px; background: var(--gp-panel); border-top: 5px solid var(--tc); text-align: center; }
+.gp-mcard-head { display: flex; align-items: center; gap: 6px; } .gp-mcard-head span { font-size: 26px; } .gp-mcard-head b { color: var(--tc); font-style: italic; font-size: 20px; }
+.gp-mcard-num { font-size: 84px; font-weight: 900; line-height: 1; animation: land 0.45s var(--ease) both; }
+.gp-mcard small { font-size: 18px; font-weight: 900; color: #aaa; } .gp-mcard em { font-style: normal; font-size: 14px; color: #888; font-weight: 800; }
+.gp-mcard.wait .gp-mcard-num { animation: blink 1.2s infinite; font-size: 60px; } .gp-mcard.in .gp-mcard-num { font-size: 60px; }
+.gp-mcard.win { background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--tc) 35%, transparent), var(--gp-panel) 70%); box-shadow: 0 0 0 3px var(--gp-yel), 0 0 30px -6px var(--gp-yel); } .gp-mcard.win small { color: var(--gp-yel); } .gp-mcard.win .gp-mcard-num { color: var(--gp-yel); }
+.gp-mcard.dup .gp-mcard-num { color: #ff6b6b; text-decoration: line-through; } .gp-mcard.dup small { color: #ff6b6b; }
+.gp-mcard.lose, .gp-mcard.none { opacity: 0.75; }
+.gp-mcard-tele { font-style: normal; font-size: 13px; color: #c4b5fd; font-weight: 800; }
+.gp-mind-rule { margin: 0; text-align: center; color: #bbb; font-size: 18px; } .gp-mind-rule b { color: var(--gp-yel); }
+.gp-mind.m { gap: 8px; } .gp-mind.m .gp-mind-top .gp-clock { font-size: 30px; min-width: 0; } .gp-mind.m .gp-mind-top span:last-child { font-size: 15px; }
+.gp-mind.m .gp-mind-cards { gap: 6px; } .gp-mind.m .gp-mcard { padding: 8px 4px; gap: 3px; border-top-width: 4px; }
+.gp-mind.m .gp-mcard-head span { font-size: 16px; } .gp-mind.m .gp-mcard-head b { font-size: 13px; }
+.gp-mind.m .gp-mcard-num { font-size: 44px; } .gp-mind.m .gp-mcard.wait .gp-mcard-num, .gp-mind.m .gp-mcard.in .gp-mcard-num { font-size: 32px; }
+.gp-mind.m .gp-mcard small { font-size: 13px; } .gp-mind.m .gp-mcard em { font-size: 12px; } .gp-mind.m .gp-mcard-tele { font-size: 12px; }
+/* 🤝 텔레파시 */
+.gp-tele { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: #1a1430; border: 1px solid #6d28d9; }
+.gp-tele b { font-size: 15px; color: #ddd6fe; }
+.gp-tele div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.gp-tele button { min-height: 46px; border-radius: 10px; font-size: 22px; font-weight: 900; background: #0b0b0f; color: #fff; border: 1px solid #4c1d95; touch-action: manipulation; }
+.gp-tele button.on { background: #a78bfa; color: #000; border-color: #a78bfa; }
+.gp-tele.res { font-weight: 900; font-size: 16px; text-align: center; color: #ddd6fe; } .gp-tele.res.hit { background: #0f2a1c; border-color: #33ff88; color: #33ff88; } .gp-tele.res.miss { color: #c4b5fd; }

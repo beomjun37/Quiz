@@ -13,7 +13,7 @@ const chats = (list) => { const out = list.map(([team, name, body]) => ({ id: ++
 const P = {
   r1: { 1: [812, 2, 2], 2: [727, 1, 3], 3: [1550, 3, 1] },
   r2: { 1: [148, 1, 3], 2: [128, 2, 2], 3: [111, 3, 1] },
-  r3: { 1: [5, 3, 1], 2: [7, 2, 2], 3: [8, 1, 3] },
+  r3: { 1: [1, 3, 1], 2: [2, 2, 2], 3: [4, 1, 3] },   // 눈치 숫자: 이긴 판 숫자 합
   fin: { 1: [949928, 1, 6], 2: [929882, 2, 4], 3: [22, 3, 2] },   // 숫자야구: 1000000 - 횟수×10000 - 초 / 실패 = (S+B)×10+S
 }
 let BAN = {}   // 🍌 맞은 바나나 수(팀별)
@@ -25,7 +25,7 @@ function teams(done, extra = {}) {
       team: t, name: RACERS[t][0], avatar: RACERS[t][1], color: extra.colors?.[t] ?? null, slot: extra.slots?.[t] ?? null,
       fans: FANS.filter((f) => f[1] === t).length,
       total: Object.values(points).reduce((a, p) => a + p.pts, 0) - (BAN[t] ?? 0), bananas: BAN[t] ?? 0, points,
-      runs: extra.runs?.[t] ?? [], bb: extra.bb?.[t] ?? null, fan_taps: extra.fan?.[t]?.[0] ?? null, fan_active: extra.fan?.[t]?.[1] ?? null,
+      runs: extra.runs?.[t] ?? [], tele: extra.tele?.[t] ?? null, bb: extra.bb?.[t] ?? null, fan_taps: extra.fan?.[t]?.[0] ?? null, fan_active: extra.fan?.[t]?.[1] ?? null,
     }
   })
 }
@@ -41,7 +41,7 @@ const me = (taps = 0) => ({
 
 export function buildSteps() {
   const S = []
-  const base = { chat_on: true, chats: [], chat_recent: [], attempt: 0, zones: [], ranks: [], cook_order: [], fan_names: null, cheers: [], lights_at: null, go_at: null, end_at: null }
+  const base = { chat_on: true, chats: [], chat_recent: [], attempt: 0, ranks: [], cook_order: [], fan_names: null, cheers: [], lights_at: null, go_at: null, end_at: null }
   const push = (chapter, title, host, player, dur, view, mes = me()) => {
     const v = { ...base, chat_recent: log.slice(-6), ...view }
     if (v.stage) v.preds = PREDS[v.stage]
@@ -93,18 +93,24 @@ export function buildSteps() {
     { phase: 'result', stage: 'r2', attempt: 1, teams: teams(['r1', 'r2']), mvp: { name: '민지', team: 2, n: 41 }, banana: { from: 3, to: 1, name: '지호', at: 'b1' },
       ...chats([[3, '유나', 'ㅋㅋㅋㅋㅋㅋ 미끄덩']]) })
 
-  // ── R3 눈치 존 ──
-  push('R3 눈치 존', 'ROUND 3 · 눈치 존', '4칸마다 점수가 달라요(🏆5 🔥3 ⚡2 🛞1). 다른 대표와 같은 칸이면 충돌, 0점!',
-    '폰에서 맵을 누르거나 방향키로 아바타를 움직여요. 랩마다 점수 칸이 바뀌어요.', 5500, { phase: 'intro', stage: 'r3', teams: teams(['r1', 'r2']) })
-  const z = [5, 3, 2, 1]
-  push('R3 눈치 존', 'LAP 1 · 눈치 싸움', '대표들이 칸 사이를 왔다 갔다… 끝날 때 서 있는 칸이 점수!',
-    '모두 🏆5점을 노리면 충돌 위험!', 6000,
-    { phase: 'play', stage: 'r3', attempt: 1, zones: z, go_at: -3000, end_at: 9000, teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 0)], 2: [run(1, 0)], 3: [run(1, 1)] } }),
-      cheers: cheers([[1, '😂'], [2, '🔥'], [3, '💪'], [1, '🚀']]) })
-  push('R3 눈치 존', 'LAP 1 · 💥 CRASH!', '1팀·2팀이 둘 다 🏆5점 칸에 → 충돌로 0점. 3팀은 🔥3점 획득!', '', 6000,
-    { phase: 'play', stage: 'r3', attempt: 1, zones: z, go_at: -13000, end_at: -1000, teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 0)], 2: [run(1, 0)], 3: [run(1, 1)] } }),
-      ...chats([[3, '지호', '눈치 백단 ㅋㅋ'], [1, '서연', '아 거길 왜 가ㅠㅠ'], [2, '준서', '충돌 미쳤다']]) })
-  push('R3 눈치 존', 'ROUND 3 결과', '3랩 합계로 순위. 눈치 싸움에 강한 3팀이 1위!', '', 5500, { phase: 'result', stage: 'r3', attempt: 3, teams: teams(['r1', 'r2', 'r3']) })
+  // ── R3 눈치 숫자 ──  1판: 1팀 5 · 2팀 5 · 3팀 4 → 5끼리 겹쳐 무효, 3팀 4로 승리
+  const tele = (m) => ({ ...me(), f1: { ...me().f1, tele: m } })
+  push('R3 눈치 숫자', 'ROUND 3 · 눈치 숫자', '1~5 중 숫자 하나를 몰래 골라요. 남과 겹치면 무효! 안 겹친 숫자 중 가장 큰 숫자를 낸 사람만 그 숫자만큼 점수.',
+    '다들 5를 낼 것 같으면… 4? 아니면 다들 4를 낼까? 진짜 머리싸움!', 6000, { phase: 'intro', stage: 'r3', teams: teams(['r1', 'r2']) })
+  push('R3 눈치 숫자', '1판 · 몰래 고르기', '20초 동안 고르고, 시간 안에는 바꿀 수 있어요. 남이 뭘 골랐는지는 ✅만 보이고 숫자는 안 보여요.',
+    '응원단은 🤝 텔레파시: 우리 대표가 낼 숫자를 같이 찍어요!', 8000,
+    { phase: 'play', stage: 'r3', attempt: 1, go_at: -6000, end_at: 14000,
+      teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 5)], 2: [run(1, null)] }, tele: { 1: { n: 2, hit: null }, 2: { n: 3, hit: null }, 3: { n: 1, hit: null } } }),
+      ...chats([[2, '민지', '바다 5 낸다 무조건'], [3, '지호', '별님 눈치 백단']]) }, tele(5))
+  push('R3 눈치 숫자', '🥁 공개!', '셋 다 고르면 3초 뒤 한꺼번에 공개. 1팀·2팀이 둘 다 5 → 겹쳐서 무효! 3팀이 4로 승리 +4점.', '민지는 텔레파시 성공! 바다도 5를 냈어요.', 6500,
+    { phase: 'play', stage: 'r3', attempt: 1, go_at: -21000, end_at: -1000,
+      teams: teams(['r1', 'r2'], { runs: { 1: [run(1, 5)], 2: [run(1, 5)], 3: [run(1, 4)] }, tele: { 1: { n: 2, hit: 1 }, 2: { n: 3, hit: 2 }, 3: { n: 2, hit: 0 } } }),
+      ...chats([[3, '지호', '눈치 백단 ㅋㅋ'], [1, '서연', '아 둘 다 5ㅋㅋㅋ'], [2, '준서', '겹침 미쳤다']]) }, tele(5))
+  push('R3 눈치 숫자', 'ROUND 3 결과', '3판 합계로 순위. 4·2·1로 한 판씩 나눠 가졌지만 큰 숫자로 이긴 3팀이 1위!', '', 5500,
+    { phase: 'result', stage: 'r3', attempt: 3, teams: teams(['r1', 'r2', 'r3'], { runs: {
+      1: [run(1, 5, false, 0), run(2, 3, false, 0), run(3, 1, false, 1)],
+      2: [run(1, 5, false, 0), run(2, 2, false, 2), run(3, 5, false, 0)],
+      3: [run(1, 4, false, 4), run(2, 3, false, 0), run(3, 5, false, 0)] } }) })
 
   // ── 결승 숫자야구 ──  비밀 숫자 472
   const SECRET = '472'

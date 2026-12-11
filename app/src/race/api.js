@@ -49,8 +49,8 @@ export const ROUNDS = {
     rule: '빨간불 5개가 모두 꺼지는 순간 탭! 먼저 누르면 부정출발', how: '3번 출발해서 반응 시간 합이 짧은 순' },
   r2: { no: 'ROUND 2', name: '풀악셀', en: 'FULL THROTTLE', icon: '🔥', tries: 1,
     rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반' },
-  r3: { no: 'ROUND 3', name: '눈치 존', en: 'MIND GAME', icon: '👀', tries: 3,
-    rule: '4칸 중 점수 칸에 서세요. 다른 대표와 겹치면 충돌, 0점!', how: '3랩 동안 얻은 점수 합' },
+  r3: { no: 'ROUND 3', name: '눈치 숫자', en: 'MIND NUMBER', icon: '🎯', tries: 3,
+    rule: '1~5 중 숫자 하나를 몰래 고르세요. 남과 겹친 숫자는 무효!', how: '안 겹친 숫자 중 가장 큰 숫자를 낸 사람만 그 숫자만큼 점수 · 3판 합계' },
   fin: { no: 'FINAL', name: '숫자야구', en: 'BRAIN BASEBALL', icon: '⚾', tries: 1,
     rule: '비밀 숫자 3자리(1~9, 서로 다른 숫자)를 맞혀라! S는 숫자·자리 다 맞음, B는 숫자만 맞음', how: '적은 횟수로 맞힌 순(같으면 빨리) · 최대 10번 · 3분 · 포인트 2배' },
 }
@@ -92,6 +92,8 @@ function bumpChannel() {
   return bumpCh
 }
 // 상태를 바꾼 쪽이 쏘면 다른 화면이 바로 다시 읽는다(폴링·DB 알림이 받쳐 준다)
+/** 이 화면만 바로 다시 읽기(방송 없이). 공개 시각처럼 모두가 같은 순간에 필요할 때 */
+export function refreshLocal(delay = 600) { setTimeout(() => bumpers.forEach((f) => f()), Math.random() * delay) }
 export function bump() { if (DEMO) return; try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* noop */ } }
 
 /**
@@ -176,36 +178,3 @@ export const joined = (view) => (view?.teams ?? []).filter((t) => t.name)
 export const rankOf = (view, team) => (view?.ranks ?? []).indexOf(team) + 1
 // 종합 순위(타이밍 타워): 포인트 합 → 팀 번호
 export const standings = (view) => joined(view).slice().sort((a, b) => b.total - a.total || a.team - b.team)
-
-// ── 정답 존 모드 ─────────────────────────────────────────
-// 맵은 0~1 좌표. 가운데 원은 출발점(답 없음), 나머지는 사분면 ①②③④.
-export const ZONE_R = 0.14
-export const zoneOf = (x, y) => (Math.hypot(x - 0.5, y - 0.5) < ZONE_R ? null : (y < 0.5 ? 0 : 2) + (x < 0.5 ? 0 : 1))
-export const zoneCenter = (z) => ({ x: z % 2 ? 0.75 : 0.25, y: z < 2 ? 0.25 : 0.75 })
-
-// 아바타 위치는 DB 를 거치지 않고 Realtime 방송으로 주고받는다(빔·대표 폰만 듣는다).
-let moveCh = null
-const movers = new Set()
-function moveChannel() {
-  if (moveCh || DEMO) return moveCh
-  moveCh = supabase.channel('rc_move', { config: { broadcast: { self: false, ack: false } } })
-    .on('broadcast', { event: 'pos' }, ({ payload }) => movers.forEach((f) => f(payload)))
-    .subscribe()
-  return moveCh
-}
-export function sendMove(team, qi, x, y) {
-  try { moveChannel()?.send({ type: 'broadcast', event: 'pos', payload: { team, qi, x: +x.toFixed(3), y: +y.toFixed(3) } }) } catch { /* 칸 정보는 DB 로도 간다 */ }
-}
-/** 이번 문제(qi)에서 받은 팀별 위치 { [team]: {x, y} } */
-export function useMoves(qi, enabled = true) {
-  const [pos, setPos] = useState({})
-  const qiRef = useRef(qi); qiRef.current = qi
-  useEffect(() => { setPos({}) }, [qi])
-  useEffect(() => {
-    if (!enabled) return   // 응원단 폰은 방송을 받지 않는다(50명 × 초당 여러 번은 무겁다) → DB 의 칸 정보로 그린다
-    moveChannel()
-    const f = (p) => { if (p?.qi === qiRef.current) setPos((o) => ({ ...o, [p.team]: { x: p.x, y: p.y } })) }
-    movers.add(f); return () => movers.delete(f)
-  }, [enabled])
-  return pos
-}

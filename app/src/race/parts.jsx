@@ -69,6 +69,15 @@ export function recordText(stage, score) {
   if (stage === 'r3') return `${score}점`
   return bbRecord(score)
 }
+/** 눈치 숫자 한 판 결과: 겹친 숫자는 무효, 안 겹친 숫자 중 가장 큰 숫자를 낸 팀이 승 */
+export function mindResult(teams, attempt) {
+  const picks = {}
+  teams.forEach((t) => { const r = t.runs?.find((x) => x.a === attempt); if (r?.val != null) picks[t.team] = r.val })
+  const cnt = {}; Object.values(picks).forEach((v) => { cnt[v] = (cnt[v] ?? 0) + 1 })
+  const uniq = Object.entries(picks).filter(([, v]) => cnt[v] === 1)
+  const best = uniq.sort((a, b) => b[1] - a[1])[0]
+  return { picks, dup: (v) => cnt[v] > 1, win: best ? +best[0] : null, winVal: best ? best[1] : 0 }
+}
 /** 숫자야구 점수 풀기: 맞힘 = 1000000 - 횟수×10000 - 초 / 못 맞힘 = (S+B)×10 + S */
 export function bbRecord(score) {
   if (score >= 100000) { const x = 1000000 - score; return `${Math.floor(x / 10000)}번 만에 · ${x % 10000}초` }
@@ -87,7 +96,6 @@ export function Confetti({ n = 120 }) {
 }
 
 // 눈치 존 칸: 점수와 아이콘
-export const zoneCells = (zones) => (zones ?? []).map((v) => ({ value: v, icon: v === 5 ? '🏆' : v === 3 ? '🔥' : v === 2 ? '⚡' : '🛞' }))
 // 풀악셀 거리 = 대표 연타 + 응원단 평균 연타의 절반
 export const r2dist = (t) => (t.runs?.[0]?.val ?? 0) + Math.round((0.5 * (t.fan_taps ?? 0)) / Math.max(1, t.fan_active ?? 0))
 // 폰용 미니 레이스(풀악셀 중 3팀 거리)
@@ -103,7 +111,7 @@ export const RaceStrip = memo(function RaceStrip({ view, me }) {
 export const HOWTO = {
   r1: [['🔴', '빨간불이 하나씩 켜져요', '5개까지'], ['⚫', '한꺼번에 꺼져요', '타이밍은 랜덤'], ['👆', '그 순간 화면 탭!', '먼저 누르면 부정출발']],
   r2: [['3️⃣', '3·2·1 카운트다운', ''], ['👆', '10초 동안 미친 듯이 연타', '드라이버'], ['📣', '응원단 연타도 더해져요', '우리 팀 차가 쭉쭉']],
-  r3: [['🗺️', '4칸에 점수가 있어요', '5·3·2·1점'], ['🕹️', '맵을 누르거나 방향키로 이동', '12초'], ['💥', '혼자 선 칸만 점수!', '겹치면 둘 다 0점']],
+  r3: [['🤫', '몰래 1~5 고르기', '20초 · 바꿔도 돼요'], ['💥', '겹치면 무효', '같은 숫자끼리 꽝'], ['🏆', '안 겹친 최고 숫자 승', '그 숫자만큼 점수']],
   fin: [['🔒', '비밀 숫자 3자리', '1~9 · 서로 다른 숫자'], ['⚾', '추측하면 힌트', 'S 자리까지 맞음 · B 숫자만'], ['🏆', '적은 횟수로 맞히기', '같으면 빨리 · 2배']],
 }
 export function HowTo({ stage, m = false }) {
