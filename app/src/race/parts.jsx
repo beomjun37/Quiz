@@ -67,8 +67,15 @@ export function recordText(stage, score) {
   if (stage === 'r1') return score >= 3000 ? '기록 없음' : `${(score / 1000).toFixed(3)}초`
   if (stage === 'r2') return `${score}m`
   if (stage === 'r3') return `${score}점`
-  return score < 0 ? '기록 없음' : `${Math.ceil(score / 100000)}랩 통과`
+  return bbRecord(score)
 }
+/** 숫자야구 점수 풀기: 맞힘 = 1000000 - 횟수×10000 - 초 / 못 맞힘 = (S+B)×10 + S */
+export function bbRecord(score) {
+  if (score >= 100000) { const x = 1000000 - score; return `${Math.floor(x / 10000)}번 만에 · ${x % 10000}초` }
+  return score > 0 ? `실패 · 최고 ${bbHint(score % 10, Math.floor(score / 10) - (score % 10))}` : '실패'
+}
+/** 힌트 글자: 0S 0B 는 OUT */
+export const bbHint = (s, b) => (s === 3 ? '⚾ 홈런!' : s + b === 0 ? 'OUT' : [s && `${s}S`, b && `${b}B`].filter(Boolean).join(' '))
 
 // 폭죽
 export function Confetti({ n = 120 }) {
@@ -91,57 +98,13 @@ export const RaceStrip = memo(function RaceStrip({ view, me }) {
     <b>{TEAMS[t.team].label}</b><span><i style={{ left: `calc((100% - 28px) * ${Math.min(1, r2dist(t) / top)})` }}>{t.avatar}</i></span><em className="num">{r2dist(t)}m</em></div>)}</div>
 }, (a, b) => a.view.teams === b.view.teams && a.me === b.me)   // 연타할 때마다 다시 그리지 않게
 
-// ── 결승 브레인 랩(청기백기 서바이벌) ──
-// 모든 폰이 같은 seed 로 같은 지시 순서·시간표를 만든다. 지시는 갈수록 짧아진다.
-export const COLORS = [
-  { k: 'r', name: '빨강', hex: '#ff3b3b' }, { k: 'y', name: '노랑', hex: '#ffd400' },
-  { k: 'g', name: '초록', hex: '#22d36b' }, { k: 'b', name: '파랑', hex: '#3b82ff' },
-]
-export const BRAIN_LAPS = 25
-function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
-/**
- * kind: tap(그 색 눌러) · dont(그 색만 누르지 마, 안 눌러도 통과) · except(그 색 말고 아무거나)
- *       ink(글자의 '색깔'을 눌러) · word(글자의 '뜻'대로 눌러)
- * valid: 눌러서 통과하는 색들, needTap: 시간 안에 안 누르면 탈락
- */
-export function brainCommands(seed) {
-  const rnd = mulberry32(seed || 1), out = []
-  let t = 0
-  for (let i = 0; i < BRAIN_LAPS; i++) {
-    const win = Math.max(800, Math.round(2300 * Math.pow(0.92, i)))
-    const c = Math.floor(rnd() * 4)
-    let kind = 'tap'
-    if (i >= 2) { const r = rnd(); kind = r < 0.3 ? 'tap' : r < 0.5 ? 'dont' : r < 0.65 ? 'except' : r < 0.83 ? 'ink' : 'word' }
-    let w = c
-    if (kind === 'ink' || kind === 'word') { w = (c + 1 + Math.floor(rnd() * 3)) % 4 }   // 글자 뜻(w) ≠ 글자 색(c)
-    const all = [0, 1, 2, 3]
-    const valid = kind === 'tap' ? [c] : kind === 'dont' || kind === 'except' ? all.filter((x) => x !== c) : kind === 'ink' ? [c] : [w]
-    out.push({ i, t0: t, t1: t + win, kind, c, w, valid, needTap: kind !== 'dont' })
-    t += win + 450
-  }
-  return out
-}
-export const brainEnd = (cmds) => cmds[cmds.length - 1].t1 + 300
-
-// 지시 카드(드라이버 폰·관전 화면 공용)
-export function CmdCard({ cmd, big = false }) {
-  if (!cmd) return <div className={`gp-cmd ${big ? 'big' : ''} idle`}><b>●●●</b><small>다음 지시</small></div>
-  const C = COLORS[cmd.c], W = COLORS[cmd.w]
-  let prompt, main
-  if (cmd.kind === 'tap') { prompt = '눌러!'; main = <b style={{ color: C.hex }}>{C.name}</b> }
-  else if (cmd.kind === 'dont') { prompt = '✋ 이 색만 누르지 마!'; main = <b style={{ color: C.hex }}>{C.name}</b> }
-  else if (cmd.kind === 'except') { prompt = '말고 아무거나!'; main = <b style={{ color: C.hex }}>{C.name}</b> }
-  else if (cmd.kind === 'ink') { prompt = '글자 색깔을 눌러!'; main = <b style={{ color: C.hex }}>{W.name}</b> }
-  else { prompt = '글자 뜻대로 눌러!'; main = <b style={{ color: C.hex }}>{W.name}</b> }
-  return <div className={`gp-cmd ${big ? 'big' : ''} k-${cmd.kind}`} key={cmd.i}>{main}<small>{prompt}</small></div>
-}
 
 // 라운드 방법 그림 3단계(처음 보는 사람도 바로 이해하게)
 export const HOWTO = {
   r1: [['🔴', '빨간불이 하나씩 켜져요', '5개까지'], ['⚫', '한꺼번에 꺼져요', '타이밍은 랜덤'], ['👆', '그 순간 화면 탭!', '먼저 누르면 부정출발']],
   r2: [['3️⃣', '3·2·1 카운트다운', ''], ['👆', '10초 동안 미친 듯이 연타', '드라이버'], ['📣', '응원단 연타도 더해져요', '우리 팀 차가 쭉쭉']],
   r3: [['🗺️', '4칸에 점수가 있어요', '5·3·2·1점'], ['🕹️', '맵을 누르거나 방향키로 이동', '12초'], ['💥', '혼자 선 칸만 점수!', '겹치면 둘 다 0점']],
-  fin: [['📢', '지시가 번쩍 떠요', '"빨강 눌러!" 등'], ['🎨', '지시대로 색 버튼', '"누르지 마" 함정 주의'], ['💀', '틀리면 리타이어', '오래 버틴 순 · 2배']],
+  fin: [['🔒', '비밀 숫자 3자리', '1~9 · 서로 다른 숫자'], ['⚾', '추측하면 힌트', 'S 자리까지 맞음 · B 숫자만'], ['🏆', '적은 횟수로 맞히기', '같으면 빨리 · 2배']],
 }
 export function HowTo({ stage, m = false }) {
   const steps = HOWTO[stage]; if (!steps) return null

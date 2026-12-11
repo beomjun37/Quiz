@@ -931,3 +931,47 @@
 .gp-bslot { text-align: center; font-weight: 900; font-size: 24px; color: var(--gp-yel); }
 .gp-bmission { text-align: center; font-weight: 800; font-size: 18px; color: #9ad7ff; }
 .gp-mob .gp-bslot { font-size: 15px; } .gp-mob .gp-bmission { font-size: 13px; }
+
+/* ── ⚾ 결승 숫자야구 ── */
+.gp-bb { flex: 1; display: flex; flex-direction: column; gap: 10px; position: relative; user-select: none; -webkit-user-select: none; min-width: 0; }
+.gp-bb-rule { margin: 0; font-size: 13px; color: #bbb; text-align: center; } .gp-bb-rule b { color: var(--gp-yel); }
+.gp-bb-slots { display: flex; justify-content: center; gap: 10px; }
+.gp-bb-slots b { width: 64px; height: 76px; display: grid; place-items: center; border-radius: 14px; border: 3px dashed #444; font-size: 48px; font-weight: 900; color: #fff; background: #0b0b0f; }
+.gp-bb-slots b.on { border-style: solid; border-color: var(--gp-yel); animation: land 0.2s var(--ease) both; }
+.gp-bb-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gp-bb-keys button { min-height: 54px; border-radius: 12px; font-size: 28px; font-weight: 900; background: var(--gp-panel2); color: #fff; border: 1px solid var(--gp-line); touch-action: manipulation; }
+.gp-bb-keys button:disabled { opacity: 0.3; }
+.gp-bb-keys button.m1 { color: #666; text-decoration: line-through; } .gp-bb-keys button.m2 { color: #33ff88; border-color: #33ff88; }
+.gp-bb-keys .del { font-size: 22px; } .gp-bb-keys .go { grid-column: span 2; background: var(--gp-yel); color: #000; font-size: 22px; font-style: italic; }
+.gp-bb-memo { display: grid; gap: 4px; } .gp-bb-memo small { color: #aaa; font-size: 12px; }
+.gp-bb-memo div { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.gp-bb-memo button { min-height: 34px; border-radius: 8px; font-size: 16px; font-weight: 800; background: #0b0b0f; color: #ddd; border: 1px solid var(--gp-line); position: relative; padding: 0; }
+.gp-bb-memo button.m1 { color: #555; } .gp-bb-memo button.m1::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: #ff6b6b; font-size: 22px; }
+.gp-bb-memo button.m2 { background: #0f2a1c; color: #33ff88; border-color: #33ff88; }
+.gp-bblog, .gp-bbc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.gp-bblog li, .gp-bbc li { display: grid; grid-template-columns: 22px auto 1fr; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--gp-panel); }
+.gp-bblog li span, .gp-bbc li span { color: #888; font-size: 12px; }
+.gp-bblog code, .gp-bbc code { font-family: inherit; font-size: 20px; font-weight: 900; letter-spacing: 0.15em; color: #fff; }
+.gp-bblog b, .gp-bbc li b { justify-self: end; font-size: 18px; font-weight: 900; color: var(--gp-yel); }
+.gp-bblog li.out b, .gp-bbc li.out b { color: #888; } .gp-bblog li.hot, .gp-bbc li.hot { box-shadow: inset 0 0 0 2px #ff8a00; } .gp-bblog li.hr, .gp-bbc li.hr { background: #0f2a1c; } .gp-bblog li.hr b, .gp-bbc li.hr b { color: #33ff88; }
+.gp-bb.over .gp-brain-res { margin: 8px 0; } .gp-bb.over.win .gp-brain-res b { color: #33ff88; } .gp-bb.over.dead .gp-brain-res b { color: #ff6b6b; }
+/* 관전판 */
+.gp-bbb { flex: 1; display: grid; align-content: start; gap: 14px; min-width: 0; }
+.gp-bbb-top { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; } .gp-bbb-top span:last-child { font-size: 22px; font-weight: 800; color: #ddd; }
+.gp-bbb-secret { display: flex; justify-content: center; align-items: center; gap: 10px; }
+.gp-bbb-secret b { width: 70px; height: 84px; display: grid; place-items: center; border-radius: 14px; background: #0b0b0f; border: 3px solid #444; font-size: 54px; font-weight: 900; color: #666; }
+.gp-bbb-secret b.open { color: #000; background: var(--gp-yel); border-color: var(--gp-yel); animation: land 0.5s var(--ease) both; }
+.gp-bbb-secret small { font-size: 16px; color: #aaa; font-weight: 800; }
+.gp-bbb-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gp-bbc { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 10px; border-radius: 12px; background: rgb(255 255 255 / 0.03); border-top: 4px solid var(--tc); }
+.gp-bbc-head { display: flex; align-items: center; gap: 6px; } .gp-bbc-head .ava { font-size: 22px; } .gp-bbc-head b { color: var(--tc); font-style: italic; font-size: 20px; } .gp-bbc-head em { margin-left: auto; font-style: normal; color: #aaa; font-weight: 800; }
+.gp-bbc-done { text-align: center; font-weight: 900; font-size: 18px; color: #33ff88; animation: land 0.4s var(--ease) both; } .gp-bbc.dead .gp-bbc-done { color: #ff6b6b; }
+.gp-bbc-wait { margin: 0; text-align: center; color: #888; font-size: 14px; }
+.gp-bbb.m { gap: 10px; } .gp-bbb.m .gp-bbb-top .gp-clock { font-size: 30px; min-width: 0; } .gp-bbb.m .gp-bbb-top span:last-child { font-size: 14px; }
+.gp-bbb.m .gp-bbb-secret b { width: 46px; height: 56px; font-size: 34px; } .gp-bbb.m .gp-bbb-secret small { font-size: 13px; }
+.gp-bbb.m .gp-bbb-cols { gap: 6px; } .gp-bbb.m .gp-bbc { padding: 6px 4px; }
+.gp-bbb.m .gp-bbc-head .ava { font-size: 16px; } .gp-bbb.m .gp-bbc-head b { font-size: 13px; } .gp-bbb.m .gp-bbc-head em { font-size: 12px; }
+.gp-bbb.m .gp-bbc-head { gap: 3px; white-space: nowrap; } .gp-bbb.m .gp-bbc li { display: flex; justify-content: space-between; gap: 2px; padding: 4px 6px; white-space: nowrap; } .gp-bbb.m .gp-bbc li span { display: none; }
+.gp-bbb.m .gp-bbc li b { margin-left: auto; }
+.gp-bbb.m .gp-bbc code { font-size: 14px; letter-spacing: 0.05em; } .gp-bbb.m .gp-bbc li b { font-size: 13px; } .gp-bbb.m .gp-bbc-done { font-size: 13px; }
+@media (max-width: 360px) { .gp-bb-slots b { width: 54px; height: 64px; font-size: 40px; } .gp-bb-keys button { min-height: 48px; } }

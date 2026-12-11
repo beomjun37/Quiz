@@ -14,7 +14,7 @@ const P = {
   r1: { 1: [812, 2, 2], 2: [727, 1, 3], 3: [1550, 3, 1] },
   r2: { 1: [148, 1, 3], 2: [128, 2, 2], 3: [111, 3, 1] },
   r3: { 1: [5, 3, 1], 2: [7, 2, 2], 3: [8, 1, 3] },
-  fin: { 1: [1790200, 1, 6], 2: [1293000, 2, 4], 3: [695900, 3, 2] },   // 브레인 랩: 랩 × 100000 - 반응 합
+  fin: { 1: [949928, 1, 6], 2: [929882, 2, 4], 3: [22, 3, 2] },   // 숫자야구: 1000000 - 횟수×10000 - 초 / 실패 = (S+B)×10+S
 }
 let BAN = {}   // 🍌 맞은 바나나 수(팀별)
 function teams(done, extra = {}) {
@@ -25,7 +25,7 @@ function teams(done, extra = {}) {
       team: t, name: RACERS[t][0], avatar: RACERS[t][1], color: extra.colors?.[t] ?? null, slot: extra.slots?.[t] ?? null,
       fans: FANS.filter((f) => f[1] === t).length,
       total: Object.values(points).reduce((a, p) => a + p.pts, 0) - (BAN[t] ?? 0), bananas: BAN[t] ?? 0, points,
-      runs: extra.runs?.[t] ?? [], fan_taps: extra.fan?.[t]?.[0] ?? null, fan_active: extra.fan?.[t]?.[1] ?? null,
+      runs: extra.runs?.[t] ?? [], bb: extra.bb?.[t] ?? null, fan_taps: extra.fan?.[t]?.[0] ?? null, fan_active: extra.fan?.[t]?.[1] ?? null,
     }
   })
 }
@@ -106,17 +106,26 @@ export function buildSteps() {
       ...chats([[3, '지호', '눈치 백단 ㅋㅋ'], [1, '서연', '아 거길 왜 가ㅠㅠ'], [2, '준서', '충돌 미쳤다']]) })
   push('R3 눈치 존', 'ROUND 3 결과', '3랩 합계로 순위. 눈치 싸움에 강한 3팀이 1위!', '', 5500, { phase: 'result', stage: 'r3', attempt: 3, teams: teams(['r1', 'r2', 'r3']) })
 
-  // ── 결승 브레인 랩 ──
-  push('결승 브레인 랩', 'FINAL · 브레인 랩 (포인트 2배)', '청기백기처럼 지시대로 색을 눌러요. "누르지 마"·글자 색 함정에 낚이면 리타이어, 갈수록 빨라져요.',
+  // ── 결승 숫자야구 ──  비밀 숫자 472
+  const SECRET = '472'
+  const sb = (g) => [...g].reduce(([s, b], d, i) => (SECRET[i] === d ? [s + 1, b] : SECRET.includes(d) ? [s, b + 1] : [s, b]), [0, 0])
+  const G = (list, hide = false) => list.map((g, i) => { const [s, b] = sb(g); return { n: i + 1, g: hide ? null : g, s, b } })
+  const B1 = ['123', '456', '784', '472']
+  const B2 = ['159', '234', '428', '342', '462', '412', '472']
+  const B3 = ['987', '765', '612', '371', '573', '479']
+  // 경기 중: 1팀 대표(하늘) 폰은 자기 숫자만, 나머지는 ●●● + 힌트
+  const live = (n1, n2, n3) => ({ 1: G(B1.slice(0, n1)), 2: G(B2.slice(0, n2), true), 3: G(B3.slice(0, n3), true) })
+  push('결승 숫자야구', 'FINAL · 숫자야구 (포인트 2배)', '비밀 숫자 3자리(1~9, 서로 다른 숫자)를 맞혀요. S는 숫자·자리 다 맞음, B는 숫자만 맞음. 적은 횟수로 맞힌 팀이 우승!',
     '2팀이 2점 앞선 상황. 결승 2배로 뒤집힐 수 있어요!', 6000, { phase: 'intro', stage: 'fin', teams: teams(['r1', 'r2', 'r3']) })
-  push('결승 브레인 랩', '지시가 번쩍!', '모든 폰에 같은 지시가 같은 순간 떠요. 드라이버는 4색 버튼으로, 응원단은 실시간 생존 중계로.',
-    '"빨강 눌러!", "✋ 초록만 누르지 마!", 파랑색으로 쓴 \'노랑\'… 헷갈리게!', 11000,
-    { phase: 'play', stage: 'fin', attempt: 1, seed: 20261211, go_at: 2500, end_at: 50000, teams: teams(['r1', 'r2', 'r3']), ...chats([[2, '민지', '침착해 바다!!'], [1, '하윤', '눈 크게 떠!']]) })
-  push('결승 브레인 랩', '💥 리타이어 속출', '틀리면 차가 빙글 돌며 띠로리~ 3팀 7랩, 2팀 13랩에서 리타이어! 1팀만 살아남았어요.', '', 6000,
-    { phase: 'play', stage: 'fin', attempt: 1, seed: 20261211, go_at: -36000, end_at: 14000,
-      teams: teams(['r1', 'r2', 'r3'], { runs: { 2: [run(1, 13, false, 7000)], 3: [run(1, 7, false, 4100)] } }), ...chats([[3, '유나', '글자 색 함정 ㅋㅋㅋ'], [2, '준서', '아깝다ㅠㅠ']]) })
-  push('결승 브레인 랩', 'FINAL 결과 · 역전!', '드럼 소리와 함께 3위부터 공개. 1팀 18랩 통과! 바나나 맞고도 포인트 2배로 역전 우승.', '', 10000,
-    { phase: 'result', stage: 'fin', attempt: 1, teams: teams(['r1', 'r2', 'r3', 'fin'], { runs: { 1: [run(1, 18, false, 9800)], 2: [run(1, 13, false, 7000)], 3: [run(1, 7, false, 4100)] } }),
+  push('결승 숫자야구', '추리 시작!', '드라이버는 키패드로 숫자를 던지고, 메모판에 ✕·○를 칠하며 추리해요. 응원단 폰에는 팀별 힌트가 실시간으로!',
+    '다른 팀 숫자는 ●●●로 가려져요(컨닝 방지). 끝나면 전부 공개!', 9000,
+    { phase: 'play', stage: 'fin', attempt: 1, go_at: -40000, end_at: 140000, teams: teams(['r1', 'r2', 'r3'], { bb: live(2, 3, 3) }), ...chats([[2, '민지', '침착해 바다!!'], [1, '하윤', '4랑 7 들어간다!']]) })
+  push('결승 숫자야구', '⚾ 홈런!', '1팀이 4번 만에 홈런! 2팀은 2S에서 한 끗 차이, 3팀도 2S까지 왔어요.', '"2S!" 뜰 때마다 응원단 비명 ㅋㅋ', 7000,
+    { phase: 'play', stage: 'fin', attempt: 1, go_at: -100000, end_at: 80000,
+      teams: teams(['r1', 'r2', 'r3'], { bb: live(4, 6, 6), runs: { 1: [run(1, 4, false, 72000)] } }), ...chats([[3, '유나', '2S 미쳤다ㅋㅋ'], [2, '준서', '하나만 바꿔!!']]) })
+  push('결승 숫자야구', 'FINAL 결과 · 역전!', '드럼 소리와 함께 3위부터 공개. 정답 4 7 2! 1팀 4번 만에 홈런, 바나나 맞고도 포인트 2배로 역전 우승.', '', 10000,
+    { phase: 'result', stage: 'fin', attempt: 1, bb_secret: '472',
+      teams: teams(['r1', 'r2', 'r3', 'fin'], { bb: { 1: G(B1), 2: G(B2), 3: G(B3) }, runs: { 1: [run(1, 4, false, 72000)], 2: [run(1, 7, false, 118000)], 3: [run(1, 6, true)] } }),
       ...chats([[1, '하윤', '바나나 맞고 우승 실화냐']]) })
 
   // ── 시상 · 혜택 ──
