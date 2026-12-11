@@ -17,6 +17,7 @@ drop function if exists rc_zone(uuid, int);
 drop function if exists rc_view(uuid, bigint);
 drop function if exists rc_view(uuid, bigint, bigint);
 drop function if exists rc_run(uuid, int, int, boolean);
+drop function if exists rc_pick(uuid, text);
 
 -- ── 테이블 ──────────────────────────────────────────────
 create table if not exists rc_state (
@@ -58,6 +59,7 @@ create table if not exists rc_racers (
   color text,
   joined_at timestamptz not null default now()
 );
+alter table rc_racers add column if not exists slot int;   -- 요리 대결 차례(1·2·3번째)
 
 create table if not exists rc_fans (
   id uuid primary key default gen_random_uuid(),
@@ -400,23 +402,34 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
-create or replace function rc_pick(p_token uuid, p_color text)
+-- 혜택 고르기: 순위대로(1등 → 2등) 자기 차례에 드레스 코드 색 + 요리 차례(1·2·3번째)를 함께 고른다.
+-- 마지막 사람은 남은 색·남은 차례로 자동. 다 정해지면 요리 순서(cook_order)를 만든다.
+create or replace function rc_pick(p_token uuid, p_color text, p_slot int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare s rc_state; t int; turn int;
+declare s rc_state; t int; turn int; n int;
 begin
   select * into s from rc_state where id = 1 for update;
   if s.phase <> 'pick' then raise exception 'CLOSED'; end if;
   if p_color not in ('yellow', 'red', 'green') then raise exception 'BAD_COLOR'; end if;
+  if p_slot is null or p_slot not between 1 and 3 then raise exception 'BAD_SLOT'; end if;
   select team into t from rc_racers where token = p_token;
   if t is null then raise exception 'NOT_RACER'; end if;
   select r into turn from unnest(s.ranks) with ordinality u(r, o)
-    where not exists (select 1 from rc_racers x where x.team = r and x.color is not null) order by o limit 1;
+    where exists (select 1 from rc_racers x where x.team = r and x.color is null) order by o limit 1;
   if turn is distinct from t then raise exception 'NOT_YOUR_TURN'; end if;
   if exists (select 1 from rc_racers where color = p_color) then raise exception 'COLOR_TAKEN'; end if;
-  update rc_racers set color = p_color where team = t;
-  if (select count(*) from rc_racers where color is not null) = 2 then
-    update rc_racers set color = (select c from unnest(array['yellow', 'red', 'green']) c where c not in (select color from rc_racers where color is not null) limit 1)
-    where team = s.ranks[3] and color is null;
+  if exists (select 1 from rc_racers where slot = p_slot) then raise exception 'SLOT_TAKEN'; end if;
+  update rc_racers set color = p_color, slot = p_slot where team = t;
+  -- 한 명만 남으면 남은 색·남은 차례로
+  n := (select count(*) from rc_racers);
+  if (select count(*) from rc_racers where color is not null) = n - 1 then
+    update rc_racers set
+      color = (select c from unnest(array['yellow', 'red', 'green']) c where c not in (select color from rc_racers where color is not null) limit 1),
+      slot = (select x from generate_series(1, 3) x where x not in (select slot from rc_racers where slot is not null) order by x limit 1)
+    where color is null;
+  end if;
+  if not exists (select 1 from rc_racers where slot is null) then
+    update rc_state set cook_order = (select array_agg(team order by slot) from rc_racers) where id = 1;
   end if;
   update rc_state set updated_at = now() where id = 1;
   return jsonb_build_object('ok', true);
@@ -471,7 +484,7 @@ begin
         from rc_taps t join rc_fans f on f.id = t.fan where t.n > 0 order by t.n desc limit 1) end,
     'ranks', s.ranks, 'cook_order', s.cook_order, 'me', me,
     'teams', (select jsonb_agg(jsonb_build_object(
-        'team', g.team, 'name', r.name, 'avatar', r.avatar, 'color', r.color,
+        'team', g.team, 'name', r.name, 'avatar', r.avatar, 'color', r.color, 'slot', r.slot,
         'fans', (select count(*) from rc_fans f where f.team = g.team),
         'total', rc_total(g.team),
         'bananas', (select count(*) from rc_bananas b where b.to_team = g.team),
@@ -532,7 +545,7 @@ begin
         else perform rc_settle(s.stage); update rc_state set phase = 'result', phase_at = now(), updated_at = now() where id = 1; end if;
       elsif s.phase = 'result' then
         if s.stage = 'fin' then
-          update rc_racers set color = null where color is not null;
+          update rc_racers set color = null, slot = null where color is not null or slot is not null;
           update rc_state set phase = 'podium', ranks = rc_standings(), cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
         else update rc_state set phase = 'intro', stage = rc_stage_next(s.stage), attempt = 0, phase_at = now(), updated_at = now() where id = 1; end if;
       elsif s.phase = 'podium' then update rc_state set phase = 'pick', phase_at = now(), updated_at = now() where id = 1;
@@ -552,7 +565,7 @@ begin
         perform rc_open(s.stage, s.attempt);       -- 마지막 시도를 다시
       elsif s.phase = 'podium' then update rc_state set phase = 'result', phase_at = now(), updated_at = now() where id = 1;
       elsif s.phase = 'pick' then
-        update rc_racers set color = null where color is not null;
+        update rc_racers set color = null, slot = null where color is not null or slot is not null;
         update rc_state set phase = 'podium', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
       elsif s.phase = 'end' then update rc_state set phase = 'pick', phase_at = now(), updated_at = now() where id = 1;
       end if;
@@ -564,7 +577,7 @@ begin
 
   elsif p_action = 'restart' then
     delete from rc_runs where true; delete from rc_points where true; delete from rc_taps where true; delete from rc_bananas where true; delete from rc_preds where true; delete from rc_cheers where true; delete from rc_chat where true;
-    update rc_racers set color = null where color is not null;
+    update rc_racers set color = null, slot = null where color is not null or slot is not null;
     update rc_state set phase = 'lobby', stage = null, attempt = 0, ranks = '{}', cook_order = '{}', phase_at = now(), updated_at = now() where id = 1;
 
   elsif p_action = 'wipe' then

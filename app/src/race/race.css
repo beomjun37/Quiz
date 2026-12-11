@@ -912,3 +912,21 @@
 .gp-predkings b { color: var(--tc); }
 .gp-mob .gp-predkings span, .gp-phone .gp-predkings span { font-size: 13px; padding: 4px 10px; } .gp-phone .gp-predkings span:first-child { font-size: 15px; }
 .gp-intro .gp-preds { max-width: 760px; margin-top: 10px; }
+
+/* ---------- 혜택 고르기(순위대로 색 + 요리 차례) ---------- */
+.gp-pickturn { border: 2px solid var(--gp-yel); animation: land 0.5s var(--ease) both; }
+.gp-pickturn small.lead { font-size: 15px; font-weight: 800; color: #ddd; }
+.gp-pickturn small.lead span { display: block; font-weight: 500; color: #999; font-size: 13px; }
+.rc-colors button.on { outline: 4px solid #fff; outline-offset: 2px; transform: scale(1.04); }
+.rc-colors button:disabled { opacity: 0.25; }
+.gp-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gp-slots button { display: grid; justify-items: center; gap: 2px; min-height: 64px; border-radius: 14px; background: var(--gp-panel2); border: 2px solid var(--gp-line); font-size: 18px; }
+.gp-slots button.on { border-color: var(--gp-yel); background: rgb(255 212 0 / 0.15); }
+.gp-slots button:disabled { opacity: 0.35; } .gp-slots small { font-size: 12px; color: #aaa; }
+.gp-mypick { display: grid; gap: 10px; } .gp-mypick > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.gp-dress-chip, .gp-slot-chip { padding: 8px 14px; border-radius: 12px; font-weight: 900; font-size: 18px; }
+.gp-slot-chip { background: rgb(255 212 0 / 0.15); border: 1px solid var(--gp-yel); color: var(--gp-yel); }
+.gp-mission { margin: 0; font-weight: 800; color: #9ad7ff; }
+.gp-bslot { text-align: center; font-weight: 900; font-size: 24px; color: var(--gp-yel); }
+.gp-bmission { text-align: center; font-weight: 800; font-size: 18px; color: #9ad7ff; }
+.gp-mob .gp-bslot { font-size: 15px; } .gp-mob .gp-bmission { font-size: 13px; }

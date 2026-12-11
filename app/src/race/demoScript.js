@@ -22,7 +22,7 @@ function teams(done, extra = {}) {
     const points = {}
     done.forEach((s) => { const [score, place, pts] = P[s][t]; points[s] = { score, place, pts } })
     return {
-      team: t, name: RACERS[t][0], avatar: RACERS[t][1], color: extra.colors?.[t] ?? null,
+      team: t, name: RACERS[t][0], avatar: RACERS[t][1], color: extra.colors?.[t] ?? null, slot: extra.slots?.[t] ?? null,
       fans: FANS.filter((f) => f[1] === t).length,
       total: Object.values(points).reduce((a, p) => a + p.pts, 0) - (BAN[t] ?? 0), bananas: BAN[t] ?? 0, points,
       runs: extra.runs?.[t] ?? [], fan_taps: extra.fan?.[t]?.[0] ?? null, fan_active: extra.fan?.[t]?.[1] ?? null,
@@ -123,11 +123,13 @@ export function buildSteps() {
   const ranks = [1, 2, 3]
   const all = ['r1', 'r2', 'r3', 'fin']
   push('시상 · 혜택', '🏆 CHAMPION', '3위 → 2위 → 챔피언. 우승은 꽃가루와 팡파르!', '', 12500, { phase: 'podium', stage: 'fin', ranks, teams: teams(all), ...chats([[1, '서연', '하늘 최고!!!'], [3, '유나', '다들 수고했어요👏']]) })
-  push('시상 · 혜택', '1등이 드레스 코드 색 선택', '1등부터 폰에서 색을 고르고, 고른 색은 다음 사람 폰에서 사라져요.', '1등: 레드 선택!', 5000,
-    { phase: 'pick', stage: 'fin', ranks, teams: teams(all, { colors: { 1: 'red' } }) })
-  push('시상 · 혜택', '요리 대결 순서 확정', '2등 그린, 3등은 남은 옐로 + 설거지 미션. 1등은 요리 대결 순서를 정해요.', '순서: 2팀 → 3팀 → 1팀', 6000,
-    { phase: 'pick', stage: 'fin', ranks, cook_order: [2, 3, 1], teams: teams(all, { colors: { 1: 'red', 2: 'green', 3: 'yellow' } }) })
+  push('시상 · 혜택', '순위대로 뽑기 · 1등 차례', '1등부터 자기 폰에서 드레스 코드 색과 요리 차례(1·2·3번째)를 함께 골라요.', '1등 차례: 무슨 색, 몇 번째로 할까?', 5000,
+    { phase: 'pick', stage: 'fin', ranks, teams: teams(all) })
+  push('시상 · 혜택', '1등: 레드 · 요리 3번째', '1등은 다른 팀 요리를 보고 마지막에 하겠다며 3번째를 골랐어요. 고른 색·차례는 다음 사람 폰에서 사라져요.', '이제 2등 차례!', 5500,
+    { phase: 'pick', stage: 'fin', ranks, teams: teams(all, { colors: { 1: 'red' }, slots: { 1: 3 } }) })
+  push('시상 · 혜택', '2등 그린 · 1번째 → 3등은 남은 것', '2등은 그린·1번째, 3등은 남은 옐로·2번째가 자동으로 정해져요. 3등은 마지막 설거지·정리 미션까지!', '요리 순서: 2팀 → 3팀 → 1팀', 6000,
+    { phase: 'pick', stage: 'fin', ranks, cook_order: [2, 3, 1], teams: teams(all, { colors: { 1: 'red', 2: 'green', 3: 'yellow' }, slots: { 1: 3, 2: 1, 3: 2 } }) })
   push('시상 · 혜택', '🏁 끝', '수고하셨습니다! 행사 후 진행자 화면에서 전체 초기화.', '', 5000,
-    { phase: 'end', stage: 'fin', ranks, cook_order: [2, 3, 1], teams: teams(all, { colors: { 1: 'red', 2: 'green', 3: 'yellow' } }) })
+    { phase: 'end', stage: 'fin', ranks, cook_order: [2, 3, 1], teams: teams(all, { colors: { 1: 'red', 2: 'green', 3: 'yellow' }, slots: { 1: 3, 2: 1, 3: 2 } }) })
   return S
 }
