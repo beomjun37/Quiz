@@ -177,35 +177,53 @@ function Tapper({ view, who, team, racer = false }) {
   // 묶어서 보낸다: 드라이버 0.5초, 응원단 1초마다(50명이 몰려도 가볍게)
   useEffect(() => {
     const push = () => { if (n.current !== sent.current) { sent.current = n.current; rpc('rc_tap', { p_me: who, p_n: n.current }, { retry: false }).catch(() => { sent.current = -1 }) } }
-    const k = setInterval(() => { push(); const t = performance.now(); stamps.current = stamps.current.filter((x) => t - x < 1000); setRate(stamps.current.length) }, racer ? 500 : 1000)
-    return () => clearInterval(k)
+    const k = setInterval(push, racer ? 500 : 1000)
+    const r = setInterval(() => { const t = performance.now(); stamps.current = stamps.current.filter((x) => t - x < 1000); setRate(stamps.current.length) }, 250)   // 내 속도(화면용)
+    return () => { clearInterval(k); clearInterval(r) }
   }, [key, who, racer])
   useEffect(() => { if (g.ended) { const k = setTimeout(() => rpc('rc_tap', { p_me: who, p_n: n.current }).catch(() => {}), 200); return () => clearTimeout(k) } }, [g.ended]) // eslint-disable-line
   // 연타 입력: 터치는 손가락마다 1번(두 손가락 동시 OK), 화면 갱신은 한 프레임에 한 번, 소리·진동은 가볍게
-  const btn = useRef(null), live = useRef(false), raf = useRef(0), lastFx = useRef(0)
+  const btn = useRef(null), num = useRef(null), live = useRef(false), raf = useRef(0), lastFx = useRef(0)
   live.current = g.live
   useEffect(() => {
     const el = btn.current; if (!el) return
-    const hit = (k) => {
+    // 탭 손맛: 누른 자리에 +1 이 튀어 오르고, 버튼이 꾹 눌리고 숫자가 통통.
+    // 미리 만든 4개를 돌려 쓰고 transform 만 움직인다(느린 폰에서도 끊기지 않게)
+    const pool = Array.from({ length: 4 }, () => {
+      const plus = document.createElement('i'); plus.className = 'gp-tapplus'; plus.textContent = '+1'
+      el.append(plus); return { plus, a: null }
+    })
+    let pi = 0, box = null, press = null
+    const pop = (x, y) => {
+      press?.cancel(); press = el.animate?.([{ transform: 'translateY(6px) scale(0.96)' }, { transform: 'none' }], { duration: 140, easing: 'ease-out' })
+      if (!box) { box = el.getBoundingClientRect(); setTimeout(() => { box = null }, 500) }
+      const px = (x ?? box.left + box.width / 2) - box.left, py = (y ?? box.top + box.height / 2) - box.top
+      const f = pool[pi = (pi + 1) % pool.length], dx = (Math.random() - 0.5) * 60
+      f.a?.cancel()
+      f.a = f.plus.animate?.([{ transform: `translate(${px}px, ${py}px) translate(-50%, -50%) scale(0.6)`, opacity: 1 }, { transform: `translate(${px + dx}px, ${py - 90}px) translate(-50%, -50%) scale(1.3)`, opacity: 0 }], { duration: 450, easing: 'ease-out', fill: 'forwards' })
+    }
+    const hit = (k, pts) => {
       if (!live.current) return
       const t = performance.now()
       stamps.current = stamps.current.filter((x) => t - x < 1000)
       for (let i = 0; i < k && stamps.current.length < 16; i++) { stamps.current.push(t); n.current++ }   // 1초 16번까지(오토클릭 방지)
-      if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; setCount(n.current) })
+      if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; setCount(n.current); num.current?.animate?.([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 120 }) })
+      pts.forEach(([x, y]) => pop(x, y))
       if (t - lastFx.current > 70) { lastFx.current = t; sfx.tap(); buzz(6) }
     }
-    const onTouch = (e) => { e.preventDefault(); hit(e.changedTouches.length) }
-    const onPointer = (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); hit(1) }
+    const onTouch = (e) => { e.preventDefault(); hit(e.changedTouches.length, [...e.changedTouches].map((p) => [p.clientX, p.clientY])) }
+    const onPointer = (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); hit(1, [[e.clientX, e.clientY]]) }
     el.addEventListener('touchstart', onTouch, { passive: false })
     el.addEventListener('pointerdown', onPointer)
-    return () => { el.removeEventListener('touchstart', onTouch); el.removeEventListener('pointerdown', onPointer); cancelAnimationFrame(raf.current); raf.current = 0 }
+    return () => { el.removeEventListener('touchstart', onTouch); el.removeEventListener('pointerdown', onPointer); cancelAnimationFrame(raf.current); raf.current = 0; pool.forEach((f) => f.plus.remove()) }
   }, [])
   const tc = TEAMS[team].color
   return <div className={`gp-r2 ${g.live ? 'racing' : ''}`} style={{ '--tc': tc }}>
     <div className="gp-r2-head"><b>{racer ? '🔥 풀악셀' : `🔥 ${TEAMS[team].label} 슬립스트림`}</b><span className="num">{g.live ? `${g.left.toFixed(1)}초` : g.ended ? '종료' : '곧 출발'}</span></div>
     <div className="gp-r2-bar"><i style={{ transform: `scaleX(${g.live ? g.left / 10 : g.ended ? 0 : 1})` }} /></div>
     <RaceStrip view={view} me={team} />
-    <div className="gp-gauge sm" style={{ '--rpm': Math.min(1, rate / 12) }}><div className="gp-gauge-arc" /><i className="gp-needle" /><b className="num">{Math.max(count, racer ? (view.teams.find((x) => x.team === team)?.runs?.[0]?.val ?? 0) : (view.me?.taps ?? 0))}</b><small>{racer ? 'TAPS' : '응원 연타'}</small></div>
+    <div className="gp-gauge sm" style={{ '--rpm': Math.min(1, rate / 12) }}><div className="gp-gauge-arc" /><i className="gp-needle" /><b ref={num} className="num">{Math.max(count, racer ? (view.teams.find((x) => x.team === team)?.runs?.[0]?.val ?? 0) : (view.me?.taps ?? 0))}</b><small>{racer ? 'TAPS' : '응원 연타'}</small></div>
+    <div className={`gp-combo ${rate >= 12 ? 'max' : rate >= 8 ? 'hot' : rate >= 4 ? 'on' : ''}`}>{!g.live ? '\u00a0' : rate >= 12 ? '🚀 MAX 스피드!' : rate >= 8 ? '🔥 불붙었다!' : rate >= 4 ? `⚡ 초당 ${rate}번` : '더 빨리! 👆'}</div>
     {g.count > 0 && <Countdown n={g.count} />}
     <button ref={btn} className={`gp-tapbtn ${g.live ? '' : 'off'}`} aria-disabled={!g.live} aria-label="연타">{g.ended ? '🏁 FINISH' : g.live ? 'TAP!' : 'READY'}</button>
     <p className="gp-r2-tip">{racer ? '팀원들 연타가 슬립스트림으로 더해져요!' : '내 연타가 우리 대표 차를 밀어 줘요!'}</p>
