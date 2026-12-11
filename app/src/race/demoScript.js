@@ -29,6 +29,10 @@ function teams(done, extra = {}) {
     }
   })
 }
+// 🔮 응원단 예측(대본): 라운드별 인원과 민지(응원단 폰)의 예측. 맞힌 라운드 점수 r1·r2 +1, fin +2
+const PREDS = { r1: { 1: 3, 2: 3, 3: 1 }, r2: { 1: 4, 2: 2, 3: 1 }, r3: { 1: 2, 2: 3, 3: 2 }, fin: { 1: 3, 2: 3, 3: 1 } }
+const MYPRED = { r1: 2, r2: 1, r3: 2, fin: 1 }
+const HIT = { r1: 1, r2: 1, r3: 0, fin: 2 }
 const run = (a, val, foul = false, pts = null) => ({ a, val, done: true, foul, pts })
 const me = (taps = 0) => ({
   r1: { role: 'racer', team: 1, name: '하늘', avatar: '🐯' },
@@ -38,7 +42,14 @@ const me = (taps = 0) => ({
 export function buildSteps() {
   const S = []
   const base = { chat_on: true, chats: [], chat_recent: [], attempt: 0, zones: [], ranks: [], cook_order: [], fan_names: null, cheers: [], lights_at: null, go_at: null, end_at: null }
-  const push = (chapter, title, host, player, dur, view, mes = me()) => S.push({ chapter, title, host, player, dur, view: { ...base, chat_recent: log.slice(-6), ...view }, mes })
+  const push = (chapter, title, host, player, dur, view, mes = me()) => {
+    const v = { ...base, chat_recent: log.slice(-6), ...view }
+    if (v.stage) v.preds = PREDS[v.stage]
+    const done = Object.keys(v.teams?.[0]?.points ?? {})
+    const m = { ...mes, f1: { ...mes.f1, pred: v.stage ? MYPRED[v.stage] : null, pred_pts: done.reduce((a, k) => a + (HIT[k] ?? 0), 0) } }
+    if (['result', 'podium', 'pick', 'end'].includes(v.phase) && done.length) v.pred_top = [{ name: '민지', team: 2, pts: m.f1.pred_pts }, { name: '서연', team: 1, pts: Math.max(0, m.f1.pred_pts - 1) }, { name: '지호', team: 3, pts: Math.max(0, m.f1.pred_pts - 2) }].filter((x) => x.pts > 0)
+    S.push({ chapter, title, host, player, dur, view: v, mes: m })
+  }
 
   // ── 입장 ──
   push('입장', '스타팅 그리드', '단톡방에 링크를 올려요. 드라이버 3명은 인증번호로, 응원단은 링크로 바로 들어와요.',
@@ -47,7 +58,7 @@ export function buildSteps() {
       ...chats([[2, '민지', '바다 가즈아!!'], [1, '서연', '1팀 우승 각 ㅋㅋ'], [3, '지호', '별님 믿는다']]) })
 
   // ── R1 스타트 신호 ──
-  push('R1 스타트 신호', 'ROUND 1 · 스타트 신호', '큰 빨간불 5개가 1초에 하나씩 켜지고, 5개가 다 켜진 뒤 랜덤한 순간에 한꺼번에 꺼져요.',
+  push('R1 스타트 신호', 'ROUND 1 · 스타트 신호', '큰 빨간불 5개가 1초에 하나씩 켜지고, 5개가 다 켜진 뒤 랜덤한 순간에 한꺼번에 꺼져요. 응원단은 이때 🔮 1등을 예측해요.',
     '불이 다 꺼지는 순간 폰 화면 아무 데나 탭! 꺼지기 전에 누르면 부정출발이에요.', 5000, { phase: 'intro', stage: 'r1', teams: teams([]) })
   push('R1 스타트 신호', '출발 1 · 빨간불…', '불이 하나씩: 🔴 → 🔴🔴 → … → 🔴🔴🔴🔴🔴. 화면에 "빨간불 3/5"처럼 몇 개 켜졌는지도 나와요. 숨죽이는 순간!',
     '반응 시간은 폰이 직접 재서 통신 속도와 상관없이 공정해요.', 8500,
