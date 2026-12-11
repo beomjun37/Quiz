@@ -975,3 +975,9 @@
 .gp-bbb.m .gp-bbc li b { margin-left: auto; }
 .gp-bbb.m .gp-bbc code { font-size: 14px; letter-spacing: 0.05em; } .gp-bbb.m .gp-bbc li b { font-size: 13px; } .gp-bbb.m .gp-bbc-done { font-size: 13px; }
 @media (max-width: 360px) { .gp-bb-slots b { width: 54px; height: 64px; font-size: 40px; } .gp-bb-keys button { min-height: 48px; } }
+
+/* 풀악셀 탭 손맛 */
+.gp-tapbtn { position: relative; overflow: hidden; }
+.gp-tapplus { position: absolute; left: 0; top: 0; pointer-events: none; font-style: italic; font-weight: 900; font-size: 30px; color: #fff; text-shadow: 0 2px 0 #000; opacity: 0; will-change: transform, opacity; z-index: 2; }
+.gp-combo { text-align: center; font-weight: 900; font-size: 18px; color: #aaa; min-height: 24px; transition: color 0.15s, transform 0.15s; }
+.gp-combo.on { color: #fff; } .gp-combo.hot { color: #ff8a00; transform: scale(1.08); } .gp-combo.max { color: var(--gp-yel); transform: scale(1.15); text-shadow: 0 0 12px var(--gp-yel); animation: blink 0.4s infinite; }
