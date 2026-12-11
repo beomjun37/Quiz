@@ -62,12 +62,12 @@ export function TimingTower({ view, title = 'STANDINGS' }) {
 export const Checker = ({ className = '' }) => <i className={`gp-checker ${className}`} aria-hidden />
 
 // 라운드 기록을 사람이 읽는 글로
-export function recordText(stage, score) {
+export function recordText(stage, score, short = false) {
   if (score == null) return '-'
   if (stage === 'r1') return score >= 3000 ? '기록 없음' : `${(score / 1000).toFixed(3)}초`
   if (stage === 'r2') return `${score}m`
   if (stage === 'r3') return `${score}점`
-  return bbRecord(score)
+  return bbRecord(score, short)
 }
 /** 눈치 숫자 한 판 결과: 겹친 숫자는 무효, 안 겹친 숫자 중 가장 큰 숫자를 낸 팀이 승 */
 export function mindResult(teams, attempt) {
@@ -79,9 +79,10 @@ export function mindResult(teams, attempt) {
   return { picks, dup: (v) => cnt[v] > 1, win: best ? +best[0] : null, winVal: best ? best[1] : 0 }
 }
 /** 숫자야구 점수 풀기: 맞힘 = 1000000 - 횟수×10000 - 초 / 못 맞힘 = (S+B)×10 + S */
-export function bbRecord(score) {
-  if (score >= 100000) { const x = 1000000 - score; return `${Math.floor(x / 10000)}번 만에 · ${x % 10000}초` }
-  return score > 0 ? `실패 · 최고 ${bbHint(score % 10, Math.floor(score / 10) - (score % 10))}` : '실패'
+export function bbRecord(score, short = false) {
+  if (score >= 100000) { const x = 1000000 - score; return short ? `${Math.floor(x / 10000)}번·${x % 10000}초` : `${Math.floor(x / 10000)}번 만에 · ${x % 10000}초` }
+  const best = bbHint(score % 10, Math.floor(score / 10) - (score % 10))
+  return score > 0 ? (short ? `실패·${best}` : `실패 · 최고 ${best}`) : '실패'
 }
 /** 힌트 글자: 0S 0B 는 OUT */
 export const bbHint = (s, b) => (s === 3 ? '⚾ 홈런!' : s + b === 0 ? 'OUT' : [s && `${s}S`, b && `${b}B`].filter(Boolean).join(' '))
@@ -96,9 +97,8 @@ export function Confetti({ n = 120 }) {
 }
 
 // 눈치 존 칸: 점수와 아이콘
-// 풀악셀 거리 = 대표 연타 + 응원단 평균 연타의 절반
-// 응원단이 없는(또는 아무도 안 누른) 팀은 응원단 있는 팀 중 가장 낮은 보너스를 받는다(0점 손해 방지)
-const ownBonus = (t) => (t.fan_active > 0 ? Math.round((0.5 * (t.fan_taps ?? 0)) / t.fan_active) : null)
+// 풀악셀 거리 = 대표 연타 + 응원 보너스. 응원단이 없는(또는 아무도 안 누른) 팀은 응원단 있는 팀 중 가장 낮은 보너스를 받는다(0점 손해 방지)
+const ownBonus = (t) => t.fan_bonus ?? null   // 서버 계산: 응원단 상위 3명 평균의 절반
 export const r2bonus = (t, all = []) => ownBonus(t) ?? Math.min(...all.map(ownBonus).filter((b) => b != null).concat(all.some((x) => ownBonus(x) != null) ? [] : [0]))
 export const r2dist = (t, all) => (t.runs?.[0]?.val ?? 0) + r2bonus(t, all)
 // 폰용 미니 레이스(풀악셀 중 3팀 거리)

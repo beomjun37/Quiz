@@ -48,7 +48,7 @@ export const ROUNDS = {
   r1: { no: 'ROUND 1', name: '스타트 신호', en: 'LIGHTS OUT', icon: '🚦', tries: 3,
     rule: '빨간불 5개가 모두 꺼지는 순간 탭! 먼저 누르면 부정출발', how: '3번 출발해서 반응 시간 합이 짧은 순' },
   r2: { no: 'ROUND 2', name: '풀악셀', en: 'FULL THROTTLE', icon: '🔥', tries: 1,
-    rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반 (응원단 없는 팀도 최소 보너스는 받아요)' },
+    rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 응원 보너스(우리 팀 응원단 상위 3명 평균의 절반 · 인원수 상관없음)' },
   r3: { no: 'ROUND 3', name: '눈치 숫자', en: 'MIND NUMBER', icon: '🎯', tries: 3,
     rule: '1~5 중 숫자 하나를 몰래 고르세요. 남과 겹친 숫자는 무효!', how: '안 겹친 숫자 중 가장 큰 숫자를 낸 사람만 그 숫자만큼 점수 · 3판 합계' },
   fin: { no: 'FINAL', name: '숫자야구', en: 'BRAIN BASEBALL', icon: '⚾', tries: 1,
@@ -93,7 +93,7 @@ function bumpChannel() {
 }
 // 상태를 바꾼 쪽이 쏘면 다른 화면이 바로 다시 읽는다(폴링·DB 알림이 받쳐 준다)
 /** 이 화면만 바로 다시 읽기(방송 없이). 공개 시각처럼 모두가 같은 순간에 필요할 때 */
-export function refreshLocal(delay = 600) { setTimeout(() => bumpers.forEach((f) => f()), Math.random() * delay) }
+export function refreshLocal(delay = 1200) { setTimeout(() => bumpers.forEach((f) => f()), Math.random() * delay) }
 export function bump() { if (DEMO) return; try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* noop */ } }
 
 /**
