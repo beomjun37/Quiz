@@ -48,7 +48,7 @@ export const ROUNDS = {
   r1: { no: 'ROUND 1', name: '스타트 신호', en: 'LIGHTS OUT', icon: '🚦', tries: 3,
     rule: '빨간불 5개가 모두 꺼지는 순간 탭! 먼저 누르면 부정출발', how: '3번 출발해서 반응 시간 합이 짧은 순' },
   r2: { no: 'ROUND 2', name: '풀악셀', en: 'FULL THROTTLE', icon: '🔥', tries: 1,
-    rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반' },
+    rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반 (응원단 없는 팀도 최소 보너스는 받아요)' },
   r3: { no: 'ROUND 3', name: '눈치 숫자', en: 'MIND NUMBER', icon: '🎯', tries: 3,
     rule: '1~5 중 숫자 하나를 몰래 고르세요. 남과 겹친 숫자는 무효!', how: '안 겹친 숫자 중 가장 큰 숫자를 낸 사람만 그 숫자만큼 점수 · 3판 합계' },
   fin: { no: 'FINAL', name: '숫자야구', en: 'BRAIN BASEBALL', icon: '⚾', tries: 1,

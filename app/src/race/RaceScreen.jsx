@@ -178,12 +178,11 @@ export function R1Board({ view, m = false }) {
 }
 
 // ── R2 풀악셀: 3차선 트랙에서 차가 달린다 ──
-const dist = r2dist
 export function R2Board({ view, m = false }) {
   const now = useNow(100)
   const g = goState(view, now)
   const all = joined(view)
-  const d = Object.fromEntries(all.map((t) => [t.team, dist(t)]))
+  const d = Object.fromEntries(all.map((t) => [t.team, r2dist(t, all)]))
   const top = Math.max(0, ...Object.values(d))
   const len = Math.max(80, top * 1.12)
   const eng = useRef(null), prevTop = useRef(0), lastT = useRef(now)

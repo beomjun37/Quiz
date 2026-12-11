@@ -233,14 +233,17 @@ create or replace function rc_settle(p_stage text)
 returns void language plpgsql set search_path = public as $$
 begin
   delete from rc_points where stage = p_stage;
-  with base as (
+  with fb as (
+    select t.team, round(0.5 * sum(t.n)::numeric / count(*))::int b from rc_taps t where t.n > 0 group by t.team
+  ), base as (
     select r.team,
       case p_stage
         when 'r1' then (select coalesce(sum(case when x.foul then 1000 else least(coalesce(x.val, 1000), 1000) end), 0)
                          + (3 - (select count(*) from rc_runs y where y.team = r.team and y.stage = 'r1')) * 1000
                         from rc_runs x where x.team = r.team and x.stage = 'r1')
         when 'r2' then coalesce((select val from rc_runs x where x.team = r.team and x.stage = 'r2' and x.attempt = 1), 0)
-                       + coalesce((select round(0.5 * sum(n)::numeric / greatest(count(*) filter (where n > 0), 1)) from rc_taps t where t.team = r.team), 0)::int
+                       -- 응원 보너스. 응원단이 없거나 아무도 안 누른 팀은 응원단 있는 팀 중 가장 낮은 보너스(0점 손해 방지)
+                       + coalesce((select b from fb where fb.team = r.team), (select min(b) from fb), 0)
         when 'r3' then coalesce((select sum(pts) from rc_runs x where x.team = r.team and x.stage = 'r3'), 0)
         -- 숫자야구: 맞힌 팀 = 1000000 - 횟수 × 10000 - 걸린 초(적은 횟수 → 빠른 순)
         --          못 맞힌 팀 = 가장 가까웠던 추측 (S+B) × 10 + S (0~32)
