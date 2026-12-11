@@ -97,13 +97,16 @@ export function Confetti({ n = 120 }) {
 
 // 눈치 존 칸: 점수와 아이콘
 // 풀악셀 거리 = 대표 연타 + 응원단 평균 연타의 절반
-export const r2dist = (t) => (t.runs?.[0]?.val ?? 0) + Math.round((0.5 * (t.fan_taps ?? 0)) / Math.max(1, t.fan_active ?? 0))
+// 응원단이 없는(또는 아무도 안 누른) 팀은 응원단 있는 팀 중 가장 낮은 보너스를 받는다(0점 손해 방지)
+const ownBonus = (t) => (t.fan_active > 0 ? Math.round((0.5 * (t.fan_taps ?? 0)) / t.fan_active) : null)
+export const r2bonus = (t, all = []) => ownBonus(t) ?? Math.min(...all.map(ownBonus).filter((b) => b != null).concat(all.some((x) => ownBonus(x) != null) ? [] : [0]))
+export const r2dist = (t, all) => (t.runs?.[0]?.val ?? 0) + r2bonus(t, all)
 // 폰용 미니 레이스(풀악셀 중 3팀 거리)
 export const RaceStrip = memo(function RaceStrip({ view, me }) {
   const all = (view.teams ?? []).filter((t) => t.name)
-  const top = Math.max(60, ...all.map(r2dist)) * 1.08
+  const top = Math.max(60, ...all.map((t) => r2dist(t, all))) * 1.08
   return <div className="gp-strip">{all.map((t) => <div key={t.team} className={t.team === me ? 'me' : ''} style={{ '--tc': TEAMS[t.team].color }}>
-    <b>{TEAMS[t.team].label}</b><span><i style={{ left: `calc((100% - 28px) * ${Math.min(1, r2dist(t) / top)})` }}>{t.avatar}</i></span><em className="num">{r2dist(t)}m</em></div>)}</div>
+    <b>{TEAMS[t.team].label}</b><span><i style={{ left: `calc((100% - 28px) * ${Math.min(1, r2dist(t, all) / top)})` }}>{t.avatar}</i></span><em className="num">{r2dist(t, all)}m</em></div>)}</div>
 }, (a, b) => a.view.teams === b.view.teams && a.me === b.me)   // 연타할 때마다 다시 그리지 않게
 
 

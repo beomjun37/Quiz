@@ -10,7 +10,7 @@ export function PredictBars({ view, compact = false }) {
   const all = joined(view)
   const p = view.preds ?? {}
   const total = all.reduce((s, t) => s + (p[t.team] ?? 0), 0)
-  if (!all.length) return null
+  if (!all.length || !all.some((t) => t.fans > 0)) return null   // 응원단이 아무도 없으면 숨긴다
   return <div className={`gp-preds ${compact ? 'compact' : ''}`}>
     <b>🔮 응원단 예측 <small>{total ? `${total}명 참여` : '아직 아무도 안 찍었어요'}</small></b>
     {all.map((t) => { const n = p[t.team] ?? 0, pct = total ? Math.round((n / total) * 100) : 0
