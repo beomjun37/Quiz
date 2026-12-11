@@ -1019,3 +1019,14 @@
 .rc-secret { padding: 10px 12px; border-radius: 10px; background: #2a1d00; border: 1px dashed var(--gp-yel, #ffd400); font-weight: 800; }
 .rc-secret b { font-size: 26px; letter-spacing: 0.1em; color: var(--gp-yel, #ffd400); margin: 0 6px; } .rc-secret small { display: block; color: #bbb; font-weight: 600; font-size: 12px; }
 .gp-mob .gp-rname b, .gp-mob .gp-rname small, .gp-mob .gp-rrec { white-space: nowrap; }
+
+/* 진행자: 응원단 명단 */
+.rc-fans { display: grid; gap: 10px; }
+.rc-fans h3 { margin: 0; }
+.rc-fans-row { display: grid; gap: 6px; padding-left: 10px; border-left: 4px solid var(--tc); }
+.rc-fans-row > b { color: var(--tc); } .rc-fans-row > b small { color: #9aa0aa; font-weight: 600; }
+.rc-fans-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-fans-row span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--ink-2, #222); border: 1px solid var(--line, #333); font-size: 14px; max-width: 100%; overflow-wrap: anywhere; }
+.rc-fans-row span.dup { border-color: #ff8a00; } .rc-fans-row span em { font-style: normal; font-size: 11px; font-weight: 800; color: #ff8a00; }
+.rc-fans-row span button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: #ff6b6b; font-weight: 900; cursor: pointer; flex: none; }
+.rc-fans .muted { margin: 0; font-size: 13px; color: #9aa0aa; }

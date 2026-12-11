@@ -79,6 +79,8 @@ function Console({ pin, onLogout }) {
   // 숫자야구 중엔 추측이 들어올 때마다 진행자용 기록(숫자 포함)도 새로
   const bbCount = view?.stage === 'fin' ? (view.teams ?? []).reduce((a, t) => a + (t.bb?.length ?? 0), 0) : 0
   useEffect(() => { if (bbCount) loadInfo() }, [bbCount, loadInfo])
+  const fanCount = (view?.teams ?? []).reduce((a, t) => a + (t.fans ?? 0), 0)
+  useEffect(() => { loadInfo() }, [fanCount, loadInfo])
   const act = async (action, arg = {}) => {
     setBusy(true); setErr('')
     try { await rpc('rc_admin', { p_pin: pin, p_action: action, p_arg: arg }); bump(); await refetch(); await loadInfo() } catch (e) { setErr(errText(e)) }
@@ -123,6 +125,8 @@ function Console({ pin, onLogout }) {
       <Codes info={info} view={view} act={act} busy={busy} />
     </section>
 
+    <FanList info={info} act={act} busy={busy} ask={ask} />
+
     <section className="panel">
       <h3>응원단</h3>
       <div className="rc-fanstat">{view.teams.map((t) => <div key={t.team} style={{ '--tc': TEAMS[t.team].color }}><b>{TEAMS[t.team].label}</b> 응원단 {t.fans}명</div>)}</div>
@@ -159,6 +163,23 @@ function Live({ view, info }) {
     {view.stage === 'fin' && info?.secret && <div className="rc-secret">🔒 정답 <b>{info.secret.split('').join(' ')}</b> <small>진행자만 보여요 · 참가자 화면엔 결과 때 공개</small></div>}
     {view.stage !== 'r1' && view.stage !== 'r2' && <div className="lead">{view.stage === 'r3' ? '셋 다 고르면 3초 뒤 공개돼요. 공개를 보고 다음 판으로!' : '모두 맞히거나 10번을 다 쓰면 바로 끝나요. 그다음 [라운드 결과]로.'}</div>}
   </div>
+}
+
+// 📣 응원단 명단: 잘못 들어온 사람·중복·장난 이름을 진행자가 ✕ 로 내보낸다
+function FanList({ info, act, busy, ask }) {
+  const fans = info?.fans ?? []
+  const dup = (f) => fans.filter((x) => x.name === f.name && x.team === f.team).length > 1
+  return <section className="panel rc-fans">
+    <h3>📣 응원단 {fans.length}명</h3>
+    {[1, 2, 3].map((t) => { const list = fans.filter((f) => f.team === t)
+      return <div key={t} className="rc-fans-row" style={{ '--tc': TEAMS[t].color }}>
+        <b>{TEAMS[t].label} <small>{list.length}명</small></b>
+        <div>{list.length ? list.map((f) => <span key={f.id} className={dup(f) ? 'dup' : ''}>{f.name}{dup(f) && <em>중복</em>}
+          <button aria-label={`${f.name} 내보내기`} disabled={busy} onClick={async () => { if (await ask(`${TEAMS[t].label} 응원단 "${f.name}"을(를) 내보낼까요?\n그 폰은 입장 화면으로 돌아가요.`, { ok: '내보내기', danger: true })) act('kick_fan', { id: f.id }) }}>✕</button></span>)
+          : <small className="muted">아직 없음</small>}</div>
+      </div> })}
+    <p className="muted">같은 사람이 폰을 바꿔 두 번 들어오면 <b>중복</b>으로 표시돼요. 하나만 남기고 ✕ 로 정리하세요.</p>
+  </section>
 }
 
 function Codes({ info, view, act, busy }) {

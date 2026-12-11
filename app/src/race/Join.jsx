@@ -62,7 +62,7 @@ function FanJoin({ view, onBack, onDone }) {
   const [busy, setBusy] = useState(false)
   const join = async () => {
     setBusy(true); setErr('')
-    try { const r = await rpc('rc_join_fan', { p_name: name.trim(), p_team: team }); store.set('fan-name', name.trim()); onDone({ role: 'fan', id: r.id }) } catch (e) { setErr(errText(e)) }
+    try { const r = await rpc('rc_join_fan', { p_name: name.trim(), p_team: team, p_id: store.get('fan-id') }); store.set('fan-name', name.trim()); store.set('fan-id', r.id); onDone({ role: 'fan', id: r.id }) } catch (e) { setErr(errText(e)) }
     setBusy(false)
   }
   return <div className="rc-stack">
