@@ -1014,3 +1014,7 @@
 .gp-tele button { min-height: 46px; border-radius: 10px; font-size: 22px; font-weight: 900; background: #0b0b0f; color: #fff; border: 1px solid #4c1d95; touch-action: manipulation; }
 .gp-tele button.on { background: #a78bfa; color: #000; border-color: #a78bfa; }
 .gp-tele.res { font-weight: 900; font-size: 16px; text-align: center; color: #ddd6fe; } .gp-tele.res.hit { background: #0f2a1c; border-color: #33ff88; color: #33ff88; } .gp-tele.res.miss { color: #c4b5fd; }
+
+/* 진행자 전용 숫자야구 정답 */
+.rc-secret { padding: 10px 12px; border-radius: 10px; background: #2a1d00; border: 1px dashed var(--gp-yel, #ffd400); font-weight: 800; }
+.rc-secret b { font-size: 26px; letter-spacing: 0.1em; color: var(--gp-yel, #ffd400); margin: 0 6px; } .rc-secret small { display: block; color: #bbb; font-weight: 600; font-size: 12px; }

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, Trash2 } from 'lucide-react'
 import { rpc } from '../lib/supabase'
 import { ask, ConfirmHost } from '../lib/confirm'
 import { DRESS, ORDER, ROUNDS, TEAMS, bump, errText, joined, standings, useNow, useRace } from './api'
-import { goState, lightsState } from './parts'
+import { bbHint, goState, lightsState } from './parts'
 import { BaseballBoard, Intro, R1Board, R2Board, R3Board, ResultBoard, Podium } from './RaceScreen'
 import { useWakeLock } from './wake'
 import { serverNow } from '../lib/clock'
@@ -76,6 +76,9 @@ function Console({ pin, onLogout }) {
   const [busy, setBusy] = useState(false)
   const loadInfo = useCallback(async () => { try { setInfo(await rpc('rc_admin', { p_pin: pin, p_action: 'info' })) } catch (e) { if (/BAD_PIN/.test(e.message)) onLogout() } }, [pin, onLogout])
   useEffect(() => { loadInfo() }, [loadInfo, view?.phase, view?.stage])
+  // 숫자야구 중엔 추측이 들어올 때마다 진행자용 기록(숫자 포함)도 새로
+  const bbCount = view?.stage === 'fin' ? (view.teams ?? []).reduce((a, t) => a + (t.bb?.length ?? 0), 0) : 0
+  useEffect(() => { if (bbCount) loadInfo() }, [bbCount, loadInfo])
   const act = async (action, arg = {}) => {
     setBusy(true); setErr('')
     try { await rpc('rc_admin', { p_pin: pin, p_action: action, p_arg: arg }); bump(); await refetch(); await loadInfo() } catch (e) { setErr(errText(e)) }
@@ -151,7 +154,9 @@ function Live({ view, info }) {
         : view.stage === 'r2' ? `대표 ${t.runs?.[0]?.val ?? 0} + 응원 ${t.fan_taps ?? 0}(${t.fan_active ?? 0}명)`
           : view.stage === 'r3' ? (r ? (r.val != null ? `${r.val} 냄` : '✅ 골랐음') : '🤔 고르는 중')
             : r ? (r.foul ? '💥 실패' : `⚾ ${r.val}번 만에`) : `${t.bb?.length ?? 0}번 던짐`
-      return <span key={t.team} style={{ '--tc': TEAMS[t.team].color }}>{t.avatar} {TEAMS[t.team].label} {txt}</span> })}</div>
+      const last = view.stage === 'fin' ? info?.guesses?.[t.team]?.at(-1) : null
+      return <span key={t.team} style={{ '--tc': TEAMS[t.team].color }}>{t.avatar} {TEAMS[t.team].label} {txt}{last ? ` · 최근 ${last.slice(0, 3)} ${bbHint(+last[4], +last[6])}` : ''}</span> })}</div>
+    {view.stage === 'fin' && info?.secret && <div className="rc-secret">🔒 정답 <b>{info.secret.split('').join(' ')}</b> <small>진행자만 보여요 · 참가자 화면엔 결과 때 공개</small></div>}
     {view.stage !== 'r1' && view.stage !== 'r2' && <div className="lead">{view.stage === 'r3' ? '셋 다 고르면 3초 뒤 공개돼요. 공개를 보고 다음 판으로!' : '모두 맞히거나 10번을 다 쓰면 바로 끝나요. 그다음 [라운드 결과]로.'}</div>}
   </div>
 }
