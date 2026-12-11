@@ -143,8 +143,8 @@ export default function RaceDemo() {
       <div className="dm-card">
         <h2><Gift size={20} />순위별 혜택</h2>
         <ul className="dm-rules">
-          <li><b>1등</b>: 드레스 코드 색 1순위 · 요리 재료 1순위 · 요리 대결 순서 결정권</li>
-          <li><b>2등</b>: 드레스 코드 색 2순위 · 요리 재료 2순위</li>
+          <li><b>1등</b>: 드레스 코드 색 1순위 · 요리 대결 순서 결정권</li>
+          <li><b>2등</b>: 드레스 코드 색 2순위</li>
           <li><b>3등</b>: 남은 색 · 설거지·정리 미션 🧽</li>
         </ul>
       </div>
