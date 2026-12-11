@@ -5,7 +5,8 @@ import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 import { startScreenFit } from '../lib/fit'
 import { DEMO } from '../lib/demo'
 import { BENEFITS, DRESS, ORDER, ROUNDS, TEAMS, at, joined, useMoves, useNow, useRace } from './api'
-import { Car, Checker, Confetti, Lights, TimingTower, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
+import { BRAIN_LAPS, Car, Checker, CmdCard, Confetti, Lights, TimingTower, brainCommands, brainEnd, goState, lightsState, r2dist, recordText, zoneCells } from './parts'
+import { BananaBar, BananaFlash } from './banana'
 import ZoneMap from './ZoneMap'
 import { sfx } from './sfx'
 
@@ -49,7 +50,7 @@ export default function RaceScreen() {
   switch (view.phase) {
     case 'lobby': main = <Lobby view={view} />; break
     case 'intro': main = <Intro view={view} />; break
-    case 'play': main = view.stage === 'r1' ? <R1Board view={view} /> : view.stage === 'r2' ? <R2Board view={view} /> : view.stage === 'r3' ? <R3Board view={view} /> : <PitBoard view={view} />; break
+    case 'play': main = view.stage === 'r1' ? <R1Board view={view} /> : view.stage === 'r2' ? <R2Board view={view} /> : view.stage === 'r3' ? <R3Board view={view} /> : <BrainBoard view={view} />; break
     case 'result': main = <ResultBoard view={view} />; break
     case 'podium': main = <Podium view={view} />; break
     default: main = <Benefits view={view} />
@@ -63,6 +64,7 @@ export default function RaceScreen() {
     {error && <div className="rc-net">연결 다시 잇는 중…</div>}
     {!DEMO && <SfxChip />}
     <PhaseSfx view={view} />
+    <BananaFlash view={view} />
     <FeedLayer floats={floats} chats={chats} />
   </div>
 }
@@ -158,7 +160,7 @@ export function R1Board({ view, m = false }) {
   }, [st.on, st.out, view.go_at])
   const seen = useRef(new Set())
   useEffect(() => {
-    view.teams.forEach((t) => t.runs?.forEach((r) => { const k = `${view.go_at}:${t.team}:${r.a}`; if (r.a === view.attempt && !seen.current.has(k)) { seen.current.add(k); r.foul ? sfx.foul() : sfx.stop() } }))
+    view.teams.forEach((t) => t.runs?.forEach((r) => { const k = `${view.go_at}:${t.team}:${r.a}`; if (r.a === view.attempt && !seen.current.has(k)) { seen.current.add(k); r.foul ? (sfx.foul(), sfx.fail(0.7)) : sfx.stop() } }))
   })
   const all = joined(view)
   const fastest = Math.min(...all.map((t) => t.runs?.find((r) => r.a === view.attempt && !r.foul)?.val ?? 9999))
@@ -229,7 +231,7 @@ export function R3Board({ view, m = false }) {
     return { crash: Object.keys(by).filter((z) => by[z].length > 1).map(Number), win: Object.keys(by).filter((z) => by[z].length === 1).map(Number), by }
   }, [g.ended, JSON.stringify(all.map(zoneOfTeam))]) // eslint-disable-line
   const played = useRef('')
-  useEffect(() => { if (reveal && played.current !== view.go_at) { played.current = view.go_at; reveal.crash.length ? sfx.crash() : sfx.score() } }, [reveal, view.go_at])
+  useEffect(() => { if (reveal && played.current !== view.go_at) { played.current = view.go_at; reveal.crash.length ? (sfx.crash(), sfx.fail(0.8)) : sfx.score() } }, [reveal, view.go_at])
   const cnt = useRef(null)
   useEffect(() => { if (g.count && g.count !== cnt.current) { cnt.current = g.count; sfx.count() } else if (!g.count && cnt.current) { cnt.current = 0; sfx.count(true) } }, [g.count])
   return <div className="gp-r3b">
@@ -251,32 +253,56 @@ export function R3Board({ view, m = false }) {
 }
 
 // ── 결승 피트스톱 ──
-export function PitBoard({ view, m = false }) {
-  const now = useNow(40)
+// ── 결승 브레인 랩(관전): 모든 폰과 같은 지시가 같은 시각에 뜬다. 드라이버가 리타이어하면 💥 ──
+export function BrainBoard({ view, m = false }) {
+  const now = useNow(60)
+  const cmds = useMemo(() => brainCommands(view.seed), [view.seed])
   const g0 = at(view.go_at)
-  const el = Math.max(0, now - g0)
-  const pre = now < g0 ? Math.ceil((g0 - now) / 1000) : 0
-  const hidden = !pre && el > 3000
+  const el = now - g0
+  const pre = el < 0 ? Math.ceil(-el / 1000) : 0
+  const cur = cmds.find((c) => el >= c.t0 && el < c.t1)
+  const lap = cur ? cur.i + 1 : Math.min(BRAIN_LAPS, cmds.filter((c) => c.t1 <= el).length)
   const all = joined(view)
-  const stoppedN = all.filter((t) => t.runs?.length).length
-  const beat = useRef(0)
-  useEffect(() => {
-    if (pre) return
-    const s = Math.floor(el / 1000)
-    if (hidden && s !== beat.current && stoppedN < all.length) { beat.current = s; sfx.heartbeat() }
-  }, [Math.floor(el / 1000)]) // eslint-disable-line
+  const out = (t) => t.runs?.[0]
+  const alive = all.filter((t) => !out(t) || out(t).val >= BRAIN_LAPS)
   const seen = useRef(new Set())
-  useEffect(() => { all.forEach((t) => { if (t.runs?.length && !seen.current.has(t.team)) { seen.current.add(t.team); sfx.stop() } }) })
-  return <div className={`gp-pitb ${hidden ? 'dark' : ''}`}>
-    <div className="gp-pitb-label">TARGET <b>10.00</b></div>
-    <div className={`gp-pitb-watch num ${hidden ? 'glitch' : ''}`}>{pre ? pre : hidden ? '??.??' : (el / 1000).toFixed(2)}</div>
-    <p className="gp-pitb-msg">{pre ? '정확히 10초에 멈춰라!' : hidden ? '시계가 사라졌다… 감으로 멈춰라!' : '3초 뒤 시계가 사라집니다'}</p>
-    <div className="gp-pitb-drivers">{all.map((t) => <div key={t.team} className={`gp-pitb-d ${t.runs?.length ? 'stop' : ''}`} style={{ '--tc': TEAMS[t.team].color }}>
-      <span>{t.avatar}</span><b>{TEAMS[t.team].label}</b><em>{t.runs?.length ? 'STOP ✓' : '…'}</em></div>)}</div>
+  useEffect(() => { all.forEach((t) => { const r = out(t); if (r && !seen.current.has(t.team)) { seen.current.add(t.team); r.val >= BRAIN_LAPS ? sfx.fanfare() : sfx.fail() } }) })
+  const lastLap = useRef(0)
+  useEffect(() => { if (cur && cur.i !== lastLap.current) { lastLap.current = cur.i; sfx.lap() } }, [cur?.i]) // eslint-disable-line
+  const ended = el > brainEnd(cmds) || all.every((t) => out(t))
+  return <div className="gp-brainb">
+    <div className="gp-brainb-top"><span className="gp-clock num">{pre ? pre : `LAP ${lap}`}</span><span>{pre ? '곧 출발! 지시대로 색을 누르세요' : ended ? '🏁 브레인 랩 종료!' : `생존 ${alive.length}명 · 갈수록 빨라져요`}</span></div>
+    {pre ? <div className="gp-bigcount" key={pre}>{pre}</div> : ended ? <div className="gp-cmd big idle"><b>🏁</b><small>결과 발표를 기다려요</small></div> : <CmdCard cmd={cur} big={!m} />}
+    {cur && !ended && <div className="gp-cmdbar"><i key={cur.i} style={{ animationDuration: `${cur.t1 - cur.t0}ms` }} /></div>}
+    <div className="gp-brainb-drivers">{all.map((t) => { const r = out(t)
+      return <div key={t.team} className={`gp-bd ${r ? (r.val >= BRAIN_LAPS ? 'win' : 'dead') : 'alive'}`} style={{ '--tc': TEAMS[t.team].color }}>
+        <Car team={t.team} avatar={t.avatar} size={m ? 0.45 : 0.8} className={r && r.val < BRAIN_LAPS ? 'spin' : ''} />
+        <b>{TEAMS[t.team].label}</b><em>{r ? (r.val >= BRAIN_LAPS ? '🏁 완주!' : `💥 ${r.val}랩 통과 · 리타이어`) : '생존 중'}</em></div> })}</div>
   </div>
 }
 
-// ── 라운드 결과 ──
+// 라운드별 이름 호명(웃음 포인트): 번개 출발·부정출발왕·응원 MVP·충돌왕·브레인왕
+function awards(view) {
+  const all = joined(view), out = [], L = (t) => TEAMS[t.team].label
+  if (view.stage === 'r1') {
+    const best = all.flatMap((t) => (t.runs ?? []).filter((r) => !r.foul && r.val != null).map((r) => ({ t, v: r.val }))).sort((a, b) => a.v - b.v)[0]
+    if (best) out.push(`⚡ 번개 출발 ${best.t.avatar} ${L(best.t)} ${(best.v / 1000).toFixed(3)}초`)
+    const fouls = all.map((t) => ({ t, n: (t.runs ?? []).filter((r) => r.foul).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]
+    if (fouls) out.push(`🌀 부정출발왕 ${fouls.t.avatar} ${L(fouls.t)} (${fouls.n}회)`)
+  } else if (view.stage === 'r2') {
+    if (view.mvp) out.push(`📣 응원 MVP ${view.mvp.name}(${TEAMS[view.mvp.team].label}) ${view.mvp.n}연타`)
+    const top = all.slice().sort((a, b) => (b.runs?.[0]?.val ?? 0) - (a.runs?.[0]?.val ?? 0))[0]
+    if (top) out.push(`💪 연타왕 ${top.avatar} ${L(top)} ${top.runs?.[0]?.val ?? 0}회`)
+  } else if (view.stage === 'r3') {
+    const cr = all.map((t) => ({ t, n: (t.runs ?? []).filter((r) => r.val != null && r.pts === 0).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0]
+    if (cr) out.push(`💥 충돌왕 ${cr.t.avatar} ${L(cr.t)} (${cr.n}번 쾅)`)
+  } else {
+    const best = all.slice().sort((a, b) => (b.runs?.[0]?.val ?? -1) - (a.runs?.[0]?.val ?? -1))[0]
+    if (best?.runs?.[0]) out.push(`🧠 브레인왕 ${best.avatar} ${L(best)} ${Math.min(BRAIN_LAPS, best.runs[0].val)}랩 통과`)
+  }
+  return out
+}
+
 export function ResultBoard({ view, m = false }) {
   const r = ROUNDS[view.stage]
   const rows = joined(view).map((t) => ({ ...t, p: t.points?.[view.stage] })).filter((t) => t.p).sort((a, b) => b.p.place - a.p.place || b.team - a.team)
@@ -292,14 +318,16 @@ export function ResultBoard({ view, m = false }) {
   }, [view.stage, view.phase_at, rows.length]) // eslint-disable-line
   return <div className="gp-result">
     <h1><em>{r.no}</em> {r.icon} {r.name} 결과</h1>
-    <div className="gp-result-rows">{rows.map((t, i) => { const vis = i < shown; const stop = fin ? t.runs?.[0]?.val : null
+    <div className="gp-result-rows">{rows.map((t, i) => { const vis = i < shown
       return <div key={t.team} className={`gp-result-row p${t.p.place} ${vis ? 'in' : ''}`} style={{ '--tc': TEAMS[t.team].color, order: t.p.place }}>
         <span className="gp-rpos">P{t.p.place}</span>
         <Car team={t.team} avatar={t.avatar} size={m ? 0.4 : 0.8} />
         <span className="gp-rname"><b>{TEAMS[t.team].label}</b><small>{t.name}</small></span>
-        <span className="gp-rrec num">{vis ? (fin && stop != null ? <>{(stop / 1000).toFixed(2)}초 <small>{recordText('fin', t.p.score)}</small></> : recordText(view.stage, t.p.score)) : '???'}</span>
+        <span className="gp-rrec num">{vis ? recordText(view.stage, t.p.score) : '???'}</span>
         <span className="gp-rpts num">{vis ? `+${t.p.pts}` : ''}</span>
       </div> })}</div>
+    {shown >= rows.length && rows.length > 0 && <div className="gp-awards">{awards(view).map((a) => <span key={a}>{a}</span>)}</div>}
+    {!m && <BananaBar view={view} />}
     <p className="gp-result-next">{view.stage === 'fin' ? '🏆 이제 종합 시상대!' : `NEXT ▶ ${ROUNDS[ORDER[ORDER.indexOf(view.stage) + 1]].icon} ${ROUNDS[ORDER[ORDER.indexOf(view.stage) + 1]].name}`}</p>
   </div>
 }

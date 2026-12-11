@@ -67,7 +67,7 @@ export function recordText(stage, score) {
   if (stage === 'r1') return score >= 3000 ? '기록 없음' : `${(score / 1000).toFixed(3)}초`
   if (stage === 'r2') return `${score}m`
   if (stage === 'r3') return `${score}점`
-  return score >= 99999 ? '못 멈춤' : `±${(score / 1000).toFixed(2)}초`
+  return score < 0 ? '기록 없음' : `${Math.ceil(score / 100000)}랩 통과`
 }
 
 // 폭죽
@@ -89,4 +89,49 @@ export function RaceStrip({ view, me }) {
   const top = Math.max(60, ...all.map(r2dist)) * 1.08
   return <div className="gp-strip">{all.map((t) => <div key={t.team} className={t.team === me ? 'me' : ''} style={{ '--tc': TEAMS[t.team].color }}>
     <b>{TEAMS[t.team].label}</b><span><i style={{ left: `calc((100% - 28px) * ${Math.min(1, r2dist(t) / top)})` }}>{t.avatar}</i></span><em className="num">{r2dist(t)}m</em></div>)}</div>
+}
+
+// ── 결승 브레인 랩(청기백기 서바이벌) ──
+// 모든 폰이 같은 seed 로 같은 지시 순서·시간표를 만든다. 지시는 갈수록 짧아진다.
+export const COLORS = [
+  { k: 'r', name: '빨강', hex: '#ff3b3b' }, { k: 'y', name: '노랑', hex: '#ffd400' },
+  { k: 'g', name: '초록', hex: '#22d36b' }, { k: 'b', name: '파랑', hex: '#3b82ff' },
+]
+export const BRAIN_LAPS = 25
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+/**
+ * kind: tap(그 색 눌러) · dont(그 색만 누르지 마, 안 눌러도 통과) · except(그 색 말고 아무거나)
+ *       ink(글자의 '색깔'을 눌러) · word(글자의 '뜻'대로 눌러)
+ * valid: 눌러서 통과하는 색들, needTap: 시간 안에 안 누르면 탈락
+ */
+export function brainCommands(seed) {
+  const rnd = mulberry32(seed || 1), out = []
+  let t = 0
+  for (let i = 0; i < BRAIN_LAPS; i++) {
+    const win = Math.max(800, Math.round(2300 * Math.pow(0.92, i)))
+    const c = Math.floor(rnd() * 4)
+    let kind = 'tap'
+    if (i >= 2) { const r = rnd(); kind = r < 0.3 ? 'tap' : r < 0.5 ? 'dont' : r < 0.65 ? 'except' : r < 0.83 ? 'ink' : 'word' }
+    let w = c
+    if (kind === 'ink' || kind === 'word') { w = (c + 1 + Math.floor(rnd() * 3)) % 4 }   // 글자 뜻(w) ≠ 글자 색(c)
+    const all = [0, 1, 2, 3]
+    const valid = kind === 'tap' ? [c] : kind === 'dont' || kind === 'except' ? all.filter((x) => x !== c) : kind === 'ink' ? [c] : [w]
+    out.push({ i, t0: t, t1: t + win, kind, c, w, valid, needTap: kind !== 'dont' })
+    t += win + 450
+  }
+  return out
+}
+export const brainEnd = (cmds) => cmds[cmds.length - 1].t1 + 300
+
+// 지시 카드(드라이버 폰·관전 화면 공용)
+export function CmdCard({ cmd, big = false }) {
+  if (!cmd) return <div className={`gp-cmd ${big ? 'big' : ''} idle`}><b>●●●</b><small>다음 지시</small></div>
+  const C = COLORS[cmd.c], W = COLORS[cmd.w]
+  let prompt, main
+  if (cmd.kind === 'tap') { prompt = '눌러!'; main = <b style={{ color: C.hex }}>{C.name}</b> }
+  else if (cmd.kind === 'dont') { prompt = '✋ 이 색만 누르지 마!'; main = <b style={{ color: C.hex }}>{C.name}</b> }
+  else if (cmd.kind === 'except') { prompt = '말고 아무거나!'; main = <b style={{ color: C.hex }}>{C.name}</b> }
+  else if (cmd.kind === 'ink') { prompt = '글자 색깔을 눌러!'; main = <b style={{ color: C.hex }}>{W.name}</b> }
+  else { prompt = '글자 뜻대로 눌러!'; main = <b style={{ color: C.hex }}>{W.name}</b> }
+  return <div className={`gp-cmd ${big ? 'big' : ''} k-${cmd.kind}`} key={cmd.i}>{main}<small>{prompt}</small></div>
 }

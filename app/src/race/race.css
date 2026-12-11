@@ -715,3 +715,71 @@
 .rc-dm-stage { grid-template-columns: 250px 250px minmax(0, 1fr); }
 .rc-dm-stage .dm-f { order: 1; } .rc-dm-stage .dm-r { order: 2; } .rc-dm-stage .dm-tv { order: 3; opacity: 0.85; }
 @media (max-width: 900px) { .rc-dm-stage { grid-template-columns: 1fr; } }
+
+/* =====================================================================
+   🧠 결승 브레인 랩 · 🍌 바나나 · 웃긴 실패 연출 · 이름 호명
+   ===================================================================== */
+.gp-car.spin { animation: carSpin 1.4s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes carSpin { 0% { transform: rotate(0) translateX(0); } 60% { transform: rotate(900deg) translateX(10px); } 80% { transform: rotate(1060deg) translateX(-4px); } 100% { transform: rotate(1080deg); } }
+
+/* 지시 카드 */
+.gp-cmd { display: grid; justify-items: center; gap: 4px; padding: 18px 10px; border-radius: 18px; background: #0b0b0f; border: 2px solid var(--gp-line); animation: cmdIn 0.18s ease-out both; text-align: center; }
+.gp-cmd b { font-size: 64px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 4px 0 #000; }
+.gp-cmd small { font-size: 22px; font-weight: 800; color: #fff; }
+.gp-cmd.k-dont { border-color: var(--gp-red); background: radial-gradient(circle, rgb(225 6 0 / 0.18), #0b0b0f 70%); }
+.gp-cmd.k-dont small { color: #ff8a8a; }
+.gp-cmd.k-ink, .gp-cmd.k-word { border-color: #a855f7; }
+.gp-cmd.idle b { color: #555; }
+.gp-cmd.big { padding: 26px 20px; } .gp-cmd.big b { font-size: 130px; } .gp-cmd.big small { font-size: 40px; }
+@keyframes cmdIn { from { transform: scale(1.25); opacity: 0; } }
+.gp-cmdbar { height: 8px; border-radius: 4px; background: #222; overflow: hidden; }
+.gp-cmdbar i { display: block; height: 100%; background: var(--gp-yel); animation: cmdBar linear forwards; transform-origin: left; }
+@keyframes cmdBar { from { transform: scaleX(1); } to { transform: scaleX(0); background: var(--gp-red); } }
+
+/* 드라이버 폰: 색 버튼 4개 */
+.gp-brain { flex: 1; display: flex; flex-direction: column; gap: 10px; position: relative; user-select: none; -webkit-user-select: none; }
+.gp-cbtns { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; min-height: 260px; touch-action: manipulation; }
+.gp-cbtns button { border-radius: 22px; background: var(--cc); color: #000; font-size: 30px; font-weight: 900; box-shadow: 0 8px 0 color-mix(in srgb, var(--cc) 50%, #000); transition: transform 0.05s, box-shadow 0.05s; }
+.gp-cbtns button:active { transform: translateY(6px); box-shadow: 0 2px 0 color-mix(in srgb, var(--cc) 50%, #000); }
+.gp-pressflash { position: fixed; inset: 0; pointer-events: none; animation: pressFlash 0.35s ease-out forwards; z-index: 5; }
+.gp-pressflash.ok { background: rgb(51 255 136 / 0.25); } .gp-pressflash.bad { background: rgb(225 6 0 / 0.5); }
+@keyframes pressFlash { to { opacity: 0; } }
+.gp-brain.over { align-items: stretch; }
+.gp-brain-res { display: grid; justify-items: center; gap: 4px; text-align: center; }
+.gp-brain-res b { font-size: 44px; font-weight: 900; font-style: italic; } .gp-brain.dead .gp-brain-res b { color: #ff6b6b; } .gp-brain.win .gp-brain-res b { color: #33ff88; }
+.gp-brain-res em { font-style: normal; font-size: 30px; font-weight: 900; color: var(--gp-yel); } .gp-brain-res small { color: #ccc; font-size: 16px; }
+
+/* 관전 보드 */
+.gp-brainb { flex: 1; display: grid; align-content: center; gap: 14px; position: relative; }
+.gp-brainb-top { display: flex; align-items: baseline; gap: 16px; } .gp-brainb-top span:last-child { font-size: 22px; font-weight: 800; color: #ddd; }
+.gp-brainb-drivers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.gp-bd { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; border-radius: 12px; background: var(--gp-panel); border-top: 4px solid var(--tc); }
+.gp-bd b { color: var(--tc); font-style: italic; font-size: 20px; } .gp-bd em { font-style: normal; font-weight: 800; font-size: 16px; }
+.gp-bd.alive em { color: #33ff88; } .gp-bd.dead { opacity: 0.75; } .gp-bd.dead em { color: #ff6b6b; animation: land 0.4s var(--ease) both; } .gp-bd.win em { color: var(--gp-yel); }
+.gp-mob .gp-brainb { gap: 10px; } .gp-mob .gp-brainb-top .gp-clock { font-size: 32px; min-width: 0; } .gp-mob .gp-brainb-top span:last-child { font-size: 15px; }
+.gp-mob .gp-cmd b { font-size: 52px; } .gp-mob .gp-cmd small { font-size: 18px; }
+.gp-mob .gp-brainb-drivers { gap: 6px; } .gp-mob .gp-bd { padding: 8px 4px; } .gp-mob .gp-bd b { font-size: 14px; } .gp-mob .gp-bd em { font-size: 12px; text-align: center; }
+
+/* 이름 호명 */
+.gp-awards { display: flex; flex-wrap: wrap; gap: 8px; }
+.gp-awards span { padding: 6px 14px; border-radius: 999px; background: rgb(255 212 0 / 0.12); border: 1px solid rgb(255 212 0 / 0.5); color: var(--gp-yel); font-weight: 800; font-size: 20px; animation: sbPop 0.6s var(--ease) both; }
+.gp-awards span:nth-child(2) { animation-delay: 0.25s; }
+.gp-mob .gp-awards span { font-size: 13px; padding: 4px 10px; }
+
+/* 🍌 바나나 */
+.gp-banana { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: rgb(255 212 0 / 0.1); border: 2px dashed rgb(255 212 0 / 0.5); }
+.gp-banana > span { font-size: 30px; } .gp-banana p { margin: 0; flex: 1; font-size: 17px; line-height: 1.4; } .gp-banana em { font-style: normal; color: #ff6b6b; font-weight: 900; }
+.gp-banana.mine { border-style: solid; border-color: var(--gp-yel); animation: blink 1.4s infinite; }
+.gp-banana.mine button { width: 100%; min-height: 64px; border-radius: 16px; background: var(--gp-yel); color: #000; font-size: 24px; font-weight: 900; box-shadow: 0 6px 0 #8a7400; }
+.gp-banana.mine button:active { transform: translateY(5px); box-shadow: 0 1px 0 #8a7400; }
+.gp-banana.wait { opacity: 0.85; }
+.gp-result .gp-banana p { font-size: 22px; }
+.gp-bflash { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; align-content: center; gap: 10px; background: radial-gradient(circle, color-mix(in srgb, var(--tc) 35%, transparent), rgb(0 0 0 / 0.8)); pointer-events: none; animation: sbIn 0.25s both; text-align: center; }
+.gp-bflash-peel { font-size: 160px; animation: peel 0.7s cubic-bezier(0.3, 1.4, 0.6, 1) both; }
+.gp-bflash.m .gp-bflash-peel { font-size: 96px; }
+@keyframes peel { from { transform: translate(-60vw, -40vh) rotate(-540deg) scale(0.4); } }
+.gp-bflash-car { animation: land 0.4s 0.6s both; }
+.gp-bflash-car .gp-car.spin { animation-delay: 0.7s; }
+.gp-bflash b { font-size: 64px; font-weight: 900; font-style: italic; color: #fff; text-shadow: 0 0 30px var(--tc); animation: land 0.5s 0.9s both; } .gp-bflash.m b { font-size: 34px; }
+.gp-bflash b em { font-style: normal; color: #ff3b3b; }
+.gp-bflash small { font-size: 24px; color: #fff; opacity: 0.9; } .gp-bflash.m small { font-size: 15px; }

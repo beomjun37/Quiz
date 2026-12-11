@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { unlockAudio } from '../lib/fx'
 import { rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { CHEERS, QUICK_CHATS, ORDER, ROUNDS, TEAMS, at, bump, demoMe, errText, joined, sendMove, standings, store, useMoves, useNow, useRace, zoneOf } from './api'
-import { Car, Lights, RaceStrip, goState, lightsState, recordText, zoneCells } from './parts'
-import { FeedLayer, Intro, PitBoard, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
+import { BRAIN_LAPS, COLORS, Car, CmdCard, Lights, RaceStrip, brainCommands, brainEnd, goState, lightsState, recordText, zoneCells } from './parts'
+import { BrainBoard, FeedLayer, Intro, Podium, R1Board, R3Board, ResultBoard, Benefits, useFeed } from './RaceScreen'
+import { BananaBar, BananaFlash } from './banana'
 import ZoneMap, { placeOf } from './ZoneMap'
 import { Entry } from './Join'
 import { RacerPick } from './Pick'
@@ -38,6 +39,7 @@ export default function RacePhone({ fanOnly = false }) {
     {error && view && <div className="err">연결이 잠깐 끊겼어요. 다시 잇는 중…</div>}
     {body}
     {me && view?.me && !(me.role === 'racer' && view.phase === 'play') && <FeedLayer floats={floats} chats={chats} m />}
+    {me && view?.me && <BananaFlash view={view} m />}
   </div>
 }
 
@@ -76,8 +78,8 @@ function Driver({ view, token, refetch }) {
       if (view.stage === 'r1') return <R1 view={view} token={token} team={me.team} />
       if (view.stage === 'r2') return <Tapper view={view} who={token} team={me.team} racer />
       if (view.stage === 'r3') return <R3 view={view} token={token} team={me.team} refetch={refetch} />
-      return <Pit view={view} token={token} />
-    case 'result': return <>{head}<StageResult view={view} team={me.team} /><div className="gp-mob"><ResultBoard view={view} m /></div><MiniTower view={view} me={me.team} /></>
+      return DEMO ? <div className="gp-mob"><BrainBoard view={view} m /></div> : <Brain view={view} token={token} team={me.team} />
+    case 'result': return <>{head}<StageResult view={view} team={me.team} /><BananaBar view={view} me={me} who={token} onDone={refetch} /><div className="gp-mob"><ResultBoard view={view} m /></div><MiniTower view={view} me={me.team} /></>
     case 'podium': return <>{head}<div className="gp-mob"><Podium view={view} m /></div></>
     default: return <>{head}<RacerPick view={view} token={token} refetch={refetch} /><div className="gp-mob"><Benefits view={view} m /></div></>
   }
@@ -123,7 +125,7 @@ function R1({ view, token, team }) {
     if (!st.out || out.current == null) res = { foul: true }
     else { const ms = Math.round(t - out.current); res = ms < 100 ? { foul: true, early: ms } : { ms } }
     setMine(res); buzz(res.foul ? [100, 50, 100] : 30)
-    if (res.foul) sfx.foul()
+    if (res.foul) { sfx.foul(); sfx.fail(0.6) }
     try { await rpc('rc_run', { p_token: token, p_attempt: view.attempt, p_val: res.ms ?? 0, p_foul: !!res.foul }, { retry: true }); bump() } catch { /* 기록 실패해도 화면은 유지 */ }
   }
   const r = (done ? (done.foul ? { foul: true } : done.val != null ? { ms: done.val } : null) : null) ?? mine
@@ -131,7 +133,7 @@ function R1({ view, token, team }) {
     <div className="gp-r1-head"><b>🚦 스타트 신호</b><span>출발 {view.attempt} / 3</span></div>
     <Lights on={st.on} out={st.out} />
     <div className="gp-r1-msg">
-      {r ? (r.foul ? <><b>부정출발!</b><small>불이 다 꺼진 뒤에 눌러야 해요</small></>
+      {r ? (r.foul ? <><Car team={team} avatar={view.me.avatar} size={1} className="spin" /><b>부정출발!</b><small>불이 다 꺼진 뒤에 눌러야 해요</small></>
         : r.miss ? <><b>놓쳤어요</b><small>1.000초로 기록돼요</small></>
           : <><b className="num">{(r.ms / 1000).toFixed(3)}<small>초</small></b><small>{r.ms < 250 ? '번개 출발! ⚡' : r.ms < 350 ? '좋은 출발!' : '조금 늦었어요'}</small></>)
         : st.pre > 0 ? <><b>손가락 준비</b><small>화면 아무 데나 누르면 돼요 · {st.pre}</small></>
@@ -263,34 +265,73 @@ function R3({ view, token, team }) {
   </div>
 }
 
-// ── 결승 피트스톱: 정확히 10초에 멈추기. 3초 뒤 시계가 사라진다 ──
-function Pit({ view, token }) {
+// ── 결승 브레인 랩: 지시대로 색 버튼. 함정에 낚이거나 시간 안에 못 누르면 리타이어 ──
+function Brain({ view, token, team }) {
+  const cmds = useMemo(() => brainCommands(view.seed), [view.seed])
+  const start = useRef(null)                  // 이 폰에서 GO 가 된 순간(performance 시각)
+  const st = useRef({ idx: 0, done: new Set(), react: 0, laps: 0, dead: false, sent: false })
   const [, re] = useState(0)
-  const start = useRef(null)
-  const [stopped, setStopped] = useState(null)
-  const key = view.go_at
-  const done = view.teams.find((x) => x.team === view.me.team)?.runs?.[0]
-  useEffect(() => { start.current = null; setStopped(null) }, [key])
-  useEffect(() => {
-    let raf
-    const loop = () => { if (start.current == null && serverNow() >= at(view.go_at)) start.current = performance.now(); re((n) => n + 1); raf = requestAnimationFrame(loop) }
-    raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf)
-  }, [key]) // eslint-disable-line
-  const el = start.current != null ? performance.now() - start.current : 0
-  const pre = start.current == null ? Math.ceil((at(view.go_at) - serverNow()) / 1000) : 0
-  const stop = async (e) => {
-    if (stopped || done || start.current == null) return
-    const ms = Math.round((e.timeStamp || performance.now()) - start.current)
-    setStopped(ms); buzz(60); sfx.stop()
-    try { await rpc('rc_run', { p_token: token, p_attempt: 1, p_val: ms }); bump() } catch { /* noop */ }
+  const [res, setRes] = useState(null)        // { laps, dead, why }
+  const [flash, setFlash] = useState(null)    // 방금 누른 결과 ok | bad
+  const key = `${view.go_at}:${view.seed}`
+  const done = view.teams.find((x) => x.team === team)?.runs?.[0]
+  useEffect(() => { start.current = null; st.current = { idx: 0, done: new Set(), react: 0, laps: 0, dead: false, sent: false }; setRes(null) }, [key])
+  const finish = async (dead, why) => {
+    const s = st.current; if (s.sent) return
+    s.sent = true; s.dead = dead
+    setRes({ laps: s.laps, dead, why })
+    if (dead) { sfx.fail(); buzz([120, 60, 120]) } else { sfx.fanfare(); buzz([60, 40, 60, 40, 200]) }
+    try { await rpc('rc_run', { p_token: token, p_attempt: 1, p_val: s.laps, p_foul: false, p_extra: Math.round(s.react) }); bump() } catch { /* noop */ }
   }
-  const isDone = stopped != null || !!done
-  const hidden = el > 3000
-  return <div className={`gp-pit ${hidden ? 'dark' : ''} ${isDone ? 'done' : ''}`}>
-    <div className="gp-r3-head"><b>⏱️ 피트스톱 · FINAL</b><span>포인트 2배</span></div>
-    <div className="gp-watch num">{isDone ? 'STOP' : pre > 0 ? pre : hidden ? '??.??' : (el / 1000).toFixed(2)}</div>
-    <p className="gp-pit-msg">{isDone ? '멈췄어요! 기록은 결과 발표 때 공개돼요 🥁' : pre > 0 ? '시계가 0부터 올라가요. 정확히 10.00초에 STOP!' : hidden ? '시계가 사라졌어요… 마음속으로 세세요' : '10.00초에 멈추세요!'}</p>
-    <button className="gp-stopbtn" onPointerDown={stop} disabled={isDone || pre > 0}>STOP</button>
+  useEffect(() => {
+    if (done) return
+    let raf
+    const loop = () => {
+      if (start.current == null && serverNow() >= at(view.go_at)) start.current = performance.now()
+      const s = st.current
+      if (start.current != null && !s.sent) {
+        const el = performance.now() - start.current
+        // 시간이 끝난 지시 처리: 눌러야 했는데 안 눌렀으면 탈락, '누르지 마'는 통과
+        for (const c of cmds) {
+          if (c.t1 > el || s.done.has(c.i)) continue
+          s.done.add(c.i)
+          if (c.needTap) { finish(true, '시간 초과! 못 눌렀어요'); break }
+          s.laps++; sfx.lap()
+        }
+        if (!s.sent && el > brainEnd(cmds)) finish(false)
+      }
+      re((n) => n + 1)
+      if (!st.current.sent) raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [key, done]) // eslint-disable-line
+  const el = start.current != null ? performance.now() - start.current : -1
+  const cur = el >= 0 ? cmds.find((c) => el >= c.t0 && el < c.t1) : null
+  const pre = start.current == null ? Math.max(1, Math.ceil((at(view.go_at) - serverNow()) / 1000)) : 0
+  const press = (ci, e) => {
+    const s = st.current
+    if (s.sent || !cur || s.done.has(cur.i)) return
+    s.done.add(cur.i)
+    if (cur.valid.includes(ci)) {
+      s.laps++; if (cur.needTap) s.react += (e.timeStamp || performance.now()) - start.current - cur.t0
+      setFlash({ ok: true, k: cur.i }); sfx.tap(); buzz(15)
+    } else { setFlash({ ok: false, k: cur.i }); finish(true, cur.kind === 'dont' ? '누르지 말랬는데! 낚였어요' : '틀린 색!') }
+  }
+  const r = res ?? (done ? { laps: done.val, dead: done.val < BRAIN_LAPS } : null)
+  if (r) return <div className={`gp-brain over ${r.dead ? 'dead' : 'win'}`}>
+    <div className="gp-r3-head"><b>🧠 브레인 랩 · FINAL</b><span>포인트 2배</span></div>
+    <div className="gp-garage"><Car team={team} avatar={view.me.avatar} size={1.6} className={r.dead ? 'spin' : ''} /></div>
+    <div className="gp-brain-res"><b>{r.dead ? '💥 리타이어!' : '🏁 완주!'}</b><em className="num">{r.laps}랩 통과</em>{r.why && <small>{r.why}</small>}</div>
+    <p className="lead center-t">다른 드라이버가 끝날 때까지 기다려요 🥁</p>
+  </div>
+  return <div className="gp-brain">
+    <div className="gp-r3-head"><b>🧠 브레인 랩</b><span className="num">{cur ? `LAP ${cur.i + 1}` : ''}</span><span>{st.current.laps}랩 통과</span></div>
+    {pre > 0 ? <Countdown n={pre} /> : null}
+    <CmdCard cmd={cur} />
+    <div className="gp-cmdbar">{cur && <i key={cur.i} style={{ animationDuration: `${cur.t1 - cur.t0}ms` }} />}</div>
+    <div className="gp-cbtns">{COLORS.map((c, i) => <button key={c.k} style={{ '--cc': c.hex }} onPointerDown={(e) => { e.preventDefault(); press(i, e) }} aria-label={c.name}>{c.name}</button>)}</div>
+    {flash && <i key={`f${flash.k}`} className={`gp-pressflash ${flash.ok ? 'ok' : 'bad'}`} />}
   </div>
 }
 
@@ -308,7 +349,7 @@ function Fan({ view, fid, onLeave }) {
   const ourT = view.teams.find((t) => t.team === me.team)
   const board = view.phase === 'lobby' ? <FanStage view={view} team={me.team} />
     : view.phase === 'intro' ? <Intro view={view} m />
-      : view.phase === 'play' ? (view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <PitBoard view={view} m />)
+      : view.phase === 'play' ? (view.stage === 'r1' ? <R1Board view={view} m /> : view.stage === 'r3' ? <R3Board view={view} m /> : <BrainBoard view={view} m />)
         : view.phase === 'result' ? <ResultBoard view={view} m />
           : view.phase === 'podium' ? <Podium view={view} m /> : <Benefits view={view} m />
   return <>
@@ -318,6 +359,7 @@ function Fan({ view, fid, onLeave }) {
     </div>
     {view.phase !== 'lobby' && <div className="gp-mob" key={`${view.phase}:${view.stage}`}>{board}</div>}
     {view.phase === 'lobby' && board}
+    <BananaBar view={view} me={me} who={fid} />
     {['intro', 'play', 'result'].includes(view.phase) && <MiniTower view={view} me={me.team} />}
     <FanChat view={view} fid={fid} />
     {view.phase !== 'end' && <div className="panel rc-stack">

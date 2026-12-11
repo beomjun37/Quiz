@@ -43,6 +43,14 @@ export const sfx = {
   },
   foul() { osc('sawtooth', 120, 0, 0.7, 0.2, { lp: 900 }); osc('sawtooth', 127, 0, 0.7, 0.16, { lp: 900 }) },    // 부정출발 부저
   chat() { osc('sine', 1320, 0, 0.06, 0.04); osc('sine', 1760, 0.05, 0.08, 0.03) },   // 채팅 도착: 톡
+  // 띠로리(슬픈 트롬본): 실패·탈락·바나나
+  fail(start = 0) {
+    [[392, 0, 0.32], [370, 0.34, 0.32], [349, 0.68, 0.32], [330, 1.02, 0.9]].forEach(([f, t, d], i) => {
+      osc('sawtooth', f, start + t, d, 0.1, { to: i === 3 ? f * 0.92 : null, lp: 1200 }); osc('square', f / 2, start + t, d, 0.04, { lp: 800 })
+    })
+  },
+  slip(start = 0) { osc('sine', 1400, start, 0.5, 0.12, { to: 200 }); noise(start, 0.4, 0.15, { type: 'bandpass', freq: 3000, to: 400 }) },   // 쭈욱 미끄러지는 소리
+  lap() { osc('triangle', 1760, 0, 0.06, 0.06) },
   tap() { osc('triangle', 1400 + Math.random() * 300, 0, 0.03, 0.05) },
   crash(start = 0) { noise(start, 0.7, 0.4, { freq: 1800, to: 200 }); osc('square', 90, start, 0.4, 0.25, { to: 40, lp: 600 }); osc('triangle', 1900, start + 0.02, 0.25, 0.08, { to: 700 }) },
   score(start = 0) { [880, 1175, 1568].forEach((f, i) => osc('triangle', f, start + i * 0.07, 0.25, 0.1)) },

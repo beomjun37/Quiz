@@ -49,10 +49,10 @@ export const ROUNDS = {
     rule: '빨간불 5개가 모두 꺼지는 순간 탭! 먼저 누르면 부정출발', how: '3번 출발해서 반응 시간 합이 짧은 순' },
   r2: { no: 'ROUND 2', name: '풀악셀', en: 'FULL THROTTLE', icon: '🔥', tries: 1,
     rule: '10초 동안 미친 듯이 연타! 팀원들 연타가 슬립스트림으로 더해져요', how: '대표 연타 + 팀원 평균 연타의 절반' },
-  r3: { no: 'ROUND 3', name: '눈치 존', en: 'MIND GAME', icon: '🧠', tries: 3,
+  r3: { no: 'ROUND 3', name: '눈치 존', en: 'MIND GAME', icon: '👀', tries: 3,
     rule: '4칸 중 점수 칸에 서세요. 다른 대표와 겹치면 충돌, 0점!', how: '3랩 동안 얻은 점수 합' },
-  fin: { no: 'FINAL', name: '피트스톱', en: 'PIT STOP', icon: '⏱️', tries: 1,
-    rule: '정확히 10.00초에 멈추세요. 3초 뒤 시계가 사라져요', how: '10초에 가장 가까운 순 · 포인트 2배' },
+  fin: { no: 'FINAL', name: '브레인 랩', en: 'BRAIN LAP', icon: '🧠', tries: 1,
+    rule: '지시대로 색 버튼을 누르세요. 함정 지시에 낚이면 리타이어! 갈수록 빨라져요', how: '오래 살아남은 순 · 포인트 2배' },
 }
 export const ORDER = ['r1', 'r2', 'r3', 'fin']
 export const AVATARS = ['🐯', '🐰', '🐻', '🦊', '🐼', '🐸', '🐧', '🦄', '🐶', '🐱']
@@ -72,7 +72,7 @@ export const ERR = {
   BAD_CODE: '인증번호가 맞지 않아요', BAD_NAME: '이름을 1~10자로 적어 주세요', AVATAR_TAKEN: '다른 팀이 고른 아바타예요',
   TOO_LATE: '시간이 끝났어요', CLOSED: '지금은 할 수 없어요', NOT_YET: '잠깐만요, 곧 열려요', NOT_RACER: '대표 정보가 없어요. 다시 입장해 주세요',
   NOT_YOUR_TURN: '아직 내 차례가 아니에요', COLOR_TAKEN: '이미 다른 팀이 고른 색이에요', BAD_PIN: 'PIN 이 틀렸어요', PIN_LOCKED: '잠시 잠겼어요. 5분 뒤 다시',
-  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', NOT_IN_Q: '문제가 열려 있을 땐 바꿀 수 없어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', CHAT_OFF: '지금은 채팅이 꺼져 있어요', TOO_FAST: '조금 천천히! 2초에 한 번 보낼 수 있어요', BAD_TEXT: '1~30자로 적어 주세요', FULL: '참관 인원이 다 찼어요',
+  ONLY_IN_LOBBY: '대기 단계에서만 바꿀 수 있어요', NOT_IN_Q: '문제가 열려 있을 땐 바꿀 수 없어요', BAD_CODES: '서로 다른 4자리 숫자 3개를 넣어 주세요', NOT_FAN: '다시 입장해 주세요', CHAT_OFF: '지금은 채팅이 꺼져 있어요', TOO_FAST: '조금 천천히! 2초에 한 번 보낼 수 있어요', BAD_TEXT: '1~30자로 적어 주세요', FULL: '참관 인원이 다 찼어요', NOT_LAST: '꼴찌 팀만 던질 수 있어요', NO_TARGET: '던질 상대가 없어요', ALREADY: '이번 라운드 바나나는 이미 날아갔어요',
 }
 export const errText = (e) => { const m = String(e?.message ?? e); const k = Object.keys(ERR).find((x) => m.includes(x)); return k ? ERR[k] : '연결이 불안정해요. 다시 눌러 주세요' }
 
