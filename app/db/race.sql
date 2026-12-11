@@ -304,7 +304,11 @@ begin
   if char_length(nm) not between 1 and 10 then raise exception 'BAD_NAME'; end if;
   if p_team not between 1 and 3 then raise exception 'BAD_TEAM'; end if;
   if (select count(*) from rc_fans) >= 200 and p_id is null then raise exception 'FULL'; end if;
-  if p_id is not null then update rc_fans set name = nm, team = p_team where id = p_id returning id into fid; end if;
+  -- 같은 폰에서 다시 들어오면(이름·팀 바꾸기) 예전 기록을 고쳐 쓴다(새로 쌓이지 않게)
+  if p_id is not null then
+    update rc_fans set name = nm, team = p_team where id = p_id returning id into fid;
+    if fid is not null then update rc_taps set team = p_team where fan = fid and team <> p_team; end if;
+  end if;
   if fid is null then insert into rc_fans (name, team) values (nm, p_team) returning id into fid; end if;
   return jsonb_build_object('ok', true, 'id', fid);
 end $$;
@@ -631,6 +635,7 @@ begin
   if p_action = 'info' then
     return jsonb_build_object('ok', true, 'codes', (select codes from rc_config where id = 1),
       'fin', (select coalesce(jsonb_agg(jsonb_build_object('team', team, 'val', val, 'ms', pts)), '[]') from rc_runs where stage = 'fin'),
+      'fans', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'team', team) order by team, created_at), '[]') from rc_fans),
       -- ⚾ 진행자만: 숫자야구 정답과 팀별 추측(숫자 포함)
       'secret', case when s.stage = 'fin' and s.phase <> 'intro' then (select bb_secret from rc_config where id = 1) end,
       'guesses', case when s.stage = 'fin' then (select coalesce(jsonb_object_agg(z.team, z.l), '{}') from (select x.team, jsonb_agg(x.guess || ' ' || x.s || 'S' || x.b || 'B' order by x.n) l from rc_guesses x group by x.team) z) end);
@@ -693,6 +698,10 @@ begin
 
   elsif p_action = 'kick' then
     delete from rc_racers where team = (p_arg->>'team')::int;
+    update rc_state set updated_at = now() where id = 1;
+
+  elsif p_action = 'kick_fan' then                   -- 잘못 들어온 응원단 한 명 내보내기
+    delete from rc_fans where id = (p_arg->>'id')::uuid;
     update rc_state set updated_at = now() where id = 1;
 
   elsif p_action = 'set_codes' then
