@@ -272,11 +272,11 @@ export function BrainBoard({ view, m = false }) {
   const ended = el > brainEnd(cmds) || all.every((t) => out(t))
   return <div className="gp-brainb">
     <div className="gp-brainb-top"><span className="gp-clock num">{pre ? pre : `LAP ${lap}`}</span><span>{pre ? '곧 출발! 지시대로 색을 누르세요' : ended ? '🏁 브레인 랩 종료!' : `생존 ${alive.length}명 · 갈수록 빨라져요`}</span></div>
-    {pre ? <div className="gp-bigcount" key={pre}>{pre}</div> : ended ? <div className="gp-cmd big idle"><b>🏁</b><small>결과 발표를 기다려요</small></div> : <CmdCard cmd={cur} big={!m} />}
+    {pre ? <div className="gp-bigcount" key={pre}>{pre}</div> : ended ? <div className={`gp-cmd ${m ? '' : 'big'} idle`}><b>🏁</b><small>결과 발표를 기다려요</small></div> : <CmdCard cmd={cur} big={!m} />}
     {cur && !ended && <div className="gp-cmdbar"><i key={cur.i} style={{ animationDuration: `${cur.t1 - cur.t0}ms` }} /></div>}
     <div className="gp-brainb-drivers">{all.map((t) => { const r = out(t)
       return <div key={t.team} className={`gp-bd ${r ? (r.val >= BRAIN_LAPS ? 'win' : 'dead') : 'alive'}`} style={{ '--tc': TEAMS[t.team].color }}>
-        <Car team={t.team} avatar={t.avatar} size={m ? 0.45 : 0.8} className={r && r.val < BRAIN_LAPS ? 'spin' : ''} />
+        <Car team={t.team} avatar={t.avatar} size={m ? 0.5 : 0.8} className={r && r.val < BRAIN_LAPS ? 'spin' : ''} />
         <b>{TEAMS[t.team].label}</b><em>{r ? (r.val >= BRAIN_LAPS ? '🏁 완주!' : `💥 ${r.val}랩 통과 · 리타이어`) : '생존 중'}</em></div> })}</div>
   </div>
 }
@@ -321,7 +321,7 @@ export function ResultBoard({ view, m = false }) {
     <div className="gp-result-rows">{rows.map((t, i) => { const vis = i < shown
       return <div key={t.team} className={`gp-result-row p${t.p.place} ${vis ? 'in' : ''}`} style={{ '--tc': TEAMS[t.team].color, order: t.p.place }}>
         <span className="gp-rpos">P{t.p.place}</span>
-        <Car team={t.team} avatar={t.avatar} size={m ? 0.4 : 0.8} />
+        <Car team={t.team} avatar={t.avatar} size={m ? 0.55 : 0.8} />
         <span className="gp-rname"><b>{TEAMS[t.team].label}</b><small>{t.name}</small></span>
         <span className="gp-rrec num">{vis ? recordText(view.stage, t.p.score) : '???'}</span>
         <span className="gp-rpts num">{vis ? `+${t.p.pts}` : ''}</span>
@@ -359,7 +359,7 @@ export function Podium({ view, m = false }) {
           <div className="rc-pod-base">{place === 1 ? '1st' : place === 2 ? '2nd' : '3rd'}</div>
         </div> })}
     </div>
-    {win && <><Confetti /><div className="gp-champagne">🍾</div></>}
+    {win && <><Confetti n={m ? 50 : 120} /><div className="gp-champagne">🍾</div></>}
   </div>
 }
 

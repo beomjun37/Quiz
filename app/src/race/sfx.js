@@ -70,5 +70,6 @@ export const sfx = {
   },
   // 송년회 퀴즈 효과음 재사용
   heartbeat: () => fx.heartbeat(), drumroll: (d) => fx.drumroll(d), epicRoll: (d) => fx.epicRoll(d),
-  boom: () => fx.boom(), fanfare: () => fx.bigFanfare(), swoosh: () => fx.swoosh(), ding: () => fx.ding(), pops: (n) => fx.rankPops(n),
+  // 큰 팡파르(박수 소리 생성이 무거워 저가폰에서 0.5초 넘게 멈춘다) → 빔 화면만, 폰은 가벼운 팡파르
+  boom: () => fx.boom(), fanfare: () => (location.hash.startsWith('#/race/screen') ? fx.bigFanfare() : (fx.fanfare(), fx.crash(0.45, 0.1))), swoosh: () => fx.swoosh(), ding: () => fx.ding(), pops: (n) => fx.rankPops(n),
 }

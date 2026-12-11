@@ -6,7 +6,7 @@ export function placeOf(t, positions, lap) {
   if (positions[t.team]) return positions[t.team]
   const dx = (t.team - 2) * 0.09            // 같은 칸에 모여도 겹치지 않게
   const z = t.runs?.find((r) => r.a === lap)?.val
-  if (z != null) { const c = zoneCenter(z); return { x: c.x + dx, y: c.y + 0.03 } }
+  if (z != null) { const c = zoneCenter(z); return { x: c.x + dx * 0.8 + (z % 2 ? -0.03 : 0.03), y: c.y + (z < 2 ? 0.08 : -0.08) } }   // 점수 숫자(모서리)에서 비켜서
   return { x: 0.5 + dx * 0.6, y: 0.5 }
 }
 

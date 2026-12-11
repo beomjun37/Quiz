@@ -71,7 +71,7 @@ function Driver({ view, token, refetch }) {
     <span className="gp-dpts num">{t?.total ?? 0}<small>PTS</small></span>
   </div>
   switch (view.phase) {
-    case 'lobby': return <>{head}<div className="gp-garage big"><Car team={me.team} avatar={me.avatar} size={2.2} /></div>
+    case 'lobby': return <>{head}<div className="gp-garage big"><Car team={me.team} avatar={me.avatar} size={1.8} /></div>
       <h1 className="title gp-title">그리드에 섰어요!</h1><p className="lead">4라운드로 서열을 가려요. 라운드마다 1등 3점 · 2등 2점 · 3등 1점, 결승은 2배!</p><Schedule view={view} /></>
     case 'intro': return <>{head}<RoundCard stage={view.stage} /><p className="lead center-t">진행자가 시작하면 이 화면이 바로 경기 화면으로 바뀌어요. 👀</p><MiniTower view={view} me={me.team} /></>
     case 'play':
@@ -172,11 +172,11 @@ function Tapper({ view, who, team, racer = false }) {
     stamps.current.push(t); n.current++; setCount(n.current); sfx.tap(); buzz(8)
   }
   const tc = TEAMS[team].color
-  return <div className={`gp-r2 ${g.live ? 'racing' : ''}`} style={{ '--tc': tc, '--rpm': Math.min(1, rate / 12) }}>
+  return <div className={`gp-r2 ${g.live ? 'racing' : ''}`} style={{ '--tc': tc }}>
     <div className="gp-r2-head"><b>{racer ? '🔥 풀악셀' : `🔥 ${TEAMS[team].label} 슬립스트림`}</b><span className="num">{g.live ? `${g.left.toFixed(1)}초` : g.ended ? '종료' : '곧 출발'}</span></div>
-    <div className="gp-r2-bar"><i style={{ width: `${g.live ? (g.left / 10) * 100 : g.ended ? 0 : 100}%` }} /></div>
+    <div className="gp-r2-bar"><i style={{ transform: `scaleX(${g.live ? g.left / 10 : g.ended ? 0 : 1})` }} /></div>
     <RaceStrip view={view} me={team} />
-    <div className="gp-gauge sm"><div className="gp-gauge-arc" /><i className="gp-needle" /><b className="num">{Math.max(count, racer ? (view.teams.find((x) => x.team === team)?.runs?.[0]?.val ?? 0) : (view.me?.taps ?? 0))}</b><small>{racer ? 'TAPS' : '응원 연타'}</small></div>
+    <div className="gp-gauge sm" style={{ '--rpm': Math.min(1, rate / 12) }}><div className="gp-gauge-arc" /><i className="gp-needle" /><b className="num">{Math.max(count, racer ? (view.teams.find((x) => x.team === team)?.runs?.[0]?.val ?? 0) : (view.me?.taps ?? 0))}</b><small>{racer ? 'TAPS' : '응원 연타'}</small></div>
     {g.count > 0 && <Countdown n={g.count} />}
     <button className="gp-tapbtn" onPointerDown={tap} disabled={!g.live} aria-label="연타">{g.ended ? '🏁 FINISH' : g.live ? 'TAP!' : 'READY'}</button>
     <p className="gp-r2-tip">{racer ? '팀원들 연타가 슬립스트림으로 더해져요!' : '내 연타가 우리 대표 차를 밀어 줘요!'}</p>
