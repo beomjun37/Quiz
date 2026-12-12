@@ -99,7 +99,7 @@ function EnterCode() {
 
 export default function Play() {
   const [copied, setCopied] = useState('')
-  useEffect(() => { document.title = '팀CA 게임존' }, [])
+  useEffect(() => { document.title = '게임존' }, [])
   const copy = async (g) => {
     const url = ROOT + g.join
     try { await navigator.clipboard.writeText(url) } catch { prompt('참가 주소를 복사하세요', url); return }
@@ -108,7 +108,6 @@ export default function Play() {
   return (
     <div className="play">
       <header className="play-head">
-        <p className="play-kicker">팀CA</p>
         <h1>게임존</h1>
         <p className="play-sub">오늘 할 게임을 고르세요. 참가자는 빔 화면의 QR로 바로 들어와요.</p>
         <EnterCode />
@@ -127,7 +126,7 @@ export default function Play() {
             <p className="play-meta">{g.meta.join(' · ')}</p>
             {g.rooms ? <>
               <Rooms />
-              <p className="play-label">기본 방 (회사 행사용)</p>
+              <p className="play-label">기본 방</p>
               <div className="play-row">
                 <a href={ROOT + g.host}>진행</a>
                 <a href={ROOT + g.screen} target="_blank" rel="noreferrer">빔 화면</a>

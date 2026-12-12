@@ -79,7 +79,7 @@ export default function PrizeStage({ view, phone = false }) {
     <div className="pw-badge"><Sparkles size={20} />당첨!</div>
     {pz.img ? <GiftImg k={`p:${pz.id}`} ver={pz.img} className="pw-img" alt={pz.name} /> : <Gift size={64} />}
     <h1>{pz.name}</h1>
-    <p>축하해요! 선물은 이번 주 안에 부서에서 전달해 드려요 🎉</p>
+    <p>축하해요! 선물은 끝나고 진행자에게 받아 가세요 🎉</p>
   </div>
 
   // 경품 이름 앞의 '10등 · ' / '특별상 · ' 을 떼어 위쪽 제목으로 쓴다
@@ -102,7 +102,7 @@ export default function PrizeStage({ view, phone = false }) {
       : !pz.drawn_at ? <p className="ps-wait">두근두근… 곧 추첨합니다</p> : null}</div>}
     {done && shown > 0 && <div className="ps-tray">{winners.map((w, i) => (
       <span key={i} className={`tray-item ${w.is_me ? 'me' : ''}`}><i style={{ background: COLORS[i % COLORS.length] }}>{i + 1}</i>{w.name}</span>))}</div>}
-    {done && <p className="ps-done">🎉 축하합니다! 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
+    {done && <p className="ps-done">🎉 축하합니다! 선물은 끝나고 진행자에게 받아 가세요</p>}
     {phone && pz.drawn_at && meWon < 0 && done && <p className="ps-next">아쉽지만 다음 경품을 노려 보세요!</p>}
   </div>
 }
@@ -138,7 +138,7 @@ export function AwardStage({ view, phone = false }) {
   }, [curOn]) // eslint-disable-line
   const mine = (view.ranking ?? []).findIndex((p, i) => i < n && p.is_me)
   if (step === 0) return <StageBridge phone={phone} emoji="🏆" title="퀴즈 시상" sub={`오늘의 퀴즈왕 ${n}명을 ${n}등부터 발표합니다!`} />
-  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}이번 주 안에 부서에서 전달해 드려요</span></div>
+  const myBox = phone && mine >= 0 && opened[mine] && <div className="aw-mine"><b>{mine + 1}등 축하해요! 🎉</b><span>{awards[mine] ? `선물: ${awards[mine]} · ` : ''}끝나고 진행자에게 받아 가세요</span></div>
 
   if (spot >= 0) {
     const p = view.ranking?.[spot]
@@ -167,6 +167,6 @@ export function AwardStage({ view, phone = false }) {
     })}</div>
     {myBox}
     {phone && mine < 0 && <p className="ps-next">아직 랜덤 경품 추첨이 남았어요!</p>}
-    {!phone && <p className="ps-done">🎉 수상자 선물은 이번 주 안에 부서에서 직접 전달해 드려요</p>}
+    {!phone && <p className="ps-done">🎉 수상자 선물은 끝나고 진행자에게 받아 가세요</p>}
   </div>
 }

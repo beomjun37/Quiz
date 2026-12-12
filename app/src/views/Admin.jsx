@@ -443,19 +443,19 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
     case 'final':
       if (view.use_awards && view.awards?.length && view.award_step >= 1) {
         const n = view.awards.length, st = view.award_step, i = n - st, g = view.awards[i]
-        say = st > n ? `오늘의 퀴즈왕 ${n}분, 다시 한번 큰 박수 부탁드립니다! 수상자분들 선물은 이번 주 안에 부서에서 직접 전달해 드릴 예정입니다.${view.use_prize && view.prize_n ? ' 이어서 랜덤 경품 추첨입니다!' : ''}`
+        say = st > n ? `오늘의 퀴즈왕 ${n}분, 다시 한번 큰 박수 부탁드립니다!${view.use_prize && view.prize_n ? ' 이어서 랜덤 경품 추첨입니다!' : ''}`
           : i === 0 ? `대망의 1등입니다! 1등 선물은${g ? ` 바로 ${g}` : ''}! 오늘의 퀴즈왕은… 두구두구… ${top[0]?.name ?? '-'}님입니다! 축하드립니다!`
           : `${i + 1}등 선물은${g ? ` ${g}` : ' 이거예요'}! 과연 누가 받을까요? ${i + 1}등은… ${top[i]?.name ?? '-'}님입니다! 축하드려요!`
         break
       }
-      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! ${view.awards.length}등부터 한 명씩, 선물을 먼저 보여 드리고 받는 분을 공개할게요. 1등은 마지막에 두구두구 하고 공개합니다!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 선물은 이번 주 안에 부서에서 직접 전달해 드릴 예정이에요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
+      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! ${view.awards.length}등부터 한 명씩, 선물을 먼저 보여 드리고 받는 분을 공개할게요. 1등은 마지막에 두구두구 하고 공개합니다!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 선물은 끝나고 진행자에게 받아 가세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
       break
     case 'draw':
       say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'
       break
     case 'prize':
       if (view.prize?.total) extra.push(['🎁 지금 추첨', `${view.prize.name} · ${view.prize.cnt}명 (${view.prize.idx} / ${view.prize.total}번째)`])
-      say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분들 선물은 이번 주 안에 부서에서 직접 전달해 드릴 예정이에요!' : `다음은 ${String(view.prize?.name ?? '경품').replace(/^\s*(\d+등)\s*[·:-]\s*/, '$1 경품, ').replace(/^\s*특별상\s*[·:-]\s*/, '특별상, ')} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
+      say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분들은 끝나고 진행자에게 선물 받아 가세요!' : `다음은 ${String(view.prize?.name ?? '경품').replace(/^\s*(\d+등)\s*[·:-]\s*/, '$1 경품, ').replace(/^\s*특별상\s*[·:-]\s*/, '특별상, ')} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
       say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니까 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`

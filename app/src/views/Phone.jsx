@@ -588,7 +588,7 @@ function Draw({ view }) {
     {ws.length > 0 && !done && <div className="wheel-phone">{shown}</div>}
     {ws.length > 0 && done && <>
       <div className="winners">{ws.map((w) => <span key={w.name} className={w.is_me ? 'me' : ''}>{w.name}</span>)}</div>
-      <p className="title" style={{ fontSize: 24 }}>{mine ? '당첨! 선물은 이번 주 안에 부서에서 전달해 드려요' : `${ws.length}명 당첨, 축하합니다!`}</p>
+      <p className="title" style={{ fontSize: 24 }}>{mine ? '당첨! 끝나고 진행자에게 선물 받아 가세요' : `${ws.length}명 당첨, 축하합니다!`}</p>
     </>}
     {view.drawn > 0 && <p className="lead num">지금까지 행운상 {view.drawn}명</p>}
   </div>
@@ -650,7 +650,7 @@ function Practice() {
   const opts = [['O', 'var(--o)'], ['X', 'var(--x)']]
   return <div className="panel practice">
     <p style={{ margin: '0 0 10px', fontWeight: 800 }}>연습 문제 · 점수 없음</p>
-    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 회식 퀴즈 이름은 한잔 퀴즈다"</p>
+    <p style={{ margin: '0 0 12px', fontSize: 20 }}>"오늘 퀴즈 이름은 한잔 퀴즈다"</p>
     {pick == null
       ? <div className="choices ox" style={{ marginTop: 0 }}>{opts.map(([l, c], i) => <button key={l} className="choice" style={{ background: c, minHeight: 90, fontSize: 44 }} onClick={() => { setPick(i); i === 0 ? fx.correct() : fx.wrong() }}>{l}</button>)}</div>
       : <div className={`verdict ${pick === 0 ? 'ok' : 'no'}`} style={{ padding: '18px 12px' }}>
