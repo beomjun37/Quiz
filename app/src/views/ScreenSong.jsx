@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
-import { rpc } from '../lib/supabase'
+import { rk, rpc } from '../lib/supabase'
 import { parseYouTube } from '../lib/ui'
 import { loadYT } from '../lib/ytplayer'
 import { unlockAudio, useSfxOn, setSfxOn } from '../lib/fx'
 import { useSignal } from '../lib/useView'
 
-const KEY = 'hq-screen-pin'
+const KEY = rk('hq-screen-pin')
 const PLAY_SEC = 20   // 문제가 열리면 시작 지점부터 20초
 
 /**

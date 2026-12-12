@@ -5,6 +5,7 @@ import Admin from './views/Admin'
 import Sim from './views/Sim'
 import Demo from './views/Demo'
 import Play from './views/Play'
+import { RoomChip, RoomGate } from './lib/room'
 import { UpdateBanner } from './lib/update'
 // 브레인 악셀 레이스(#/race…): 송년회 퀴즈와 별개 게임. 따로 불러와서 기존 화면 번들에 영향이 없게 한다.
 const Race = lazy(() => import('./race/Race'))
@@ -23,5 +24,6 @@ export default function App() {
   if (route === '/race' || route.startsWith('/race/') || route.startsWith('/race?')) return <><UpdateBanner /><Suspense fallback={null}><Race route={route} /></Suspense></>
   if (route === '/play' || route.startsWith('/play?') || route === '/games') return <><UpdateBanner /><Play /></>
   const page = route.startsWith('/demo') ? <Demo /> : route.startsWith('/screen') ? <Screen /> : (route.startsWith('/admin') || route.startsWith('/host')) ? <Admin /> : route.startsWith('/sim') ? <Sim /> : <Phone />
-  return <><UpdateBanner />{page}</>
+  const isHost = route.startsWith('/admin') || route.startsWith('/host')
+  return <><UpdateBanner /><RoomGate>{isHost && <RoomChip />}{page}</RoomGate></>
 }

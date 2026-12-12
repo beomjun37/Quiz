@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, Square } from 'lucide-react'
 import Phone from './Phone'
 import { bump, useView } from '../lib/useView'
 import { ScreenSfx } from './Screen'
-import { rpc } from '../lib/supabase'
+import { rk, rpc } from '../lib/supabase'
 import { serverNow } from '../lib/clock'
 import { errText } from '../lib/ui'
 import { ask, ConfirmHost } from '../lib/confirm'
@@ -14,9 +14,9 @@ import { awardNameMs, prizeEndMs } from './Prize'
  * 실제 서버 게임을 쓰므로(가상 동료 29명 + 나) 점수·베팅·시상·추첨이 실전과 똑같이 동작한다.
  * 진행은 자동: 내가 답을 내거나 시간이 끝나면 정답 공개, 몇 초 뒤 다음 문제. 끝나면 '새 게임'으로 정리.
  */
-const KEY = 'hq-player'
+const KEY = rk('hq-player')
 export default function Sim() {
-  const [pin, setPin] = useState(() => { try { return sessionStorage.getItem('hq-pin') ?? localStorage.getItem('hq-pin-sim') ?? '' } catch { return '' } })
+  const [pin, setPin] = useState(() => { try { return sessionStorage.getItem(rk('hq-pin')) ?? localStorage.getItem(rk('hq-pin-sim')) ?? '' } catch { return '' } })
   const [started, setStarted] = useState(false)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -26,7 +26,7 @@ export default function Sim() {
     setBusy(true); setMsg(null)
     try {
       await admin('check')
-      try { localStorage.setItem('hq-pin-sim', pin) } catch { /* noop */ }
+      try { localStorage.setItem(rk('hq-pin-sim'), pin) } catch { /* noop */ }
       const v = await rpc('hq_view', {})
       if (v.phase !== 'lobby') throw new Error('게임이 진행 중이에요. 진행자 화면에서 "새 게임"을 누른 뒤 다시 시작해 주세요')
       if (v.players > 0 && !(await ask(`이미 ${v.players}명이 입장해 있어요. 연습이 끝나면 '새 게임'으로 모두 정리돼요. 계속할까요?`, { ok: '계속' }))) return

@@ -23,6 +23,7 @@ create or replace function hq_join(p_name text, p_id uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare r hq_players;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   p_name := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
   -- 재전송이면 같은 사람으로 처리. 단 닉네임까지 같을 때만(남의 id 만 알아서는 그 사람이 될 수 없게)
   if p_id is not null then
@@ -42,6 +43,7 @@ end $$;
 create or replace function hq_resume(p_name text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   -- 같은 닉네임으로 남의 기록에 들어가는 걸 막으려고 닫아 둔다(닉네임 중복 입장 방지)
   raise exception 'NAME_TAKEN';
 end $$;
@@ -53,6 +55,7 @@ create or replace function hq_song(p_idx int default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; k int;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   if not s.song_phone then return null; end if;
   k := coalesce(p_idx, s.qi);
@@ -69,6 +72,7 @@ create or replace function hq_answer(p_player uuid, p_choice int)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; p hq_players;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   if s.phase <> 'q' then raise exception 'NOT_OPEN'; end if;
   if s.song_wait then raise exception 'SONG_WAIT'; end if;   -- 노래 문제: 진행자가 노래를 틀기 전엔 못 누른다
@@ -95,6 +99,7 @@ create or replace function hq_card(p_player uuid, p_kind text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; p hq_players; hide jsonb;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
   select * into p from hq_players where id = p_player for update;
@@ -120,6 +125,7 @@ end $$;
 create or replace function hq_bet(p_player uuid, p_pct int)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   if (select phase from hq_state where id = 1) <> 'bet' then raise exception 'NOT_BET'; end if;
   insert into hq_bets (player_id, pct) values (p_player, p_pct)
   on conflict (player_id) do update set pct = excluded.pct;            -- 마감 전까지 바꿀 수 있다
@@ -130,6 +136,7 @@ end $$;
 create or replace function hq_leave(p_player uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   if (select phase from hq_state where id = 1) <> 'lobby' then raise exception 'NOT_LOBBY'; end if;
   delete from hq_players where id = p_player;
   return jsonb_build_object('ok', true);
@@ -140,6 +147,7 @@ create or replace function hq_react(p_kind text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   if s.phase <> 'answer' then return jsonb_build_object('ok', false); end if;
   insert into hq_reactions (qi, kind, n) values (s.qi, p_kind, 1)
@@ -150,14 +158,17 @@ end $$;
 -- 문항 이미지: 지금 열려 있는 문제의 것만 꺼낼 수 있다(다음 문제 사진을 미리 못 보게).
 -- 선물·경품 사진(시상·추첨 화면에서 보여 준다)
 create or replace function hq_gift(p_key text)
-returns text language sql security definer set search_path = public as $$
-  select data from hq_gift_img where key = p_key;
-$$;
+returns text language plpgsql security definer set search_path = public as $$
+begin
+  perform hq_enter();
+  return (select data from hq_gift_img where key = p_key);
+end $$;
 
 create or replace function hq_image(p_idx int)
 returns text language plpgsql security definer set search_path = public as $$
 declare s hq_state;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   if s.qi <> p_idx or s.phase not in ('q', 'answer') then return null; end if;
   return (select data from hq_images where idx = p_idx);
@@ -172,6 +183,7 @@ create or replace function hq_view(p_player uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; nq hq_questions; revealed boolean; me jsonb;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
   select * into nq from hq_questions where idx = s.qi + 1;
@@ -301,6 +313,7 @@ create or replace function hq_admin(p_pin text, p_action text, p_arg jsonb defau
 returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare s hq_state; nq hq_questions; n int; i int; c_cat text; c_round text;
 begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   if exists (select 1 from hq_config where id = 1 and locked_until > now()) then raise exception 'PIN_LOCKED'; end if;
   if not exists (select 1 from hq_config where id = 1 and pin_hash = crypt(p_pin, pin_hash)) then
     -- 10번 틀리면 5분 잠금(무차별 대입 방지). 예외로 끝나면 이 갱신도 되돌려지므로 별도 함수로 커밋한다.
@@ -563,11 +576,13 @@ begin
           order by z.ord, z.id), '[]') from hq_prizes z where z.drawn_at is not null));
 
   elsif p_action = 'bank_delete' then               -- 은행에서 여러 문제 지우기({"ids":[..]}). 지운 문제는 기억해서 파일을 다시 적용해도 안 살아난다
+    if hq_room() is not null then raise exception 'ROOM_NO_BANK_EDIT'; end if;
     insert into hq_bank_deleted (q, media) select q, media from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int) on conflict do nothing;
     delete from hq_bank where id in (select (jsonb_array_elements_text(p_arg->'ids'))::int);
     return jsonb_build_object('ok', true, 'left', (select count(*) from hq_bank));
 
   elsif p_action = 'bank_new' then                  -- 진행자가 은행에 새 문제 만들기
+    if hq_room() is not null then raise exception 'ROOM_NO_BANK_EDIT'; end if;
     if coalesce(trim(p_arg->>'q'), '') = '' then raise exception 'BAD_QUESTION'; end if;
     if p_arg->>'type' not in ('ox', 'mc', 'num', 'survey', 'minority', 'stop', 'unique') then raise exception 'BAD_QUESTION'; end if;
     -- 사진 문제는 문구가 같으면 다른 사진을 덮어쓰게 되므로 막는다
@@ -586,6 +601,7 @@ begin
     return jsonb_build_object('ok', true);
 
   elsif p_action = 'bank_update' then               -- 은행 문제 고치기(난이도만 바꿔도 됨). 주어진 칸만 바꾼다
+    if hq_room() is not null then raise exception 'ROOM_NO_BANK_EDIT'; end if;
     update hq_bank set
       cat = coalesce(nullif(p_arg->>'cat', ''), cat), diff = coalesce(least(greatest((p_arg->>'diff')::int, 1), 3), diff),
       type = coalesce(nullif(p_arg->>'type', ''), type), q = coalesce(nullif(trim(p_arg->>'q'), ''), q),
@@ -898,7 +914,7 @@ begin
   elsif p_action = 'set_save' then                  -- 지금 세트를 이름 붙여 저장(같은 이름이면 덮어쓰기). {"name":"2026 4Q 송년회"}
     if coalesce(trim(p_arg->>'name'), '') = '' then raise exception 'BAD_NAME'; end if;
     if not exists (select 1 from hq_questions) then raise exception 'EMPTY_SET'; end if;
-    insert into hq_saved_sets (name, qs, imgs, auds, credits, awards, prizes, created_at) values (trim(p_arg->>'name'),
+    insert into hq_saved_sets (room, name, qs, imgs, auds, credits, awards, prizes, created_at) values (hq_room(), trim(p_arg->>'name'),
       (select jsonb_agg(to_jsonb(x) order by x.idx) from hq_questions x),
       (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_images),
       (select coalesce(jsonb_agg(jsonb_build_object('idx', idx, 'data', data)), '[]') from hq_audio),
@@ -906,7 +922,9 @@ begin
       (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'cnt', p.cnt, 'img', g.data) order by p.ord, p.id), '[]')
          from hq_prizes p left join hq_gift_img g on g.key = 'p:' || p.id), now())
     on conflict (name) do update set qs = excluded.qs, imgs = excluded.imgs, auds = excluded.auds, credits = excluded.credits,
-      awards = excluded.awards, prizes = excluded.prizes, created_at = now();
+      awards = excluded.awards, prizes = excluded.prizes, created_at = now()
+      where hq_saved_sets.room is not distinct from hq_room();
+    if (select room from hq_saved_sets where name = trim(p_arg->>'name')) is distinct from hq_room() then raise exception 'SET_NAME_TAKEN'; end if;
     return jsonb_build_object('ok', true, 'n', (select count(*) from hq_questions));
 
   elsif p_action = 'set_load' then                  -- 저장한 세트를 그대로 불러오기(대기 단계에서만)
@@ -941,7 +959,7 @@ begin
     return jsonb_build_object('ok', true, 'total', (select count(*) from hq_questions));
 
   elsif p_action = 'set_delete' then
-    delete from hq_saved_sets where name = p_arg->>'name';
+    delete from hq_saved_sets where name = p_arg->>'name' and room is not distinct from hq_room();
     return jsonb_build_object('ok', true);
 
   elsif p_action = 'questions_get' then
@@ -954,8 +972,8 @@ begin
 end $$;
 
 create or replace function hq_open_q()
-returns void language plpgsql security definer set search_path = public as $$
-declare q hq_questions; n int;
+returns void language plpgsql as $$   -- search_path 를 고정하지 않는다: 부른 함수의 방을 따른다
+declare q public.hq_questions; n int;   -- 변수 타입은 public 기준(방 테이블과 열이 같다)
 begin
   update hq_state set qi = qi + 1, phase = 'q', q_started_at = now(), updated_at = now() where id = 1;
   select hq_questions.* into q from hq_questions, hq_state where idx = hq_state.qi;
@@ -982,8 +1000,8 @@ end $$;
 --   베팅     : 건 점수만큼 맞히면 더하고 틀리면(안 풀어도) 뺀다
 --   투표     : 정답이 없어 점수·콤보에 영향 없음
 create or replace function hq_reveal()
-returns void language plpgsql security definer set search_path = public as $$
-declare s hq_state; q hq_questions; total int; cut int; mind int;
+returns void language plpgsql as $$   -- search_path 를 고정하지 않는다: 부른 함수의 방을 따른다
+declare s public.hq_state; q public.hq_questions; total int; cut int; mind int;   -- 변수 타입은 public 기준
 begin
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
@@ -1086,7 +1104,7 @@ end $$;
 -- 안전장치: 게임 중(대기 단계가 아닐 때)엔 문제 순서·구성을 못 바꾼다.
 -- 진행 중에 문제를 넣거나 빼거나 자리를 옮기면, 이미 낸 문제가 뒤에 또 나오거나(중복) 번호가 밀린다.
 -- 앱의 세트 변경 기능은 전부 대기 단계 전용이라 영향 없음. 게임 중 허용: 문제 교체·정답 추가 인정(같은 자리 내용만 바뀜).
-create or replace function hq_guard_questions() returns trigger language plpgsql set search_path = public as $$
+create or replace function hq_guard_questions() returns trigger language plpgsql as $$
 begin
   if coalesce((select phase from hq_state where id = 1), 'lobby') <> 'lobby'
      and (tg_op <> 'UPDATE' or new.idx is distinct from old.idx) then
@@ -1098,7 +1116,7 @@ drop trigger if exists hq_guard_questions on hq_questions;
 create trigger hq_guard_questions before insert or update or delete on hq_questions for each row execute function hq_guard_questions();
 
 -- 단계(phase·문제 번호·경품)가 바뀔 때만 phase_at 을 새로 찍는다
-create or replace function hq_state_phase_at() returns trigger language plpgsql set search_path = public as $$
+create or replace function hq_state_phase_at() returns trigger language plpgsql as $$
 begin
   if new.phase is distinct from old.phase or new.qi is distinct from old.qi or new.prize_id is distinct from old.prize_id then new.phase_at := now(); end if;
   if new.phase = 'final' and old.phase is distinct from 'final' then new.award_step := 0; new.award_at := null; end if;
