@@ -229,7 +229,7 @@ function QBoard({ view }) {
             {view.near && (q.type === 'unique' ? (view.near.dup ?? []).length > 0 && <small className="num">겹쳐서 탈락: {view.near.dup.map((d) => `${d.v}(${d.n}명)`).join(', ')}</small> : <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>)}</>
         : <div className="big">{q.type === 'stop' ? `폰에서 ${(q.answer ?? 10000) / 1000}초에 STOP! 가장 가까운 사람이 정답` : q.type === 'unique' ? '1~100 중 하나! 아무도 안 겹친 가장 작은 숫자가 승리' : '숫자로 맞혀요! 가장 가까운 사람이 정답'}</div>}</div> :
         (late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
-    : revealed && rateOf(q) ? null : <div className="screen-choices">
+    : revealed && rateOf(q) ? null : <div className={`screen-choices ${(q.opts?.length ?? 0) > 8 ? 'many m5' : (q.opts?.length ?? 0) > 6 ? 'many' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => {
         const win = revealed && isCorrect(q, i)
         return <div key={i} className={`screen-choice ${q.type === 'ox' ? 'ox' : ''} ${dark ? 'dark' : ''} ${revealed && q.answer != null ? (win ? 'win' : 'dim') : ''}`} style={{ background: bg }}>
