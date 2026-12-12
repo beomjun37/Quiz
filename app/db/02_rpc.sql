@@ -316,6 +316,11 @@ begin
     'drawn_at', s.drawn_at,
     'drawn', (select count(*) from hq_players where won),
     'spin', case when s.phase = 'draw' then (select coalesce(jsonb_agg(name), '[]') from (select name from hq_players order by random() limit 30) z) end
+  ) || jsonb_build_object(   -- jsonb_build_object 인자는 100개까지라 따로 붙인다
+    -- 퀴즈 번호: 연습·투표를 뺀 몇 번째 문제인지 / 전체 몇 문제인지(투표가 앞에 끼어도 Q1부터), 연습 번호
+    'qno', (select count(*) from hq_questions where not practice and type <> 'poll' and idx <= s.qi),
+    'qn', (select count(*) from hq_questions where not practice and type <> 'poll'),
+    'pno', (select count(*) from hq_questions where practice and idx <= s.qi)
   );
 end $$;
 

@@ -100,7 +100,7 @@ export default function Admin() {
   if (!view) return <div className="admin">불러오는 중…</div>
   const last = view.qi + 1 >= view.total_q
   const next = {
-    lobby: view.next_is_bet ? '베팅 열기' : view.practice_n ? '연습 문제 열기' : 'Q1 문제 열기',
+    lobby: view.next_is_bet ? '베팅 열기' : view.practice_n && (questions[0]?.practice ?? true) ? '연습 문제 열기' : '첫 문제 열기',
     answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_corner ? `'${view.next_corner.round}' 코너 첫 문제 열기` : view.next_x2 ? '⚡ 점수 2배 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
     bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.awards?.length && (view.award_step ?? 0) < view.awards.length ? `🏆 ${view.awards.length - (view.award_step ?? 0)}등 공개${view.awards[view.awards.length - 1 - (view.award_step ?? 0)] ? ` · ${view.awards[view.awards.length - 1 - (view.award_step ?? 0)]}` : ''}`
       : view.awards?.length && view.award_step === view.awards.length ? '수상자 전체 보기' : view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: !view.prize ? '마무리 화면으로' : !view.prize.drawn_at ? `🎁 ${view.prize.name} 추첨!` : view.prize.next_name ? `다음 경품: ${view.prize.next_name}` : '추첨 끝 · 마무리 화면으로',
@@ -120,7 +120,7 @@ export default function Admin() {
     {tab !== 'live' && view.phase !== 'lobby' && <MiniBar view={view} next={next} phaseKo={phaseKo} busy={busy} run={run} onOpen={() => setTab('live')} />}
 
     {tab === 'live' && <main className="tab-page">
-      <header className="large-title"><small className="num">{view.phase === 'lobby' ? `참가 ${view.players}명` : `${view.qi < (view.practice_n ?? 0) ? `연습 ${view.qi + 1}/${view.practice_n}` : `Q${numOf(view, view.qi)} / ${view.total_q - (view.practice_n ?? 0)}`} · 참가 ${view.players}명`}</small><h1>{phaseKo}</h1></header>
+      <header className="large-title"><small className="num">{view.phase === 'lobby' ? `참가 ${view.players}명` : `${(view.question ? view.question.practice : view.qi < (view.practice_n ?? 0)) ? `연습 ${view.pno ?? view.qi + 1}/${view.practice_n}` : view.question?.type === 'poll' && view.phase !== 'lobby' ? '투표' : `Q${view.qno ?? numOf(view, view.qi)} / ${view.qn ?? view.total_q - (view.practice_n ?? 0)}`} · 참가 ${view.players}명`}</small><h1>{phaseKo}</h1></header>
       {blind && <p className="blind-chip"><EyeOff size={14} /> 나도 참여 모드 · 정답을 가렸어요</p>}
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
@@ -416,7 +416,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
       break
     case 'q':
       if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"자, 다들 귀 기울여 주세요! 하나, 둘, 셋!" 하고 아래 노래 시작 버튼을 누르세요. 빔과 참가자 폰에서 노래가 나오고, 타이머도 같이 시작돼요.'])
-      say = q.practice ? `${(!blind && hostText) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && hostText) || `${q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
+      say = q.practice ? `${(!blind && hostText) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && hostText) || `${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
       if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배 문제예요! 맞히면 점수를 두 배로 받습니다. 역전 찬스예요!"'])
       break
     case 'answer':
