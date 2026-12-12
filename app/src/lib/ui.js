@@ -1,13 +1,14 @@
 import { serverNow } from './clock'
-export const OPT_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)']
-const DARK = [false, false, true, true] // 앰버·초록 위엔 어두운 글자(대비 확보)
+// 5번째부터(투표 10명 등)는 보라·청록·분홍·주황·하늘·라임
+export const OPT_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', '#9b6bff', '#1fb5ad', '#ff6fb1', '#ff8a3d', '#4cc3ff', '#a8d84a']
+const DARK = [false, false, true, true, false, false, false, true, true, true] // 앰버·초록 위엔 어두운 글자(대비 확보)
 
 /** 선택지 목록: [표시글, 키, 배경, 어두운글자여부] */
 export function options(q) {
   if (q.type === 'ox') return [['O', 'O', 'var(--o)', false], ['X', 'X', 'var(--x)', false]]
   if (q.type === 'num' || q.type === 'stop' || q.type === 'unique') return []
   // 보기 기호는 A·B·C·D (답이 숫자인 문제에서 1·2·3·4와 헷갈리지 않게)
-  return q.opts.map((o, i) => [o, 'ABCD'[i] ?? String(i + 1), OPT_COLORS[i], DARK[i]])
+  return q.opts.map((o, i) => [o, 'ABCDEFGHIJ'[i] ?? String(i + 1), OPT_COLORS[i % 10], DARK[i % 10]])
 }
 
 export const ERR = {
