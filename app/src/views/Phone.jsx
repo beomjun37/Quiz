@@ -11,7 +11,7 @@ import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
 import { BetTag, BonusTags } from '../lib/bettag'
 import { startAutoFit } from '../lib/fit'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, teamOf, qTeam } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { fx, unlockAudio, setSfxOn, useSfxOn, sfxOn as sfxOnNow } from '../lib/fx'
@@ -375,14 +375,15 @@ function Question({ view, me, act, busy }) {
     </div>
     {q.practice && <p className="practice-tag">연습 문제 · 점수 없음 · 방법만 익혀요</p>}
     <h1 className="title q-title">{q.q}</h1>
-    {poll && <p className="lead" style={{ marginTop: -8 }}>정답 없는 투표예요. 점수엔 영향 없어요.</p>}
+    {poll && <p className="lead" style={{ marginTop: -8 }}>{rateOf(q) ? '점수 하나를 골라 주세요. 퀴즈 점수와는 상관없어요.' : '정답 없는 투표예요. 점수엔 영향 없어요.'}</p>}
     {q.music && (view.song_phone ? <PhoneSong view={view} /> : !view.song_wait && <div className="music"><span className="eq"><i /><i /><i /><i /></span>빔에서 노래가 나와요. 잘 들어 보세요!</div>)}
     {q.type === 'survey' && <p className="rule-hint"><Vote size={16} />다수결! 가장 많은 사람이 고른 답이 정답이에요</p>}
     {q.type === 'minority' && <p className="rule-hint"><Vote size={16} />소수결! 가장 적은 사람이 고른 답이 정답이에요</p>}
     <div className="qimg-wrap"><QImage q={q} left={left} /></div>
     {q.x2 && <div className="badge-on"><Zap size={18} />점수 2배 문제! 맞히면 점수 두 배</div>}
     {(q.hints ?? []).length > 0 && <Hints q={q} left={left} />}
-    {q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
+    {rateOf(q) && qTeam(q) && qTeam(q) === teamOf(me.name) ? <div className="late-box"><b>🙅</b><span>{qTeam(q)}은 우리 팀이라 채점할 수 없어요.<br />다른 분들 채점을 기다려 주세요</span></div> :
+    q.type === 'stop' ? <StopWatch q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     q.type === 'num' || q.type === 'unique' ? <NumInput q={q} busy={busy} onSubmit={(v) => act(() => rpc('hq_answer', { p_player: me.id, p_choice: v }))} /> :
     (view.song_wait ? <div className="late-box"><b>🎵</b><span>곧 노래가 나와요!<br />귀 기울이고 기다려 주세요. 노래가 나오면 바로 고를 수 있어요</span></div> :
     late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
@@ -499,7 +500,7 @@ function Result({ view, me }) {
   </>
   return <>
     {poll
-      ? <div className="verdict none"><h2>투표 결과</h2></div>
+      ? <div className="verdict none"><h2>{rateOf(q) ? `${qTeam(q) ?? ''} 평균 ${rateAvg(q, view.dist)?.avg.toFixed(1) ?? '-'}점` : '투표 결과'}</h2></div>
       : <div className={`verdict compact ${none ? 'none' : ok ? 'ok' : 'no'}`}>
           <h2>{none ? '시간 초과' : ok ? '정답!' : '아쉽다'}</h2>
           {q.answer != null && <div className="answer-pill"><Check size={20} /><span className="ap-label">{q.type === 'unique' ? '승리 숫자' : '정답'}</span> <b>{num ? numLabel(q, q.answer) : [q.answer, ...(q.alt ?? [])].map((i) => options(q)[i][0]).join(' · ')}</b></div>}

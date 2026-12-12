@@ -72,7 +72,7 @@ export default function Admin() {
         await admin('image', { idx, data: c.toDataURL('image/jpeg', 0.78) })
         setMsg(`${idx + 1}번 문제에 사진을 붙였어요`)
       }
-      refreshImages()
+      refreshImages(); refreshQuestions()
     } catch { /* admin() 이 메시지를 띄운다 */ }
   }
 
@@ -124,7 +124,7 @@ export default function Admin() {
       {blind && <p className="blind-chip"><EyeOff size={14} /> 나도 참여 모드 · 정답을 가렸어요</p>}
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
-      <HostCard view={view} questions={questions} admin={admin} audios={audios} blind={blind} onPreview={(q, idx) => openPreview(questions, idx)} />
+      <HostCard view={view} questions={questions} admin={admin} audios={audios} blind={blind} onImage={onImage} onPreview={(q, idx) => openPreview(questions, idx)} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
       <div className="live-actions">
         {view.phase === 'draw' && <DrawControl view={view} run={run} busy={busy} />}
@@ -386,7 +386,7 @@ function ScriptEditor({ phase, sayEditable, say, def = '', adlib, edited, baseAd
 }
 
 // 진행자 카드: 지금 단계에서 읽을 멘트 + 정답(참가자보다 먼저) + 다음 문제 미리보기
-function HostCard({ view, questions = [], admin, audios = [], onPreview, blind = false }) {
+function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage, blind = false }) {
   const [cur, setCur] = useState(null)
   useEffect(() => { admin('current').then(setCur).catch(() => {}) }, [view.phase, view.qi]) // eslint-disable-line
   const q = view.question
@@ -411,6 +411,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
   const extra = []
   switch (view.phase) {
     case 'lobby':
+      if (questions.length && questions.every((x) => x.type === 'poll')) { say = `투표 시간이에요! 화면의 QR을 찍고 닉네임을 써 주세요. 닉네임은 '1팀 홍길동'처럼 팀 번호부터 써 주셔야 자기 팀 채점이 빠져요! 지금 ${view.players}명 들어오셨어요. 오늘 투표는 전부 여기서 해요. 점수는 폰에서 하나만 누르면 끝!`; break }
       say = `안녕하세요! 한 해 동안 정말 고생 많으셨습니다! 잔은 잠깐 내려놓으시고 폰을 꺼내 주세요. 화면의 QR을 찍고 닉네임만 쓰면 바로 입장돼요! 화면 밝기는 올리고, 무음은 꼭 풀어 주세요. 지금 ${view.players}명 들어오셨어요! 빨리 맞힐수록 높은 점수를 획득하고, TOP ${view.use_awards && view.awards?.length ? view.awards.length : 5} 안에 드시면 상품이 있습니다!`
       break
     case 'q':
@@ -499,6 +500,9 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, blind =
       <p>{nx.q}</p>
       <span><Eye size={14} /> 정답 {label(nx, nx.answer)}</span></>}
       {(nx.media || audios.includes(nx.idx)) && <span style={{ display: 'block', marginTop: 4 }}><Music size={14} /> 노래 퀴즈 · 문제를 열면 여기서 바로 재생돼요{audios.includes(nx.idx) ? ' (음원 파일)' : ''}</span>}
+      {onImage && <label className="ghost photo-up">{nx.has_image ? '📷 사진 바꾸기' : '📷 이 문제에 사진 올리기'}
+        <input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { await onImage(nx.idx, f); admin('current').then(setCur).catch(() => {}) } }} /></label>}
+      {onImage && nx.has_image && <button className="ghost photo-up" onClick={async () => { await onImage(nx.idx, null); admin('current').then(setCur).catch(() => {}) }}>사진 빼기</button>}
       {!blind && <button className="ghost" style={{ margin: '8px 0 0', display: 'block' }} onClick={() => onPreview(nx, nx.idx)}><Smartphone size={15} style={{ verticalAlign: -2 }} /> 참가자 화면 미리보기</button>}
     </div>}
   </div>

@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { Beer, Flame, Gift, Maximize, MessageCircle, Minimize, Music, Trophy, Users, Vote, Volume2, VolumeX, Zap } from 'lucide-react'
 import { QImage, NetBanner } from './Phone'
 import { RankSwap } from '../lib/rankswap'
+import { rk } from '../lib/supabase'
 import { BetTag, BonusTags } from '../lib/bettag'
 import ScreenSong from './ScreenSong'
 import { DEMO } from '../lib/demo'
@@ -10,7 +11,7 @@ import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { useRoom } from '../lib/room'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, qTeam } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 
@@ -117,6 +118,7 @@ function JoinQR({ view }) {
 
 function Lobby({ view }) {
   const qr = useJoinQR()
+  useEffect(() => { try { localStorage.removeItem(rk('hq-rates')) } catch { /* 없음 */ } }, [])   // 새 게임이면 지난 채점 순위는 지운다
   const room = useRoom()
   return <div className="screen">
     <Head left={<><Beer size={30} />한잔 퀴즈</>} right="개인전" />
@@ -208,7 +210,7 @@ function QBoard({ view }) {
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
     {q.x2 && !revealed && <p className="screen-rule x2-rule"><Zap size={30} />점수 2배 문제! 맞히면 점수 두 배</p>}
-    {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />투표! 정답 없이 점수에 영향 없어요</p>}
+    {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />{rateOf(q) ? `채점! 폰에서 점수를 골라 주세요${qTeam(q) ? ` · ${qTeam(q)}은 자기 팀이라 빠져요` : ''}` : '투표! 정답 없이 점수에 영향 없어요'}</p>}
     {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 귀 기울여 주세요' : '노래를 잘 들어 보세요!'}</p>}
     {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
     <div className={(q.has_image || q.reveal) && !(revealed && step > 0) ? 'img-split' : 'no-split'}>
@@ -225,7 +227,7 @@ function QBoard({ view }) {
             {view.near && (q.type === 'unique' ? (view.near.dup ?? []).length > 0 && <small className="num">겹쳐서 탈락: {view.near.dup.map((d) => `${d.v}(${d.n}명)`).join(', ')}</small> : <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>)}</>
         : <div className="big">{q.type === 'stop' ? `폰에서 ${(q.answer ?? 10000) / 1000}초에 STOP! 가장 가까운 사람이 정답` : q.type === 'unique' ? '1~100 중 하나! 아무도 안 겹친 가장 작은 숫자가 승리' : '숫자로 맞혀요! 가장 가까운 사람이 정답'}</div>}</div> :
         (late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
-    : <div className="screen-choices">
+    : revealed && rateOf(q) ? null : <div className="screen-choices">
       {options(q).map(([label, k, bg, dark], i) => {
         const win = revealed && isCorrect(q, i)
         return <div key={i} className={`screen-choice ${q.type === 'ox' ? 'ox' : ''} ${dark ? 'dark' : ''} ${revealed && q.answer != null ? (win ? 'win' : 'dim') : ''}`} style={{ background: bg }}>
@@ -236,6 +238,7 @@ function QBoard({ view }) {
     </div>)}
     {revealed && <>
       {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답</div>}
+      {rateOf(q) && <RateBoard view={view} q={q} />}
       {q.note && <div className="screen-note"><MessageCircle size={36} color="var(--beer)" />{q.note}</div>}
     </>}
     </div>
@@ -355,6 +358,26 @@ function TotalSwap({ view }) {
         <span className="sc num">{r.score}</span>
       </div>} />
   </>
+}
+
+// 채점 투표 결과: 이번 평균 + 같은 코너에서 앞서 채점한 팀들과 순위(빔 브라우저에 기억)
+function RateBoard({ view, q }) {
+  const r = rateAvg(q, view.dist)
+  const key = rk('hq-rates')
+  const name = qTeam(q) ?? q.q
+  let all = {}
+  try { all = JSON.parse(localStorage.getItem(key) || '{}') } catch { /* 없음 */ }
+  const mine = { ...(all[q.round] ?? {}) }
+  if (r) mine[name] = r.avg
+  useEffect(() => {
+    if (!r) return
+    try { localStorage.setItem(key, JSON.stringify({ ...all, [q.round]: mine })) } catch { /* 저장 못 해도 화면은 그대로 */ }
+  }, [r?.avg, r?.n]) // eslint-disable-line
+  const rows = Object.entries(mine).sort((a, b) => b[1] - a[1])
+  return <div className="rate-board">
+    <div className="rate-now"><small>{name} 평균</small><b className="num">{r ? r.avg.toFixed(1) : '-'}<em>점</em></b><small className="num">{r ? `${r.n}명 채점` : '채점 없음'}</small></div>
+    {rows.length > 1 && <div className="rate-rank">{rows.map(([n, v], i) => <span key={n} className={i === 0 ? 'first' : ''}><b>{i + 1}위 {n}</b> {v.toFixed(1)}점</span>)}</div>}
+  </div>
 }
 
 // 팀전이면 누적 순위 위에 팀 합산 한 줄

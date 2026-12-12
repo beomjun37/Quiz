@@ -1209,3 +1209,10 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .team-strip { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; font-size: clamp(16px, 1.5vw, 24px); }
 .team-strip span { background: var(--ink-2); border-radius: 12px; padding: 6px 14px; }
 .team-strip span.first { background: var(--beer); color: var(--beer-ink); }
+.rate-board { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; margin: 16px 0; }
+.rate-now { display: grid; background: var(--beer); color: var(--beer-ink); border-radius: 18px; padding: 10px 26px; text-align: center; }
+.rate-now { padding: 18px 40px; } .rate-now b { font-size: clamp(64px, 8vw, 140px); font-weight: 900; line-height: 1.05; } .rate-now em { font-style: normal; font-size: 0.45em; margin-left: 4px; }
+.rate-now small { font-size: clamp(18px, 1.6vw, 28px); font-weight: 700; }
+.rate-rank { display: grid; gap: 10px; font-size: clamp(22px, 2.2vw, 38px); }
+.rate-rank span { background: var(--ink-2); border-radius: 12px; padding: 6px 16px; } .rate-rank span.first { outline: 3px solid var(--beer); }
+.photo-up { display: inline-block; margin: 8px 8px 0 0; padding: 8px 12px; border-radius: 10px; cursor: pointer; font-weight: 700; }
