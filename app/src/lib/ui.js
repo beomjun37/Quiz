@@ -204,3 +204,21 @@ export function CountUp({ from, to, start = 700 }) {
   }, [from, to]) // eslint-disable-line
   return v.toLocaleString('ko-KR')
 }
+
+/** 팀전: 닉네임 앞의 "1팀"·"2팀"으로 팀을 묶어 점수 합산. 팀이 2개 이상일 때만 배열, 아니면 null */
+export function teamRank(rows) {
+  const t = {}
+  for (const p of rows ?? []) {
+    if (p.bot) continue
+    const m = String(p.name).match(/^\s*(\d{1,2})\s*팀/)
+    if (!m) continue
+    const k = `${+m[1]}팀`
+    t[k] ??= { name: k, score: 0, members: [] }
+    t[k].score += p.score ?? 0
+    t[k].members.push(String(p.name).replace(/^\s*\d{1,2}\s*팀\s*/, '') || p.name)
+  }
+  const out = Object.values(t).sort((a, b) => b.score - a.score)
+  if (out.length < 2) return null
+  out.forEach((x, i) => { x.rank = i > 0 && x.score === out[i - 1].score ? out[i - 1].rank : i + 1 })
+  return out
+}

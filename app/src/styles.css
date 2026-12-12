@@ -1205,3 +1205,7 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .play-code input { text-transform: uppercase; letter-spacing: 0.12em; }
 .play-code button { font: inherit; font-weight: 800; padding: 0 20px; border-radius: 12px; border: 0; background: var(--fg); color: var(--ink); cursor: pointer; }
 .play-code .play-err { grid-column: 1 / -1; }
+.podium .tm { font-size: clamp(15px, 1.3vw, 22px); font-weight: 700; opacity: 0.75; }
+.team-strip { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; font-size: clamp(16px, 1.5vw, 24px); }
+.team-strip span { background: var(--ink-2); border-radius: 12px; padding: 6px 14px; }
+.team-strip span.first { background: var(--beer); color: var(--beer-ink); }
