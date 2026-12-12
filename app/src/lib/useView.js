@@ -14,12 +14,13 @@ import { DEMO, useDemoView } from './demo'
 const bumpers = new Set()
 const signals = new Set()     // 진행자가 보내는 그 밖의 신호(소리 테스트 등): (event, payload) => void
 let bumpCh = null
+let bumpLive = false          // 방송 채널이 붙어 있는지(큰 방의 폰은 이것만 본다)
 function bumpChannel() {
   if (bumpCh) return bumpCh
   bumpCh = supabase.channel(ROOM ? `hq_bump:${ROOM}` : 'hq_bump', { config: { broadcast: { self: false, ack: false } } })
     .on('broadcast', { event: 'bump' }, () => bumpers.forEach((f) => f()))
     .on('broadcast', { event: 'signal' }, ({ payload }) => signals.forEach((f) => f(payload?.kind, payload)))
-    .subscribe()
+    .subscribe((st) => { bumpLive = st === 'SUBSCRIBED' })
   return bumpCh
 }
 export function bump() { try { bumpChannel().send({ type: 'broadcast', event: 'bump', payload: {} }) } catch { /* 폴링·DB 알림이 받쳐 준다 */ } }
@@ -45,7 +46,7 @@ export function useView(playerId, pollMs = 3000) {
       noteServerTime(v.server_now)
       if (asked !== (idRef.current ?? null)) return // 그 사이 입장/퇴장했으면 낡은 응답은 버린다
       v._for = asked
-      if (v.roster == null) v.roster = lastRoster.current   // 문제 중엔 서버가 명단을 안 보낸다
+      if (v.roster == null && v.phase === 'q') v.roster = lastRoster.current   // 문제 중엔 서버가 명단을 안 보낸다(큰 방의 폰은 아예 안 받음 → 열 때 hq_roster)
       else lastRoster.current = v.roster
       setView(v); setError(null)
       return v
@@ -54,33 +55,44 @@ export function useView(playerId, pollMs = 3000) {
 
   useEffect(() => { refetch() }, [playerId, refetch])
 
+  // 큰 방(150명 넘음): 1000명이 한꺼번에 다시 읽지 않게 더 넓게 흩고, 폰은 DB 변경 알림 대신 진행자 방송만 받고 폴링도 느슨하게
+  const big = (view?.players ?? 0) > 150
   useEffect(() => {
-    let channel = null, dead = false
+    let channel = null, dead = false, pending = null
+    const phone = !!idRef.current
+    const spread = big ? Math.min(2500, (view?.players ?? 150) * 2) : 400
+    // 같은 순간에 방송·DB 알림·폴링이 겹쳐 와도 한 번만 다시 읽는다
+    const soon = () => { if (dead || pending) return; pending = setTimeout(() => { pending = null; refetch() }, Math.random() * spread) }
     const connect = () => {
-      if (channel) supabase.removeChannel(channel)
+      if (channel) { supabase.removeChannel(channel); channel = null }
+      if (big && phone) { live.current = false; return }
       channel = supabase.channel(`hq_state:${crypto.randomUUID()}`)
-        // 70명이 같은 순간에 몰리지 않게 0~0.4초 흩어서 다시 읽는다
-        .on('postgres_changes', { event: '*', schema: ROOM ? `r_${ROOM.toLowerCase()}` : 'public', table: 'hq_state' }, () => { if (!dead) setTimeout(refetch, Math.random() * 400) })
+        .on('postgres_changes', { event: '*', schema: ROOM ? `r_${ROOM.toLowerCase()}` : 'public', table: 'hq_state' }, soon)
         .subscribe((st) => { live.current = st === 'SUBSCRIBED' })
     }
     connect()
-    // 진행자 방송을 받으면 바로(0~0.3초 흩어서) 다시 읽는다
+    // 진행자 방송을 받으면 바로(흩어서) 다시 읽는다
     bumpChannel()
-    const onBump = () => { if (!dead) setTimeout(refetch, Math.random() * 300) }
-    bumpers.add(onBump)
-    const resync = () => { if (document.visibilityState === 'visible') { refetch(); connect() } }
+    bumpers.add(soon)
+    const resync = () => { if (document.visibilityState === 'visible') { soon(); connect() } }
     document.addEventListener('visibilitychange', resync)
     addEventListener('online', resync); addEventListener('focus', resync)
-    // 소켓이 살아 있으면 폴링은 안전망이라 2배 간격, 끊겼으면 원래 간격
+    // 소켓이 살아 있으면 폴링은 안전망이라 느슨하게(작은 방 2배, 큰 방 폰 6배), 끊겼으면 원래 간격(큰 방 폰은 2배)
     let tick = 0
-    const t = setInterval(() => { if (document.visibilityState !== 'visible') return; tick++; if (!live.current || !idRef.current || tick % 2 === 0) refetch() }, pollMs)  // 진행자·빔(참가자 id 없음)은 제출 수를 봐야 해서 그대로
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      tick++
+      const ok = live.current || (big && phone && bumpLive)
+      const every = !phone ? 1 : big ? (ok ? 6 : 2) : (ok ? 2 : 1)   // 진행자·빔(참가자 id 없음)은 제출 수를 봐야 해서 그대로
+      if (tick % every === 0) big && phone ? soon() : refetch()
+    }, pollMs)
     return () => {
-      dead = true; clearInterval(t); bumpers.delete(onBump)
+      dead = true; clearInterval(t); clearTimeout(pending); bumpers.delete(soon)
       document.removeEventListener('visibilitychange', resync)
       removeEventListener('online', resync); removeEventListener('focus', resync)
       if (channel) supabase.removeChannel(channel)
     }
-  }, [refetch, pollMs])
+  }, [refetch, pollMs, big, !!playerId]) // eslint-disable-line react-hooks/exhaustive-deps -- view.players 는 big 이 바뀔 때만 다시 본다
 
   return { view, error, refetch }
 }

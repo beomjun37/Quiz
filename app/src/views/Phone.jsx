@@ -87,7 +87,7 @@ export default function Phone() {
         <MuteFab />
         <button className="score-chip num" onClick={() => setRoster(true)} aria-label="참가자 명단과 순위 보기">{fmt(me.score)}<small>점 · {me.rank}위 · <Users size={13} style={{ verticalAlign: -2 }} />{view.players}</small></button>
       </div>
-      {roster && <RosterSheet view={view} onClose={() => setRoster(false)} />}
+      {roster && <RosterSheet view={view} pid={pid} onClose={() => setRoster(false)} />}
       {body}
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
       <SoundTest />
@@ -194,10 +194,22 @@ function Join({ view, act, msg, busy, onJoined }) {
 }
 
 // 대기 화면: 규칙을 미리 알려 준다(진행자가 말로 설명하지 않아도 되게)
+// 명단: 작은 방은 view 에 들어 있고, 큰 방은 열 때만 서버에서 받는다
+function useRoster(view, want, pid) {
+  const [list, setList] = useState(null)
+  useEffect(() => {
+    if (!want || view?.roster) return
+    let dead = false
+    rpc('hq_roster', { p_player: pid ?? null }).then((r) => { if (!dead) setList(r ?? []) }).catch(() => {})
+    return () => { dead = true }
+  }, [want, view?.roster, view?.phase, view?.qi, view?.players, pid])
+  return view?.roster ?? list ?? []
+}
+
 function Lobby({ view, me, act, busy, leave }) {
   // 한 화면에 다 들어오게: 안내를 탭으로 나눠 하나씩 보여 준다
   const [tab, setTab] = useState('how')
-  const names = view.roster ?? []
+  const names = useRoster(view, tab === 'who', me?.id)
   return <>
     <div className="center" style={{ paddingBottom: 0, gap: 4 }}>
       <p className="title">입장 완료!</p>
@@ -628,8 +640,8 @@ function End({ view, me }) {
 
 
 // 참가자 명단 + 순위(누구나 볼 수 있음). 내 자리를 강조한다.
-function RosterSheet({ view, onClose }) {
-  const list = view.roster ?? []
+function RosterSheet({ view, pid, onClose }) {
+  const list = useRoster(view, true, pid)
   const started = list.some((p) => p.score > 0)
   return <div className="sheet-bg" onClick={onClose}>
     <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="참가자 명단">
