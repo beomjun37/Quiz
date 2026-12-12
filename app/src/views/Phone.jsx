@@ -244,11 +244,12 @@ function Lobby({ view, me, act, busy, leave }) {
 //   zoom 4배 확대 → 원래 크기 / blur 흐림 → 선명 / pixel 모자이크 → 선명 / silhouette 그림자 → 원본
 export function QImage({ q, left, src: given }) {
   const [fetched, setSrc] = useState(null)
+  const [big, setBig] = useState(false)
   const src = given ?? fetched
   const canvas = useRef(null)
   useEffect(() => {
     let dead = false
-    setSrc(null)
+    setSrc(null); setBig(false)
     if (q.has_image && given === undefined) rpc('hq_image', { p_idx: q.idx }).then((d) => { if (!dead) setSrc(d) }).catch(() => {})
     return () => { dead = true }
   }, [q.idx, q.has_image])
@@ -281,7 +282,10 @@ export function QImage({ q, left, src: given }) {
     // 그림자: 흑백 고대비로 윤곽만 보이다가(처음 60%), 남은 시간 동안 원래 색으로 돌아온다
     : rv.mode === 'silhouette' && t > 0 ? (() => { const k = t > 0.4 ? 1 : t / 0.4
         return { filter: `grayscale(${k}) contrast(${1 + 11 * k}) brightness(${1 - 0.35 * k})` } })() : undefined
-  return <div className="qimg"><img src={src} alt="문제 사진" style={style} /></div>
+  // 효과 없는 사진은 누르면 전체 화면으로 크게(대화 캡처처럼 글자가 작은 사진용). 다시 누르면 닫힘
+  return <div className="qimg"><img src={src} alt="문제 사진" style={style} onClick={() => !style && setBig(true)} />
+    {!style && <span className="img-hint">누르면 크게</span>}
+    {big && <div className="img-full" onClick={() => setBig(false)}><img src={src} alt="문제 사진 크게" /><span>다시 누르면 닫혀요</span></div>}</div>
 }
 
 // 노래 문제: 진행자가 올린 음원(약 20초)을 각자 폰에서 바로 튼다.
