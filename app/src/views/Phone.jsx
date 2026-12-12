@@ -366,7 +366,7 @@ function Question({ view, me, act, busy }) {
   const hide = me.hide ?? []
   return <>
     <div className="qhead">
-      <span className="round">{q.x2 ? <Zap size={18} /> : q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)}/${view.total_q - (view.practice_n ?? 0)} · ${q.round}`}</span>
+      <span className="round">{q.x2 ? <Zap size={18} /> : q.is_bet ? <Flame size={18} /> : poll ? <Vote size={18} /> : null}{q.practice ? `연습 ${view.pno ?? q.idx + 1}/${view.practice_n}` : poll ? q.round : `Q${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)}/${view.qn ?? view.total_q - (view.practice_n ?? 0)} · ${q.round}`}</span>
       {progress}
     </div>
     <div className={`timer ${left <= 5 ? 'hurry' : ''}`}>

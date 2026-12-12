@@ -205,7 +205,7 @@ function QBoard({ view }) {
     <p className="corner-n">역전 찬스! 집중하세요</p>
   </div>
   return <div className="screen">
-    <Head left={<>{q.is_bet && <Flame size={30} />}{q.x2 && <Zap size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${q.idx + 1}/${view.practice_n}` : `Q${q.idx + 1 - (view.practice_n ?? 0)} / ${view.total_q - (view.practice_n ?? 0)}`} />
+    <Head left={<>{q.is_bet && <Flame size={30} />}{q.x2 && <Zap size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${view.pno ?? q.idx + 1}/${view.practice_n}` : q.type === 'poll' ? '투표' : `Q${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)} / ${view.qn ?? view.total_q - (view.practice_n ?? 0)}`} />
     <h1 className={revealed && step > 0 ? 'h-small' : ''}>{q.q}</h1>
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
