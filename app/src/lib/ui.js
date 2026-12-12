@@ -222,3 +222,20 @@ export function teamRank(rows) {
   out.forEach((x, i) => { x.rank = i > 0 && x.score === out[i - 1].score ? out[i - 1].rank : i + 1 })
   return out
 }
+
+/** 채점 투표: 보기가 전부 "N점"인 투표 → 점수 배열, 아니면 null */
+export function rateOf(q) {
+  if (q?.type !== 'poll' || !(q.opts?.length >= 2)) return null
+  const v = q.opts.map((o) => String(o).match(/^\s*(\d+)\s*점\s*$/)?.[1])
+  return v.every(Boolean) ? v.map(Number) : null
+}
+/** 채점 투표 평균(소수 첫째 자리). 표가 없으면 null */
+export function rateAvg(q, dist) {
+  const v = rateOf(q); if (!v || !dist) return null
+  let n = 0, s = 0
+  dist.forEach((c, i) => { n += c ?? 0; s += (c ?? 0) * (v[i] ?? 0) })
+  return n ? { avg: Math.round((s / n) * 10) / 10, n } : null
+}
+/** 닉네임·문제 글에서 "N팀" 뽑기 */
+export const teamOf = (name) => { const m = String(name ?? '').match(/^\s*(\d{1,2})\s*팀/); return m ? `${+m[1]}팀` : null }
+export const qTeam = (q) => { const m = String(q?.q ?? '').match(/(\d{1,2})\s*팀/); return m ? `${+m[1]}팀` : null }
