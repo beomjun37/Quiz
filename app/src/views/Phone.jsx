@@ -388,14 +388,22 @@ function Question({ view, me, act, busy }) {
     (view.song_wait ? <div className="late-box"><b>🎵</b><span>곧 노래가 나와요!<br />귀 기울이고 기다려 주세요. 노래가 나오면 바로 고를 수 있어요</span></div> :
     late > 0 ? <div className="late-box"><b className="num">{Math.ceil(late)}</b><span>초성 퀴즈! 보기는 잠시 뒤에 나와요.<br />머릿속으로 먼저 떠올려 보세요 🤔</span></div> :
     <div className={`choices ${ox ? 'ox' : ''} ${!ox && options(q).every(([l]) => String(l).length <= 7) ? 'two' : ''}`}>
-      {options(q).map(([label, k, bg, dark], i) => hide.includes(i)
-        ? <div key={i} className="choice gone"><span className="k">{k}</span>{label}</div>
+      {options(q).map(([label, k, bg, dark], i) => hide.includes(i) || isSelf(q, label, me)
+        ? <div key={i} className="choice gone"><span className="k">{k}</span>{label}{isSelf(q, label, me) ? ' (나)' : ''}</div>
         : <button key={i} className={`choice ${dark ? 'dark' : ''}`} style={{ background: bg }} disabled={busy}
             onClick={() => act(() => rpc('hq_answer', { p_player: me.id, p_choice: i }))}>
             {ox ? label : <><span className="k">{k}</span>{label}</>}
           </button>)}
     </div>)}
   </>
+}
+
+// 사람 이름 투표(산타상 등)에서 내 이름 보기는 못 누르게: 닉네임('1팀 홍길동')에 보기 글자(2자 이상)가 들어 있으면 나
+function isSelf(q, label, me) {
+  if (q.type !== 'poll' || rateOf(q)) return false
+  const nm = String(me?.name ?? '').replace(/^\s*\d{1,2}\s*팀\s*/, '').replace(/\s/g, '')
+  const l = String(label).replace(/\s/g, '')
+  return l.length >= 2 && nm.length >= 2 && nm.includes(l)
 }
 
 function RankDelta({ me }) {
