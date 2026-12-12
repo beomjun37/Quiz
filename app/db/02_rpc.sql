@@ -179,6 +179,16 @@ end $$;
 -- 룰렛 기능은 뺐다(심플하게)
 drop function if exists hq_roulette(text, boolean);
 
+-- 참가자 명단 + 순위(큰 방의 폰이 명단을 열 때만 부른다)
+create or replace function hq_roster(p_player uuid default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform hq_enter();
+  return (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', x.name, 'score', x.score, 'rank', x.rank,
+          'bot', nullif(x.is_bot, false), 'is_me', nullif(x.id = p_player, false))) order by x.score desc, x.created_at), '[]') from (
+        select name, score, is_bot, id, created_at, rank() over (order by score desc)::int as rank from hq_players) x);
+end $$;
+
 create or replace function hq_view(p_player uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; nq hq_questions; revealed boolean; me jsonb;
@@ -233,7 +243,8 @@ begin
     -- 전체 참가자 명단(순위 포함): 들어온 순서가 아니라 점수 순, 같은 점수는 먼저 들어온 사람이 위
     -- 문제 푸는 중에는 명단을 빼서 응답을 가볍게(70명이면 응답의 절반이 명단). 폰은 직전 명단을 그대로 쓴다
     -- 참가자 명단(100명이면 수 KB): 꼭 필요한 값만, 가상·나 표시는 해당될 때만 넣어 가볍게
-    'roster', case when s.phase = 'q' then null else (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', x.name, 'score', x.score, 'rank', x.rank,
+    -- 큰 방(150명 넘음)에선 폰에 명단을 안 보낸다: 1000명이면 응답마다 60KB × 1000명. 폰은 명단을 열 때 hq_roster 로 받는다
+    'roster', case when s.phase = 'q' or (p_player is not null and (select count(*) from hq_players) > 150) then null else (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', x.name, 'score', x.score, 'rank', x.rank,
           'bot', nullif(x.is_bot, false), 'is_me', nullif(x.id = p_player, false))) order by x.score desc, x.created_at), '[]') from (
         select name, score, is_bot, id, created_at, rank() over (order by score desc)::int as rank from hq_players) x) end,
     'me', me,
@@ -1097,7 +1108,7 @@ do $$ begin
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
     grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
-      hq_image(int), hq_react(text), hq_view(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
+      hq_image(int), hq_react(text), hq_view(uuid), hq_roster(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;
 
