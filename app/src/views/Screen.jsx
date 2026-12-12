@@ -118,14 +118,16 @@ function JoinQR({ view }) {
 
 function Lobby({ view }) {
   const qr = useJoinQR()
+  const team = teamRank(view.roster)
   useEffect(() => { try { localStorage.removeItem(rk('hq-rates')) } catch { /* 없음 */ } }, [])   // 새 게임이면 지난 채점 순위는 지운다
   const room = useRoom()
   return <div className="screen">
-    <Head left={<><Beer size={30} />한잔 퀴즈</>} right="개인전" />
+    <Head left={<><Beer size={30} />한잔 퀴즈</>} right={team ? '팀전' : '개인전'} />
     <div className="lobby">
       <div className="qr">{qr && <img src={qr} alt="입장 QR 코드" width={340} height={340} style={{ display: 'block' }} />}</div>
       <div style={{ display: 'grid', gap: 14 }}>
         <h1>QR 찍고<br />닉네임만 적으면 끝</h1>
+        {team && <p className="room-code"><span>닉네임은 '1팀 이름'처럼 팀 번호부터!</span></p>}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 16 }}>
           <span className="count num">{view.players}</span>
           <span style={{ fontSize: 40, fontWeight: 700, color: 'var(--mute)' }}>명 입장</span>
