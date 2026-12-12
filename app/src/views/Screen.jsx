@@ -10,7 +10,7 @@ import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { useRoom } from '../lib/room'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 
@@ -276,6 +276,8 @@ function Corner({ view }) {
 }
 
 function Final({ view }) {
+  const teams = teamRank(view.roster ?? view.ranking)
+  if (teams) return <TeamPodium view={view} teams={teams} />
   return view.awards?.length ? <div className="screen"><AwardStage view={view} /></div> : <Podium view={view} />
 }
 function Podium({ view }) {
@@ -287,6 +289,19 @@ function Podium({ view }) {
     <Head left={<><Trophy size={30} />최종 순위</>} right={`${view.players}명 참여`} />
     <div className="podium reveal">{slot(b, 'p2', 2)}{slot(a, 'p1', 1)}{slot(c, 'p3', 3)}</div>
     <Board rows={view.ranking.slice(3)} limit={innerHeight < 800 ? 3 : 5} />
+  </div>
+}
+
+// 팀전 최종: 팀 점수 합산 시상대
+function TeamPodium({ view, teams }) {
+  const [a, b, c] = teams
+  const slot = (t, cls) => t
+    ? <div className={cls}><span className="pl num">{t.rank}위</span><span className="nm">{t.name}</span><span className="pt num">{fmt(t.score)}점</span><span className="tm">{t.members.join(' · ')}</span></div>
+    : <div className={cls} />
+  return <div className="screen">
+    <Head left={<><Trophy size={30} />팀 최종 순위</>} right={`${teams.length}팀 · ${view.players}명`} />
+    <div className="podium reveal">{slot(b, 'p2')}{slot(a, 'p1')}{slot(c, 'p3')}</div>
+    {teams.length > 3 && <div className="team-strip">{teams.slice(3).map((t) => <span key={t.name}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점</span>)}</div>}
   </div>
 }
 
@@ -331,6 +346,7 @@ function TotalSwap({ view }) {
   const [ph, setPh] = useState('before')
   return <>
     <p className="board-title">👑 누적 순위</p>
+    <TeamStrip view={view} />
     <RankSwap rows={view.ranking} keyId={`${view.qi}`} rowH={Math.max(40, Math.min(62, Math.floor((innerHeight - 280) / 5) - 10))} gap={10} onPhase={setPh} render={(p, r) =>
       <div className={`row ${r.rank === 1 ? 'first' : ''}`} style={{ animation: 'none', height: '100%' }}>
         <span className="rk num">{r.rank}</span>
@@ -339,6 +355,12 @@ function TotalSwap({ view }) {
         <span className="sc num">{r.score}</span>
       </div>} />
   </>
+}
+
+// 팀전이면 누적 순위 위에 팀 합산 한 줄
+function TeamStrip({ view }) {
+  const teams = teamRank(view.roster ?? view.ranking)
+  return teams && <div className="team-strip">{teams.map((t) => <span key={t.name} className={t.rank === 1 ? 'first' : ''}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점</span>)}</div>
 }
 
 function ScreenHints({ q, left, revealed }) {
