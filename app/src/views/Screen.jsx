@@ -9,6 +9,7 @@ import { DEMO } from '../lib/demo'
 import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
+import { useRoom } from '../lib/room'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
@@ -116,6 +117,7 @@ function JoinQR({ view }) {
 
 function Lobby({ view }) {
   const qr = useJoinQR()
+  const room = useRoom()
   return <div className="screen">
     <Head left={<><Beer size={30} />한잔 퀴즈</>} right="개인전" />
     <div className="lobby">
@@ -126,6 +128,7 @@ function Lobby({ view }) {
           <span className="count num">{view.players}</span>
           <span style={{ fontSize: 40, fontWeight: 700, color: 'var(--mute)' }}>명 입장</span>
         </div>
+        {room && <p className="room-code">{room.name && <span>{room.name}</span>}<em>방 코드 <b>{room.code}</b></em></p>}
       </div>
     </div>
   </div>

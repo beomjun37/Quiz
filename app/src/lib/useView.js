@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { rpc, supabase } from './supabase'
+import { ROOM, rpc, supabase } from './supabase'
 import { noteServerTime, serverNow } from './clock'
 import { DEMO, useDemoView } from './demo'
 
@@ -16,7 +16,7 @@ const signals = new Set()     // 진행자가 보내는 그 밖의 신호(소리
 let bumpCh = null
 function bumpChannel() {
   if (bumpCh) return bumpCh
-  bumpCh = supabase.channel('hq_bump', { config: { broadcast: { self: false, ack: false } } })
+  bumpCh = supabase.channel(ROOM ? `hq_bump:${ROOM}` : 'hq_bump', { config: { broadcast: { self: false, ack: false } } })
     .on('broadcast', { event: 'bump' }, () => bumpers.forEach((f) => f()))
     .on('broadcast', { event: 'signal' }, ({ payload }) => signals.forEach((f) => f(payload?.kind, payload)))
     .subscribe()
@@ -60,7 +60,7 @@ export function useView(playerId, pollMs = 3000) {
       if (channel) supabase.removeChannel(channel)
       channel = supabase.channel(`hq_state:${crypto.randomUUID()}`)
         // 70명이 같은 순간에 몰리지 않게 0~0.4초 흩어서 다시 읽는다
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'hq_state' }, () => { if (!dead) setTimeout(refetch, Math.random() * 400) })
+        .on('postgres_changes', { event: '*', schema: ROOM ? `r_${ROOM.toLowerCase()}` : 'public', table: 'hq_state' }, () => { if (!dead) setTimeout(refetch, Math.random() * 400) })
         .subscribe((st) => { live.current = st === 'SUBSCRIBED' })
     }
     connect()

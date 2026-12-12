@@ -4,7 +4,8 @@ import {
   AlertCircle, ArrowDown, ArrowUp, Beer, Check, Clock, Crown, Dices, Flame, Gift, LogIn, Medal,
   MessageCircle, Minus, Volume2, VolumeX, Sparkles, Trophy, UserRound, Vote, Zap,
 } from 'lucide-react'
-import { rpc } from '../lib/supabase'
+import { rk, rpc } from '../lib/supabase'
+import { useRoom } from '../lib/room'
 import { useCountdown, useSignal, useView } from '../lib/useView'
 import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
@@ -15,7 +16,7 @@ import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { fx, unlockAudio, setSfxOn, useSfxOn, sfxOn as sfxOnNow } from '../lib/fx'
 
-const KEY = 'hq-player'
+const KEY = rk('hq-player')
 
 // 게임 중 화면이 꺼지지 않게(지원하는 브라우저만). 다른 앱에 다녀오면 다시 요청한다.
 export function useWakeLock() {
@@ -132,6 +133,7 @@ function Waiting({ icon, title, text, children }) {
 }
 
 function Join({ view, act, msg, busy, onJoined }) {
+  const room = useRoom()
   const [name, setName] = useState('')
   const ref = useRef(null)
   const joinId = useRef(crypto.randomUUID())
@@ -164,6 +166,7 @@ function Join({ view, act, msg, busy, onJoined }) {
       <div style={{ display: 'grid', gap: 10, marginTop: 24 }}>
         <div className="big-icon"><Beer size={38} /></div>
         <h1 className="title">한잔 퀴즈</h1>
+        {room && <p className="room-name">{room.name}</p>}
         <p className="lead">닉네임 하나면 바로 참여해요. 오늘은 개인전! TOP {view.awards?.length || 5} 안에 들면 상품이 있어요.</p>
       </div>
       <label style={{ display: 'grid', gap: 8, marginTop: 8 }}>

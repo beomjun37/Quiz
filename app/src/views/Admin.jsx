@@ -9,17 +9,17 @@ import { useGiftImg, shrinkGift } from '../lib/gift'
 import HostScript, { cornerLines, sceneAdlib } from './HostScript'
 import { ask, ConfirmHost } from '../lib/confirm'
 import YTPlayer, { withStart } from '../lib/ytplayer'
-import { rpc } from '../lib/supabase'
+import { rk, rpc } from '../lib/supabase'
 import { bump, signal, useCountdown, useView } from '../lib/useView'
 import { serverNow } from '../lib/clock'
 import { awardNameMs, prizeEndMs } from './Prize'
 import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
 
-const savePin = (p) => { try { localStorage.setItem('hq-pin', p) } catch { /* noop */ } }
+const savePin = (p) => { try { localStorage.setItem(rk('hq-pin'), p) } catch { /* noop */ } }
 
 // 진행자 노트북용. 권한은 서버(hq_admin)가 PIN으로 매번 검증한다. URL이 새도 조작 불가.
 export default function Admin() {
-  const [pin, setPin] = useState(() => { try { return localStorage.getItem('hq-pin') ?? sessionStorage.getItem('hq-pin') ?? '' } catch { return '' } })
+  const [pin, setPin] = useState(() => { try { return localStorage.getItem(rk('hq-pin')) ?? sessionStorage.getItem(rk('hq-pin')) ?? '' } catch { return '' } })
   const [ok, setOk] = useState(false)
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -243,7 +243,7 @@ export default function Admin() {
           {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
           {qSheet === 'check' && <div className="group">
             <button className="row-btn" onClick={() => { setQSheet(null); openPreview(questions, 0) }}><Smartphone size={20} /><span>한 문제씩 넘겨 보기<small>참가자·진행자 화면 그대로</small></span><ChevronRight size={18} /></button>
-            <button className="row-btn" onClick={() => { setQSheet(null); try { localStorage.setItem('hq-pin-sim', pin) } catch { /* noop */ } window.open(`${base}#/sim`, '_blank') }}><PlayCircle size={20} /><span>실전처럼 혼자 풀어 보기<small>가상 참가자와 끝까지 · 새 창</small></span><ChevronRight size={18} /></button>
+            <button className="row-btn" onClick={() => { setQSheet(null); try { localStorage.setItem(rk('hq-pin-sim'), pin) } catch { /* noop */ } window.open(`${base}#/sim`, '_blank') }}><PlayCircle size={20} /><span>실전처럼 혼자 풀어 보기<small>가상 참가자와 끝까지 · 새 창</small></span><ChevronRight size={18} /></button>
           </div>}
           {qSheet === 'shuffle' && <div className="group">
             <button className="row-btn" onClick={async () => {
