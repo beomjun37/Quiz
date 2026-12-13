@@ -68,8 +68,14 @@ export default function Phone() {
   const me = view.me
   if (!me) return <Waiting icon={<Beer size={38} />} title="입장하는 중…" text="잠시만요" />
 
+  // 닉네임 바꾸기: 점수·답은 그대로, 이름만(팀 번호 빠뜨렸을 때). 문제 푸는 중엔 서버가 막는다
+  const rename = () => {
+    const v = window.prompt('바꿀 닉네임을 적어 주세요\n팀 번호부터! 예) 2팀 나영', me.name)
+    if (v == null || !v.trim() || v.trim() === me.name) return
+    act(() => rpc('hq_rename', { p_player: me.id, p_name: v }))
+  }
   const body = {
-    lobby: <Lobby view={view} me={me} act={act} busy={busy} leave={() => { store(null); setPid(null) }} />,
+    lobby: <Lobby view={view} me={me} busy={busy} rename={rename} />,
     bet: <Bet me={me} act={act} busy={busy} />,
     q: <Question view={view} me={me} act={act} busy={busy} />,
     answer: <Result view={view} me={me} />,
@@ -85,8 +91,8 @@ export default function Phone() {
     <div className="phone">
       {error && <NetBanner />}
       <div className="statusbar">
-        <div className="me-chip"><UserRound size={20} color="var(--mute)" /><span>{me.name}</span>
-          {me.streak >= 2 && <span className="streak"><Flame size={15} />{me.streak}</span>}</div>
+        <button type="button" className="me-chip" onClick={rename} disabled={busy} aria-label={`닉네임 바꾸기 (지금 ${me.name})`}><UserRound size={20} color="var(--mute)" /><span>{me.name}</span><small className="me-edit" aria-hidden="true">✏️</small>
+          {me.streak >= 2 && <span className="streak"><Flame size={15} />{me.streak}</span>}</button>
         <MuteFab />
         <button className="score-chip num" onClick={() => setRoster(true)} aria-label="참가자 명단과 순위 보기">{fmt(me.score)}<small>점 · {me.rank}위 · <Users size={13} style={{ verticalAlign: -2 }} />{view.players}</small></button>
       </div>
@@ -209,7 +215,7 @@ function useRoster(view, want, pid) {
   return view?.roster ?? list ?? []
 }
 
-function Lobby({ view, me, act, busy, leave }) {
+function Lobby({ view, me, busy, rename }) {
   // 한 화면에 다 들어오게: 안내를 탭으로 나눠 하나씩 보여 준다
   const [tab, setTab] = useState('how')
   const names = useRoster(view, tab === 'who', me?.id)
@@ -238,8 +244,7 @@ function Lobby({ view, me, act, busy, leave }) {
       <div className="who-list">{names.slice(-24).map((p) => <span key={p.name} className={p.is_me ? 'me' : ''}>{p.name}</span>)}</div>
       {names.length > 24 && <small style={{ color: 'var(--mute)' }}>최근 들어온 24명만 보여요</small>}
     </div>}
-    <button className="link" disabled={busy}
-      onClick={() => act(async () => { await rpc('hq_leave', { p_player: me.id }); leave() })}>닉네임 바꾸기</button>
+    <button className="link" disabled={busy} onClick={rename}>✏️ 닉네임 바꾸기 (팀 번호 고치기)</button>
   </>
 }
 

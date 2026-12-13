@@ -191,6 +191,7 @@ export default function Admin() {
       <details className="group rank-fold" open={['final', 'draw', 'end'].includes(view.phase)}>
         <summary><Users size={18} />참가자 {view.players}명{view.humans != null && view.humans !== view.players ? ` (실제 ${view.humans} · 가상 ${view.players - view.humans})` : ''} · {view.phase === 'lobby' ? '명단' : '순위'}</summary>
         {(view.roster ?? []).map((p, i) => <div key={p.name} className="mini num"><b>{view.phase === 'lobby' ? i + 1 : p.rank}</b><span>{p.name}{p.bot && <em className="bot">가상</em>}</span><span>{view.phase === 'lobby' ? '' : fmt(p.score)}</span>
+          {!p.bot && <button className="kick" aria-label={`${p.name} 닉네임 고치기`} onClick={() => { const v = window.prompt(`'${p.name}' 님 닉네임을 바꿀까요?\n팀 번호부터! 예) 2팀 나영\n(점수·답은 그대로)`, p.name)?.trim(); if (v && v !== p.name) run('rename', { name: p.name, to: v }) }}>✏️</button>}
           {!p.bot && <button className="kick" aria-label={`${p.name} 내보내기`} onClick={async () => (await ask(`'${p.name}' 님을 내보낼까요?\n점수와 답이 지워지고, 그 폰은 입장 화면으로 돌아가요.`, { ok: '내보내기', danger: true })) && run('kick', { name: p.name })}><Close size={14} /></button>}</div>)}
         {!view.players && <p className="lead" style={{ padding: '0 16px 14px', margin: 0 }}>아직 아무도 안 들어왔어요</p>}
       </details>
