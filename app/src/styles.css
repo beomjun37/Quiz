@@ -1243,6 +1243,4 @@ html[data-theme=xmas] .screen, html[data-theme=xmas] .phone { background: transp
 .xmas-logo { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 61; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; padding: 3px 12px; border-radius: 99px;
   background: linear-gradient(90deg, rgb(200 30 50 / 0.85), rgb(30 140 70 / 0.85)); color: #fff; border: 1px solid rgb(255 255 255 / 0.25); white-space: nowrap; pointer-events: none; }
 html[data-page=screen] .xmas-logo { top: 12px; font-size: 16px; padding: 4px 16px; }
-html[data-page=host] .xmas-logo { left: 8px; transform: none; }
 html[data-theme=xmas][data-page=phone] .phone { padding-top: 40px; }
-html[data-theme=xmas][data-page=host] .host-app { padding-top: 32px; }
