@@ -791,28 +791,31 @@ function QuestionCheck({ admin, images, auto = false }) {
     list.forEach((q, i) => {
       if (q.reveal && !images.includes(i)) out.push(['err', `${n(i)} 사진 문제인데 사진이 없어요`])
       if ((q.opts ?? []).some((o) => /^\(이름 \d\)$/.test(String(o).trim()))) out.push(['err', `${n(i)} 보기가 '(이름 1)' 같은 자리 표시예요`])
-      if (!['poll', 'survey', 'minority'].includes(q.type) && q.answer == null) out.push(['err', `${n(i)} 정답이 없어요`])
+      if (!['poll', 'survey', 'minority', 'unique'].includes(q.type) && q.answer == null) out.push(['err', `${n(i)} 정답이 없어요`])
       if (q.type === 'mc' && new Set(q.opts).size !== q.opts.length) out.push(['err', `${n(i)} 보기가 겹쳐요`])
       if (q.q.length > 60) out.push(['warn', `${n(i)} 문제가 길어서 폰에서 3줄 이상이에요`])
     })
     const bets = list.filter((q) => q.is_bet)
     if (bets.length === 0) out.push(['warn', '마지막 올인 베팅 문제가 없어요'])
     if (bets.length > 1) out.push(['err', '베팅 문제가 2개 이상이에요'])
-    if (bets.length === 1 && !list[list.length - 1].is_bet) out.push(['warn', '베팅 문제가 맨 마지막이 아니에요'])
+    // 베팅 뒤에 시상식 투표가 오는 건 괜찮다: 투표가 아닌 마지막 문제가 베팅이면 통과
+    const quiz = list.filter((q) => q.type !== 'poll')
+    if (bets.length === 1 && !quiz[quiz.length - 1]?.is_bet) out.push(['warn', '베팅 문제가 맨 마지막이 아니에요'])
     // 노래 문제는 문제 글이 같으므로 문제 글 + 노래 + 보기까지 같아야 중복
     const key = (q) => `${q.q}|${q.media ?? ''}|${(q.opts ?? []).join(',')}`
-    const dup = list.map(key).filter((x, i, a) => a.indexOf(x) !== i).map((k) => k.split('|')[0])
+    // 투표는 시상식에서 같은 질문으로 결과를 공개하므로 중복 검사에서 뺀다
+    const dup = quiz.map(key).filter((x, i, a) => a.indexOf(x) !== i).map((k) => k.split('|')[0])
     if (dup.length) out.push(['err', `같은 문제가 두 번 있어요: ${dup[0].slice(0, 20)}…`])
-    if (list.length < 8) out.push(['warn', `문제가 ${list.length}개라 너무 짧아요 (12~15개 추천)`])
-    if (list.length > 18) out.push(['warn', `문제가 ${list.length}개라 길어요 (12~15개 추천)`])
+    if (quiz.length < 8) out.push(['warn', `퀴즈가 ${quiz.length}문제라 너무 짧아요 (12~15개 추천)`])
+    if (quiz.length > 40) out.push(['warn', `퀴즈가 ${quiz.length}문제라 길어요 (12~15개 추천)`])
     const mins = Math.round(list.reduce((a, q) => a + q.limit_sec + 75, 0) / 60)
-    setRes({ out, total: list.length, mins })
+    setRes({ out, total: list.length, polls: list.length - quiz.length, mins })
   }
   useEffect(() => { if (auto) check() }, []) // eslint-disable-line
   return <div className="check">
     <button className="ghost" onClick={check}><ClipboardCheck size={15} style={{ verticalAlign: -2 }} /> 문항 점검하기</button>
     {res && <div className="check-res">
-      <p className="num">총 {res.total}문제 · 예상 진행 시간 약 {res.mins}분</p>
+      <p className="num">총 {res.total}문제{res.polls ? ` (퀴즈 ${res.total - res.polls} · 투표 ${res.polls})` : ''} · 예상 진행 시간 약 {res.mins}분</p>
       {res.out.length === 0 && <p className="ok"><CheckCircle2 size={16} /> 문제 없어요. 바로 진행해도 돼요!</p>}
       {res.out.map(([lv, t], i) => <p key={i} className={lv}>{lv === 'err' ? <AlertTriangle size={15} /> : '·'} {t}</p>)}
     </div>}
