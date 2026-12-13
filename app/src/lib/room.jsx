@@ -12,6 +12,24 @@ export function useRoom() {
   return ROOM && !DEMO ? cache : null
 }
 
+// 크리스마스 방: 방 이름에 '송년회'가 들어가면 눈 내리는 테마 + 작은 로고(빔·폰·진행 모두)
+const FLAKES = Array.from({ length: 28 }, (_, i) => ({ l: (i * 37) % 100, d: 9 + ((i * 7) % 10), dl: -((i * 13) % 19), s: 4 + (i % 4) * 2, o: 0.35 + (i % 5) * 0.12 }))
+function Snow() {
+  const n = innerWidth < 600 ? 16 : 28
+  return <div className="snow" aria-hidden="true">{FLAKES.slice(0, n).map((f, i) =>
+    <i key={i} style={{ left: `${f.l}%`, width: f.s, height: f.s, opacity: f.o, animationDuration: `${f.d}s`, animationDelay: `${f.dl}s` }} />)}</div>
+}
+export function XmasDeco({ page }) {
+  const room = useRoom()
+  const on = !!room && /송년회/.test(room.name ?? '')
+  useEffect(() => {
+    const el = document.documentElement
+    if (on) { el.dataset.theme = 'xmas'; el.dataset.page = page } else { delete el.dataset.theme }
+  }, [on, page])
+  if (!on) return null
+  return <><Snow /><div className="xmas-logo">🎄 2026 채티 송년회</div></>
+}
+
 // 없는 방 코드로 들어왔을 때
 export function RoomGate({ children }) {
   const room = useRoom()
