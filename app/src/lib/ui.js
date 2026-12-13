@@ -226,8 +226,17 @@ export function teamRank(rows) {
     t[k].score += p.score ?? 0
     t[k].members.push(String(p.name).replace(/^\s*\d{1,2}\s*팀\s*/, '') || p.name)
   }
-  const out = Object.values(t).sort((a, b) => b.score - a.score)
+  let out = Object.values(t)
   if (out.length < 2) return null
+  // 인원 보정: 팀 인원이 다르면(예: 3·3·2) 가장 많은 팀 인원 기준으로 환산한다 → 2명 팀은 합계 × 1.5.
+  // 결국 '팀원 평균'으로 순위를 매기는 것과 같아서, 한 명이 빠진 팀도 공정하게 겨룬다.
+  const max = Math.max(...out.map((x) => x.members.length))
+  for (const x of out) {
+    x.raw = x.score; x.size = x.members.length
+    x.mult = x.size < max ? max / x.size : 1
+    if (x.mult !== 1) x.score = Math.round(x.raw * x.mult)
+  }
+  out = out.sort((a, b) => b.score - a.score)
   out.forEach((x, i) => { x.rank = i > 0 && x.score === out[i - 1].score ? out[i - 1].rank : i + 1 })
   return out
 }
@@ -253,3 +262,6 @@ export function rateAvg(q, dist) {
 /** 닉네임·문제 글에서 "N팀" 뽑기 */
 export const teamOf = (name) => { const m = String(name ?? '').match(/^\s*(\d{1,2})\s*팀/); return m ? `${+m[1]}팀` : null }
 export const qTeam = (q) => { const m = String(q?.q ?? '').match(/(\d{1,2})\s*팀/); return m ? `${+m[1]}팀` : null }
+
+/** 인원 보정 표시: 2명 팀이면 '×1.5' */
+export const multTag = (t) => (t?.mult && t.mult !== 1 ? `×${+t.mult.toFixed(2)}` : '')

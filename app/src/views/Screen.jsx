@@ -11,7 +11,7 @@ import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { useRoom } from '../lib/room'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, qTeam, isAward, isTeamAward } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, qTeam, isAward, isTeamAward, multTag } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 
@@ -306,12 +306,12 @@ function Podium({ view }) {
 function TeamPodium({ view, teams }) {
   const [a, b, c] = teams
   const slot = (t, cls) => t
-    ? <div className={cls}><span className="pl num">{t.rank}위</span><span className="nm">{t.name}</span><span className="pt num">{fmt(t.score)}점</span><span className="tm">{t.members.join(' · ')}</span></div>
+    ? <div className={cls}><span className="pl num">{t.rank}위</span><span className="nm">{t.name}</span><span className="pt num">{fmt(t.score)}점</span><span className="tm">{t.members.join(' · ')}{multTag(t) && ` · ${t.size}명이라 ${multTag(t)}`}</span></div>
     : <div className={cls} />
   return <div className="screen">
     <Head left={<><Trophy size={30} />팀 최종 순위</>} right={`${teams.length}팀 · ${view.players}명`} />
     <div className="podium reveal">{slot(b, 'p2')}{slot(a, 'p1')}{slot(c, 'p3')}</div>
-    {teams.length > 3 && <div className="team-strip">{teams.slice(3).map((t) => <span key={t.name}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점</span>)}</div>}
+    {teams.length > 3 && <div className="team-strip">{teams.slice(3).map((t) => <span key={t.name}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점 {multTag(t)}</span>)}</div>}
   </div>
 }
 
@@ -397,7 +397,7 @@ function RateBoard({ view, q }) {
 // 팀전이면 누적 순위 위에 팀 합산 한 줄
 function TeamStrip({ view }) {
   const teams = teamRank(view.roster ?? view.ranking)
-  return teams && <div className="team-strip">{teams.map((t) => <span key={t.name} className={t.rank === 1 ? 'first' : ''}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점</span>)}</div>
+  return teams && <div className="team-strip">{teams.map((t) => <span key={t.name} className={t.rank === 1 ? 'first' : ''}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점{multTag(t) && <small> {multTag(t)}</small>}</span>)}</div>
 }
 
 function ScreenHints({ q, left, revealed }) {
