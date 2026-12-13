@@ -17,7 +17,7 @@ export function useGiftImg(key, ver) {
 }
 export function GiftImg({ k, ver, className = '', alt = '' }) {
   const src = useGiftImg(k, ver)
-  return src ? <img className={`gift-img ${className}`} src={src} alt={alt} /> : null
+  return src ? <img className={`gift-img ${className}`} src={src} alt={alt} data-zoom="1" /> : null
 }
 
 // 고른 사진을 긴 변 700px JPEG 로 줄인다(선물 사진은 이 정도면 빔에서도 충분)
