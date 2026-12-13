@@ -1224,3 +1224,25 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .img-full img { max-width: 100vw; max-height: 100dvh; width: auto; height: auto; object-fit: contain; }
 .img-full span { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); color: #fffb; font-size: 14px; }
 .screen-img .img-hint { display: none; }
+
+/* ───── 크리스마스 방(이름에 '송년회'): 눈 내리는 밤 + 금빛 별 + 빨강·초록 ───── */
+html[data-theme=xmas] {
+  --ink: #0a1424; --ink-2: #111f33; --ink-3: #1a2c45; --line: #2a4060;
+  --beer: #ffcf4a; --beer-ink: #2a1c00; --soju: #4fd68b;
+}
+html[data-theme=xmas] body {
+  background: radial-gradient(900px 500px at 0% 0%, rgb(220 40 60 / 0.16), transparent 60%),
+              radial-gradient(900px 500px at 100% 100%, rgb(40 170 90 / 0.14), transparent 60%), var(--ink) fixed;
+  min-height: 100vh;
+}
+html[data-theme=xmas] .screen, html[data-theme=xmas] .phone { background: transparent; }
+.snow { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; filter: blur(0.5px); animation: snowfall linear infinite; will-change: transform; }
+@keyframes snowfall { from { transform: translate3d(0, -12px, 0); } 50% { transform: translate3d(14px, 50vh, 0); } to { transform: translate3d(-6px, 102vh, 0); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+.xmas-logo { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 61; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; padding: 3px 12px; border-radius: 99px;
+  background: linear-gradient(90deg, rgb(200 30 50 / 0.85), rgb(30 140 70 / 0.85)); color: #fff; border: 1px solid rgb(255 255 255 / 0.25); white-space: nowrap; pointer-events: none; }
+html[data-page=screen] .xmas-logo { top: 12px; font-size: 16px; padding: 4px 16px; }
+html[data-page=host] .xmas-logo { left: 8px; transform: none; }
+html[data-theme=xmas][data-page=phone] .phone { padding-top: 40px; }
+html[data-theme=xmas][data-page=host] .host-app { padding-top: 32px; }
