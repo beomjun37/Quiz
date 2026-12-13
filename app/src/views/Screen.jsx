@@ -343,7 +343,19 @@ function Draw({ view: v }) {
 function End({ view }) {
   // 팀전: 개인 점수 순서 = 참가 경품 고르는 순서
   const rows = view.roster ?? view.ranking ?? []
-  if (teamRank(rows)) return <div className="screen">
+  const teams = teamRank(rows)
+  // 마무리 장표: 진행자가 '마무리 장표 띄우기'를 누르면(인사말이 🎄로 시작) 오늘을 정리하는 한 장
+  if (/^🎄/.test(view.end_msg ?? '')) return <div className="screen outro-screen">
+    <div className="outro-badge">🎄 2026 채티 송년회</div>
+    <h1>{view.end_msg.replace(/^🎄\s*/, '') || '올해도 함께해 줘서 고마워요'}</h1>
+    <div className="outro-stats">
+      {teams && <div><span>🏆 퀴즈 1등 팀</span><b>{teams[0].name}</b><small>{teams[0].members.join(' · ')}</small></div>}
+      {rows[0] && <div><span>👑 개인 1위</span><b>{String(rows[0].name).replace(/^\s*\d{1,2}\s*팀\s*/, '')}</b><small className="num">{fmt(rows[0].score)}점</small></div>}
+      <div><span>💛 함께한 시간</span><b className="num">525,600분</b><small>그중 오늘이 최고였길</small></div>
+    </div>
+    <p className="outro-foot">2027년에도 채티 💛 · 📸 이제 단체사진 찍어요!</p>
+  </div>
+  if (teams) return <div className="screen">
     <Head left={<><Gift size={30} />참가 경품 고르는 순서</>} right={`${view.players}명 · 개인 점수 순`} />
     <p className="screen-rule"><Gift size={30} />1위부터 하나씩! 손난로 · 칫솔 살균기 중 골라 가세요</p>
     <div className="pick-order">{rows.map((p, i) => <div key={i} className={i < 3 ? 'top' : ''}><b className="num">{i + 1}</b><span>{p.name}</span><em className="num">{fmt(p.score)}점</em></div>)}</div>

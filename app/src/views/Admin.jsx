@@ -541,6 +541,10 @@ function EndControl({ view, run, busy, admin }) {
     <label style={{ fontSize: 14, color: 'var(--mute)' }}>마무리 인사말</label>
     <input value={msg} maxLength={120} onChange={(e) => setMsgText(e.target.value)} style={{ margin: 0 }} />
     <button className="ghost" disabled={busy} onClick={() => run('end_msg', { msg })}><Save size={15} style={{ verticalAlign: -2 }} /> 인사말 바꾸기</button>
+    {/^🎄/.test(view.end_msg ?? '')
+      ? <button className="ghost" disabled={busy} onClick={() => { setMsgText('오늘 함께해 주셔서 고맙습니다!'); run('end_msg', { msg: '오늘 함께해 주셔서 고맙습니다!' }) }}>↩ 경품 고르는 순서로 돌아가기</button>
+      : <button className="go" disabled={busy} onClick={() => { const m = '🎄 올해도 함께해 줘서 고마워요'; setMsgText(m); run('end_msg', { msg: m }) }}>🎄 빔에 마무리 장표 띄우기</button>}
+    <small style={{ color: 'var(--mute)' }}>경품을 다 고르면 눌러요. 빔에 오늘의 1등 팀·개인 1위와 "2027년에도 채티 💛 · 이제 단체사진 찍어요!"가 떠요. 멘트: "올해도 함께해 줘서 고마워요! 2027년에도 채티로 또 만나요. 이제 다 같이 단체사진 찍을게요 📸"</small>
     <button className="go" disabled={busy} onClick={() => saveResults(admin)}><Download size={18} />결과 엑셀 파일 다운로드</button>
     <button className="ghost" disabled={busy} onClick={() => saveResults(admin, true)}><Share2 size={15} style={{ verticalAlign: -2 }} /> 엑셀 파일 공유하기 (카톡 등)</button>
     <small style={{ color: 'var(--mute)' }}>다운로드하면 폰의 '다운로드' 폴더(아이폰은 '파일' 앱)에 저장돼요. 카톡 '나와의 채팅'에는 거기서 파일로 첨부하면 돼요.</small>
