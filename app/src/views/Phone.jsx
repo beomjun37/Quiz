@@ -659,6 +659,7 @@ function End({ view, me }) {
       {st.streak_king && st.streak_king.n >= 2 && <div className="award"><Flame size={20} /><b>연속 정답왕</b><span>{st.streak_king.name}</span><em className="num">{st.streak_king.n}연속</em></div>}
       {(view.lucky_all ?? []).length > 0 && <div className="award lucky"><Gift size={20} /><b>행운상</b><span>{view.lucky_all.join(', ')}</span></div>}
     </div>}
+    {tab === 'me' && teamRank(view.roster ?? view.ranking) && (() => { const i = (view.roster ?? view.ranking ?? []).findIndex((p) => p.is_me); return i >= 0 && <div className="panel pick-me"><Gift size={22} /><span>참가 경품 고르는 순서 <b className="num">{i + 1}번째</b></span></div> })()}
     {tab === 'me' && <div className="panel end-me">
       <h3><UserRound size={18} />{me.name} 님의 기록</h3>
       <div className="stat-row">

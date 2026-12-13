@@ -311,6 +311,7 @@ export default function Admin() {
         <div className="action-sheet" onClick={(e) => e.stopPropagation()}>
           <div className="as-group"><p className="as-msg">가상 참가자 몇 명을 넣을까요?</p>
             {[20, 50, 100].map((n) => <button key={n} className="as-btn" onClick={() => { setQSheet(null); run('bots', { n }) }}>{n}명</button>)}</div>
+          <button className="as-btn" style={{ width: '100%', marginTop: 10 }} onClick={() => { setQSheet(null); run('bots', { team: true, n: 9 }) }}>👥 우리 이름으로 팀 3·3·3 채우기 (팀 리허설)</button>
           <button className="as-btn as-cancel" onClick={() => setQSheet(null)}>취소</button>
         </div>
       </div>}
@@ -465,6 +466,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
       say = view.prize?.drawn_at ? '축하드립니다! 당첨되신 분들은 끝나고 진행자에게 선물 받아 가세요!' : `다음은 ${String(view.prize?.name ?? '경품').replace(/^\s*(\d+등)\s*[·:-]\s*/, '$1 경품, ').replace(/^\s*특별상\s*[·:-]\s*/, '특별상, ')} 추첨입니다! 퀴즈 수상자는 빠지고, 입장한 모든 분이 대상이에요. 내 이름 공이 나오길 기도해 주세요!`
       break
     case 'end':
+      if (teamRank(view.roster ?? view.ranking)) { const r = view.roster ?? view.ranking; say = `이제 참가 경품! 개인 점수 순서대로 골라 가요. 1위 ${r[0]?.name ?? '-'}님부터 손난로, 칫솔 살균기 중 하나씩 골라 주세요. 한 종류가 다 나가면 남은 분은 나머지예요! 빔에 순서가 떠 있어요.`; break }
       say = `오늘 ${view.players}명 모두 수고 많으셨습니다! 폰에 각자 오늘 기록이 떠 있으니까 캡처해서 단톡방에 올려 주세요. 다 같이 건배하고 마무리하겠습니다. 건배!`
       break
   }

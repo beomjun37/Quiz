@@ -341,6 +341,13 @@ function Draw({ view: v }) {
 
 // 마무리: 진행자가 쓴 인사말만 크게 (순위는 시상에서 이미 발표)
 function End({ view }) {
+  // 팀전: 개인 점수 순서 = 참가 경품 고르는 순서
+  const rows = view.roster ?? view.ranking ?? []
+  if (teamRank(rows)) return <div className="screen">
+    <Head left={<><Gift size={30} />참가 경품 고르는 순서</>} right={`${view.players}명 · 개인 점수 순`} />
+    <p className="screen-rule"><Gift size={30} />1위부터 하나씩! 손난로 · 칫솔 살균기 중 골라 가세요</p>
+    <div className="pick-order">{rows.map((p, i) => <div key={i} className={i < 3 ? 'top' : ''}><b className="num">{i + 1}</b><span>{p.name}</span><em className="num">{fmt(p.score)}점</em></div>)}</div>
+  </div>
   return <div className="screen">
     <Head left={<><Beer size={30} />한잔 퀴즈</>} right={`${view.players}명 참여`} />
     <div className="end-screen-msg">
