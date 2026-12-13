@@ -24,6 +24,8 @@ export const ERR = {
   BAD_NEW_PIN: 'PIN은 4~12자리로 정해 주세요',
   ALREADY_IN_SET: '이미 지금 세트에 있는 문제예요',
   NOT_LOBBY: '게임이 시작된 뒤에는 닉네임을 바꿀 수 없어요',
+  IN_QUESTION: '문제 푸는 중에는 닉네임을 못 바꿔요. 정답 공개 뒤에 다시 눌러 주세요',
+  NO_PLAYER: '참가 기록을 못 찾았어요. 새로고침해 주세요',
   BAD_PIN: 'PIN이 틀렸어요',
   PIN_LOCKED: 'PIN을 여러 번 틀려서 5분 동안 잠겼어요',
   NO_SPARE: '바꿔 넣을 문제가 은행에 없어요. 건너뛰기를 써 주세요',

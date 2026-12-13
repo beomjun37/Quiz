@@ -396,6 +396,22 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- 닉네임 바꾸기: 기록(점수·답·채점)은 그대로 두고 이름만 바꾼다. 문제 푸는 중(q)만 막는다(팀이 바뀌면 채점 제외가 꼬이므로)
+create or replace function hq_rename(p_player uuid, p_name text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
+  p_name := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  if char_length(p_name) < 1 or char_length(p_name) > 12 then raise exception 'BAD_NAME'; end if;
+  if (select phase from hq_state where id = 1) = 'q' then raise exception 'IN_QUESTION'; end if;
+  if exists (select 1 from hq_players where id <> p_player and lower(replace(name, ' ', '')) = lower(replace(p_name, ' ', ''))) then
+    raise exception 'NAME_TAKEN';
+  end if;
+  update hq_players set name = p_name where id = p_player;
+  if not found then raise exception 'NO_PLAYER'; end if;
+  return jsonb_build_object('ok', true, 'name', p_name);
+end $$;
+
 -- 리액션: 정답 공개 화면에서만. 한 번에 1씩, 문제당 종류별로 센다.
 create or replace function hq_react(p_kind text)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -838,6 +854,12 @@ begin
       update hq_audio set idx = idx - 1000 + n where true;
     end if;
     return jsonb_build_object('ok', true, 'practice', (select count(*) from hq_questions where practice));
+
+  elsif p_action = 'rename' then                    -- 진행자가 참가자 닉네임 고치기(팀 번호 빠뜨림 등). 기록은 그대로
+    if char_length(btrim(coalesce(p_arg->>'to', ''))) not between 1 and 12 then raise exception 'BAD_NAME'; end if;
+    if exists (select 1 from hq_players where name <> p_arg->>'name' and lower(replace(name, ' ', '')) = lower(replace(btrim(p_arg->>'to'), ' ', ''))) then raise exception 'NAME_TAKEN'; end if;
+    update hq_players set name = regexp_replace(btrim(p_arg->>'to'), '\s+', ' ', 'g') where name = p_arg->>'name';
+    return jsonb_build_object('ok', true);
 
   elsif p_action = 'kick' then                      -- 참가자 내보내기(장난 닉네임 등). 그 사람 답안도 같이 지워진다
     delete from hq_players where name = p_arg->>'name' and true;
@@ -1404,7 +1426,7 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
-    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
+    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_rename(uuid,text), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_roster(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;

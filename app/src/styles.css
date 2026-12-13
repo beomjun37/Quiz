@@ -1359,3 +1359,5 @@ html[data-theme=xmas][data-page=phone] .phone { padding-top: 40px; }
 .cover-phone small { color: var(--mute); font-size: 14px; }
 @media (max-width: 900px) { .cover-screen { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .cv-emoji { animation: none !important; } }
+button.me-chip { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; text-align: left; }
+.me-edit { font-size: 12px; opacity: .7; }
