@@ -99,12 +99,25 @@ function Gallery({ view, phone }) {
   </div>
 }
 
+// 순위 장표: {rank:true, emoji, t, d}. 지금 개인 누적 순위(동점은 같은 등수)대로 줄 세운다. 선물 고르는 순서 등
+function RankSlide({ view, phone }) {
+  const cur = view.slides[view.slide], R = (view.ranking?.length ? view.ranking : view.roster ?? []).filter((x) => !x.bot).slice(0, 12)
+  const rows = <ol className={phone ? 'rk-list rk-phone' : 'rk-list'}>{R.map((x, j) => <li key={j} className={x.is_me ? 'me' : ''}>
+    <span className="num rk-n">{x.rank}</span><b>{x.name}</b><span className="num rk-s">{Number(x.score).toLocaleString()}점</span></li>)}</ol>
+  if (phone) return <div className="panel rk-wrap"><small>{cur.emoji} {cur.t}</small>{cur.d && <p>{cur.d}</p>}{rows}</div>
+  return <div className="screen rk-screen">
+    <div className="rk-head"><span className="slide-emoji">{cur.emoji}</span><h1>{cur.t}</h1>{cur.d && <p className="slide-desc">{cur.d}</p>}</div>
+    {rows}
+  </div>
+}
+
 export function ScheduleSlide({ view, phone = false, extra = null, bigQR = null }) {
   const L = view.slides, i = view.slide, cur = L[i]
   if (cur.cover) return <Cover view={view} phone={phone} bigQR={bigQR} />
+  if (cur.rank) return <RankSlide view={view} phone={phone} />
   if (cur.galintro) return <GalIntro view={view} phone={phone} />
   if (cur.gallery) return <Gallery view={view} phone={phone} />
-  const steps = L.map((x, k) => ({ ...x, k })).filter((x) => !x.cover && !x.gallery && !x.galintro)
+  const steps = L.map((x, k) => ({ ...x, k })).filter((x) => !x.cover && !x.gallery && !x.galintro && !x.rank)
   const n = steps.findIndex((x) => x.k === i), nx = steps[n + 1]
   const list = (cls) => <ol className={cls}>{steps.map((x, j) => <li key={x.k} className={j < n ? 'past' : j === n ? 'cur' : ''}>
     <span className="num">{j < n ? '✓' : j + 1}</span><span>{x.emoji} {x.t}</span></li>)}</ol>
@@ -157,7 +170,7 @@ export function SlideControl({ view, run, busy }) {
     {on && L[i + 1] && <small>다음 장표: {label(L[i + 1])}</small>}
     <button className="sc-more" onClick={() => setOpen(!open)}>{open ? '목록 닫기 ▲' : '장표 골라 띄우기 ▼'}</button>
     {open && <div className="sc-list">{L.map((x, k) => <button key={k} className={k === i ? 'cur' : ''} disabled={busy} onClick={() => { go(k); setOpen(false) }}>
-      <span className="num">{x.cover ? '표지' : x.gallery || x.galintro ? '🎬' : L.slice(0, k).filter((y) => !y.cover && !y.gallery && !y.galintro).length + 1}</span> {label(x)}</button>)}</div>}
+      <span className="num">{x.cover ? '표지' : x.gallery || x.galintro ? '🎬' : x.rank ? '🏅' : L.slice(0, k).filter((y) => !y.cover && !y.gallery && !y.galintro && !y.rank).length + 1}</span> {label(x)}</button>)}</div>}
     <small>문제를 열면 장표는 자동으로 내려가요. 다시 띄우면 마지막에 보던 장표부터 나와요.</small>
   </div>
 }
