@@ -11,7 +11,7 @@ import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
 import { BetTag, BonusTags } from '../lib/bettag'
 import { startAutoFit } from '../lib/fit'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, teamOf, qTeam } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, teamOf, qTeam, isAward, isTeamAward } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { fx, unlockAudio, setSfxOn, useSfxOn, sfxOn as sfxOnNow } from '../lib/fx'
@@ -360,6 +360,7 @@ function Question({ view, me, act, busy }) {
   useEffect(() => { const s = Math.ceil(left); if (s <= 3 && s > 0 && s !== last.current && me.answer == null) fx.tick(); last.current = s }, [left, me.answer])
 
   const progress = <div className="sub-live num"><Check size={16} />{view.submitted} / {view.players}명 제출</div>
+  if (isAward(q)) return <Waiting icon={<b style={{ fontSize: 40 }}>🥁</b>} title={isTeamAward(q) ? '퀴즈 대결 1등 팀은…' : q.q} text="두구두구… 빔 화면을 봐 주세요! 곧 결과가 공개돼요" />
   if (me.answer != null) {
     const label = isNear(q) ? numLabel(q, me.answer) : options(q)[me.answer][0]
     return <Waiting icon={<Check size={40} />} title="제출 완료" text={`'${label}'(으)로 냈어요.${me.double_now ? ' 2배 카드 적용 중!' : ''}`}>{progress}</Waiting>
@@ -423,7 +424,7 @@ function Dist({ view, me }) {
     {options(q).map(([label, k, bg], i) => {
       const n = view.dist?.[i] ?? 0, win = isCorrect(q, i)
       return <div key={i} className={`dist-row ${win ? 'win' : q.answer != null ? 'dim' : ''}`}>
-        <div className="dist-label"><span>{win && <Check size={18} className="win-check" />}{q.type !== 'ox' && <b className="num">{k}</b>} {label}{win && <strong className="win-tag">정답</strong>}{me.answer === i && <em>내 선택</em>}</span><b className="num">{n}명</b></div>
+        <div className="dist-label"><span>{win && <Check size={18} className="win-check" />}{q.type !== 'ox' && <b className="num">{k}</b>} {label}{win && <strong className="win-tag">{q.type === 'poll' ? '🏆 수상' : '정답'}</strong>}{me.answer === i && <em>내 선택</em>}</span><b className="num">{n}명</b></div>
         <div className="dist-bar"><i style={{ width: `${(n / total) * 100}%`, background: bg }} /></div>
       </div>
     })}
@@ -510,6 +511,11 @@ function Result({ view, me }) {
     <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}><small>내 누적 순위</small><b className="num">{view.players}명 중 {me.rank}위 <RankDelta me={me} /></b><span className="num">{fmt(me.score)}점</span></div>
     {tabs}
   </>
+  if (q.secret) return <>
+    <div className="verdict none"><h2>🤫 투표 완료!</h2><p className="verdict-sub">결과는 저녁 시상식에서 공개돼요</p></div>
+    {tabs}
+  </>
+  if (isTeamAward(q)) { const teams = teamRank(view.roster ?? view.ranking); if (teams) return <TeamFinal teams={teams} me={me} /> }
   return <>
     {poll
       ? <div className="verdict none"><h2>{rateOf(q) ? `${qTeam(q) ?? ''} 평균 ${rateAvg(q, view.dist)?.avg.toFixed(1) ?? '-'}점` : '투표 결과'}</h2></div>

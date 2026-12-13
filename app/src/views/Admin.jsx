@@ -13,7 +13,7 @@ import { rk, rpc } from '../lib/supabase'
 import { bump, signal, useCountdown, useView } from '../lib/useView'
 import { serverNow } from '../lib/clock'
 import { awardNameMs, prizeEndMs } from './Prize'
-import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec } from '../lib/ui'
+import { errText, fmt, options, trap, REACT_EMOJI, parseYouTube, isCorrect, scrollToTop, numLabel, isNear, revealScenes, scenesTotalSec, isTeamAward, teamRank, rateOf, rateAvg, qTeam } from '../lib/ui'
 
 const savePin = (p) => { try { localStorage.setItem(rk('hq-pin'), p) } catch { /* noop */ } }
 
@@ -425,7 +425,11 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
         : q.type === 'ox' ? '빨리 맞힐수록 높은 점수를 획득해요! 3문제 연속으로 맞히면 보너스도 있어요.'
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
       if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ` : ''}연습은 여기까지예요! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발해요! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스도 있어요!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 그럼 시작할게요!'}`; break }
-      say = q.type === 'poll'
+      say = q.secret ? '투표 마감! 결과는 저녁 시상식에서 공개합니다. 누가 될지 두근두근!'
+        : isTeamAward(q) ? (() => { const t = teamRank(view.roster ?? view.ranking) ?? []; return `퀴즈 대결 1등은 ${t[0]?.name ?? '-'}! 총 ${fmt(t[0]?.score ?? 0)}점입니다. ${t[0]?.members?.join(', ') ?? ''} 축하합니다! 큰 박수!` })()
+        : q.type === 'poll' && !view.dist?.length ? '투표 결과입니다!'
+        : rateOf(q) ? `${qTeam(q) ?? ''} 요리 평균 ${rateAvg(q, view.dist)?.avg.toFixed(1) ?? '-'}점입니다! ${note || ''}`
+        : q.type === 'poll'
         ? `투표 결과가 나왔습니다! 1등은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ${note || ''}`
         : q.answer == null ? '아무도 답을 안 냈네요! 이번 문제는 점수 없이 넘어갑니다.'
         : q.type === 'unique' ? (q.answer != null ? `혼자 고른 가장 작은 숫자는 ${q.answer}입니다! ${(view.near?.top ?? [])[0]?.name ?? ''}님이 이겼어요! 지금 1등은 ${top[0]?.name ?? '-'}님이에요!` : '모두 겹쳤어요! 이번엔 승자가 없어요.')
@@ -449,7 +453,9 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
           : `${i + 1}등 선물은${g ? ` ${g}` : ' 이거예요'}! 과연 누가 받을까요? ${i + 1}등은… ${top[i]?.name ?? '-'}님입니다! 축하드려요!`
         break
       }
-      say = view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! ${view.awards.length}등부터 한 명씩, 선물을 먼저 보여 드리고 받는 분을 공개할게요. 1등은 마지막에 두구두구 하고 공개합니다!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 선물은 끝나고 진행자에게 받아 가세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
+      const tms = teamRank(view.roster ?? view.ranking)
+      say = tms && !(view.use_awards && view.awards?.length) ? `오늘의 최종 팀 순위입니다! ${tms.map((x) => `${x.rank}위 ${x.name}(${fmt(x.score)}점)`).join(', ')}! 모두 정말 고생 많으셨습니다. 큰 박수!`
+        : view.use_awards && view.awards?.length ? `이제 퀴즈 시상입니다! ${view.awards.length}등부터 한 명씩, 선물을 먼저 보여 드리고 받는 분을 공개할게요. 1등은 마지막에 두구두구 하고 공개합니다!${view.use_prize && view.prize_n ? ' 시상이 끝나면 입장한 모든 분 대상으로 랜덤 경품 추첨이 이어집니다!' : ''}` : `최종 결과입니다! 1등은 ${top[0]?.name ?? '-'}님, 2등은 ${top[1]?.name ?? '-'}님, 3등은 ${top[2]?.name ?? '-'}님이에요! 선물은 끝나고 진행자에게 받아 가세요.${view.use_prize && view.prize_n ? ' 다음은 랜덤 경품 추첨입니다!' : ''}`
       break
     case 'draw':
       say = '퀴즈 수상자를 뺀 모든 분이 대상입니다. 폰 화면을 봐 주세요. 두근두근하네요!'

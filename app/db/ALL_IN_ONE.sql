@@ -442,12 +442,26 @@ end $$;
 create or replace function hq_view(p_player uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; nq hq_questions; revealed boolean; me jsonb;
+  v_ref int; v_secret boolean := false; v_win int; v_alt jsonb;
 begin
   perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
   select * into nq from hq_questions where idx = s.qi + 1;
   revealed := s.phase = 'answer';
+  -- 비밀 투표 → 시상: 같은 질문의 투표가 뒤에 또 있으면 앞의 것은 결과를 숨기고(비밀 투표),
+  -- 뒤의 것(시상)은 앞에서 받은 표를 보여 준다. 시상 때 1등 보기를 정답 자리에 넣어 강조(채점 투표 제외)
+  if q.type = 'poll' then
+    v_ref := (select min(z.idx) from hq_questions z where z.type = 'poll' and z.q = q.q and z.idx < q.idx);
+    v_secret := exists (select 1 from hq_questions z where z.type = 'poll' and z.q = q.q and z.idx > q.idx);
+    if revealed and v_ref is not null and exists (select 1 from jsonb_array_elements_text(q.opts) o where o !~ '^[0-9]+점$') then
+      with c as (select i, (select count(*) from hq_answers a where a.qi = v_ref and a.choice = i) n from generate_series(0, hq_nopts(q) - 1) i),
+           m as (select max(n) mx from c)
+      select (select min(i) from c, m where n = mx and mx > 0),
+             (select coalesce(jsonb_agg(i order by i), '[]') from c, m where n = mx and mx > 0 and i > (select min(i) from c, m where n = mx))
+        into v_win, v_alt;
+    end if;
+  end if;
 
   if p_player is not null then
     select jsonb_build_object(
@@ -501,9 +515,10 @@ begin
     'question', case when q.idx is null then null else jsonb_build_object(
         'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'hints', q.hints, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet, 'x2', coalesce(q.x2, false) and not q.practice,
         'has_image', exists (select 1 from hq_images where idx = q.idx), 'reveal', q.reveal, 'music', q.media <> '' or exists (select 1 from hq_audio where idx = q.idx),
-        'answer', case when revealed then q.answer end,
-        'alt', case when revealed then q.alt end,
-        'note', case when revealed then q.note end) end,
+        'answer', case when revealed then case when v_ref is not null then v_win else q.answer end end,
+        'alt', case when revealed then case when v_ref is not null then coalesce(v_alt, '[]') else q.alt end end,
+        'ref', v_ref is not null, 'secret', v_secret,
+        'note', case when revealed and not v_secret then q.note end) end,
     'submitted', (select count(*) from hq_answers a where a.qi = s.qi and a.at <= now()),
     -- 숫자 맞히기: 공개 때 가장 가까운 3명과 평균
     'near', case when revealed and q.type = 'unique' then (select jsonb_build_object(
@@ -517,8 +532,8 @@ begin
                  select * from hq_answers a2 where a2.qi = s.qi and a2.at <= now() order by abs(a2.choice - q.answer), a2.at limit 3) a join hq_players p on p.id = a.player_id),
         'avg', (select round(avg(choice)) from hq_answers where qi = s.qi and at <= now()),
         'n', (select count(*) from hq_answers where qi = s.qi and at <= now()))) end,
-    'dist', case when revealed then (
-        select jsonb_agg(coalesce((select count(*) from hq_answers a where a.qi = s.qi and a.choice = i), 0) order by i)
+    'dist', case when revealed and not v_secret then (
+        select jsonb_agg(coalesce((select count(*) from hq_answers a where a.qi = coalesce(v_ref, s.qi) and a.choice = i), 0) order by i)
         from generate_series(0, hq_nopts(q) - 1) i) end,
     'bets_humans', case when s.phase = 'bet' then (select count(*) from hq_bets b join hq_players pl on pl.id = b.player_id where not pl.is_bot) end,
     'bets', case when s.phase = 'bet' then (
