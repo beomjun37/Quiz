@@ -497,7 +497,7 @@ function Result({ view, me }) {
   if (scene === 'corner') return <Corner view={view} />
   if (scene === 'x2') return <X2Bridge />
   // 장면은 시간에 따라 자동으로 넘어간다(아래 탭 없음). 지금 몇 번째 장면인지만 점으로
-  const tabs = multi && <div className="step-dots">{scenes.map((k, i) => <i key={k} className={stepN === i ? "on" : ""} />)}</div>
+  const tabs = multi && scenes.length > 1 && <div className="step-dots">{scenes.map((k, i) => <i key={k} className={stepN === i ? "on" : ""} />)}</div>
   if (multi && step === 1) return <>
     <RoundTop view={view} />
     <div className="stat-row"><div className="stat"><small>이번 문제 내 점수</small><b className="num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</b></div>

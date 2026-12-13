@@ -139,7 +139,10 @@ export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
   if (view.practice_done) return view.next_corner ? ['ans', 'bridge', 'corner'] : ['ans', 'bridge']
-  const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : ['ans', 'top', 'total']
+  // 순위(이번 문제 TOP 5 → 누적 순위)는 처음 3문제와 코너가 끝나는 문제, 올인 베팅에서만 보여 준다.
+  // 문제가 많은 날 매번 순위를 넘기면 늘어지므로, 중간 문제는 정답만 보고 바로 다음으로.
+  const board = (view.qno ?? 0) <= 3 || !!view.next_corner || q.is_bet || (view.qno != null && view.qno === view.qn)
+  const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : board ? ['ans', 'top', 'total'] : ['ans']
   if (view.mid_rank) out.push('mid')
   if (view.next_corner) out.push('corner')
   if (view.next_x2) out.push('x2')
