@@ -1,41 +1,60 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-// 시간 장표: 진행자가 버튼으로 넘기는 오늘의 시간표. view.slides=[{s,e,t,d,emoji}], view.slide=지금 번호(null=끔)
+// 진행 장표: 진행자가 버튼으로 넘기는 오늘의 순서. view.slides=[{t,d,emoji,cover?}], view.slide=지금 번호(null=끔)
+// cover:true 는 표지(입장) 장표: 큰 제목 + 큰 입장 QR. 나머지는 순서만(시간 없이) 보여 준다
 export const slideOn = (view) => view?.slide != null && Array.isArray(view.slides) && !!view.slides[view.slide]
 
-const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-function useClock() {
-  const [t, setT] = useState(() => new Date())
-  useEffect(() => { const i = setInterval(() => setT(new Date()), 15000); return () => clearInterval(i) }, [])
-  return t
-}
-// 지금 시각에 해당하는 장표 번호(시작 시각이 지난 것 중 마지막)
-export function slideForNow(slides, d = new Date()) {
-  const m = hm(d); let k = 0
-  ;(slides ?? []).forEach((x, i) => { if (x.s && x.s <= m) k = i })
-  return k
+const LAST = 'hq-slide-last'
+const lastSlide = (n) => { try { const k = +localStorage.getItem(LAST); return Number.isInteger(k) && k >= 0 && k < n ? k : 0 } catch { return 0 } }
+const remember = (k) => { try { if (k != null) localStorage.setItem(LAST, String(k)) } catch { /* 없음 */ } }
+
+function Cover({ view, phone, bigQR }) {
+  const c = view.slides[view.slide]
+  if (phone) return <div className="panel cover-phone">
+    <div className="cv-badge">{c.badge || '🎄 2026'}</div>
+    <div className="cv-emoji">{c.emoji || '🎄'}</div>
+    <h1>{c.t}</h1>
+    {c.d && <p>{c.d}</p>}
+    <small>입장 완료! 화면을 보면서 기다려 주세요 💛</small>
+  </div>
+  return <div className="screen cover-screen">
+    <div className="cv-glow" aria-hidden="true" />
+    <div className="cv-main">
+      <div className="cv-badge">{c.badge || '🎄 2026'}</div>
+      <h1><span className="cv-emoji">{c.emoji || '🎄'}</span>{c.t}</h1>
+      {c.d && <p className="cv-sub">{c.d}</p>}
+      {c.foot && <p className="cv-foot">{c.foot}</p>}
+    </div>
+    <div className="cv-qr">
+      {bigQR}
+      <b>QR 찍고 입장!</b>
+      <span>닉네임은 <em>1팀 이름</em>처럼</span>
+      <span className="num cv-count">{view.players}명 입장</span>
+    </div>
+  </div>
 }
 
-export function ScheduleSlide({ view, phone = false, extra = null }) {
-  const now = useClock()
-  const L = view.slides, i = view.slide, cur = L[i], nx = L[i + 1]
-  const range = `${cur.s}${cur.e ? ` ~ ${cur.e}` : ''}`
-  const list = (cls) => <ol className={cls}>{L.map((x, k) => <li key={k} className={k < i ? 'past' : k === i ? 'cur' : ''}>
-    <span className="num">{x.s}</span><span>{x.emoji} {x.t}</span></li>)}</ol>
+export function ScheduleSlide({ view, phone = false, extra = null, bigQR = null }) {
+  const L = view.slides, i = view.slide, cur = L[i]
+  if (cur.cover) return <Cover view={view} phone={phone} bigQR={bigQR} />
+  const steps = L.map((x, k) => ({ ...x, k })).filter((x) => !x.cover)
+  const n = steps.findIndex((x) => x.k === i), nx = steps[n + 1]
+  const list = (cls) => <ol className={cls}>{steps.map((x, j) => <li key={x.k} className={j < n ? 'past' : j === n ? 'cur' : ''}>
+    <span className="num">{j < n ? '✓' : j + 1}</span><span>{x.emoji} {x.t}</span></li>)}</ol>
   if (phone) return <div className="slide-phone">
-    <div className="panel sp-now"><small>지금 · <b className="num">{range}</b></small><div className="sp-emoji">{cur.emoji}</div><b>{cur.t}</b>{cur.d && <p>{cur.d}</p>}</div>
-    {nx && <div className="panel sp-next"><small>다음</small><b><span className="num">{nx.s}</span> {nx.emoji} {nx.t}</b></div>}
-    <div className="panel"><small>🕐 오늘의 시간표</small>{list('sp-list')}</div>
+    <div className="panel sp-now"><small>지금 · <b className="num">{n + 1} / {steps.length}</b></small><div className="sp-emoji">{cur.emoji}</div><b>{cur.t}</b>{cur.d && <p>{cur.d}</p>}</div>
+    {nx && <div className="panel sp-next"><small>다음</small><b>{nx.emoji} {nx.t}</b></div>}
+    <div className="panel"><small>📋 오늘의 순서</small>{list('sp-list')}</div>
   </div>
   return <div className="screen slide-screen">
-    <div className="screen-head"><span className="round">🕐 오늘의 시간표</span><span className="num">지금 {hm(now)}</span></div>
+    <div className="screen-head"><span className="round">📋 오늘의 순서</span><span className="num">{n + 1} / {steps.length}</span></div>
     <div className="slide-grid">
       <div className="slide-now">
-        <span className="slide-tag">지금 · <b className="num">{range}</b></span>
+        <span className="slide-tag">지금 · <b className="num">{n + 1}번째</b></span>
         <div className="slide-emoji">{cur.emoji}</div>
         <h1>{cur.t}</h1>
         {cur.d && <p className="slide-desc">{cur.d}</p>}
-        {nx && <p className="slide-next">다음 · <b className="num">{nx.s}</b> {nx.emoji} {nx.t}</p>}
+        {nx && <p className="slide-next">다음 · {nx.emoji} {nx.t}</p>}
       </div>
       {list('slide-list')}
     </div>
@@ -48,18 +67,23 @@ export function SlideControl({ view, run, busy }) {
   const [open, setOpen] = useState(false)
   const L = view.slides ?? []
   if (!L.length) return null
-  const i = view.slide, on = slideOn(view), auto = slideForNow(L)
+  const i = view.slide, on = slideOn(view), last = lastSlide(L.length)
+  const go = (k) => { remember(k); run('slide', { i: k }) }
+  const label = (x) => `${x.emoji} ${x.t}`
+  const coverK = L.findIndex((x) => x.cover)
   return <div className={`slide-ctl ${on ? 'on' : ''}`}>
-    <div className="sc-head"><b>🕐 시간 장표</b><span>{on ? `빔·폰에 띄움 · ${L[i].s} ${L[i].t}` : '꺼짐'}</span></div>
+    <div className="sc-head"><b>📋 진행 장표</b><span>{on ? `빔·폰에 띄움 · ${label(L[i])}` : '꺼짐'}</span></div>
     {on ? <div className="sc-btns">
-      <button className="ghost" disabled={busy || i <= 0} onClick={() => run('slide', { i: i - 1 })}>◀ 이전</button>
-      <button className="go" disabled={busy || i >= L.length - 1} onClick={() => run('slide', { i: i + 1 })}>다음 장표 ▶</button>
+      <button className="ghost" disabled={busy || i <= 0} onClick={() => go(i - 1)}>◀ 이전</button>
+      <button className="go" disabled={busy || i >= L.length - 1} onClick={() => go(i + 1)}>{L[i + 1] ? `다음 ▶ ${L[i + 1].emoji}` : '마지막'}</button>
       <button className="ghost" disabled={busy} onClick={() => run('slide', { i: null })}>✕ 내리기</button>
     </div>
-      : <button className="go" disabled={busy} onClick={() => run('slide', { i: auto })}>🕐 장표 띄우기 · {L[auto].s} {L[auto].t}</button>}
-    <button className="sc-more" onClick={() => setOpen(!open)}>{open ? '목록 닫기 ▲' : '다른 시간 장표 고르기 ▼'}</button>
-    {open && <div className="sc-list">{L.map((x, k) => <button key={k} className={k === i ? 'cur' : ''} disabled={busy} onClick={() => { run('slide', { i: k }); setOpen(false) }}>
-      <span className="num">{x.s}</span> {x.emoji} {x.t}</button>)}</div>}
-    <small>문제를 열면 장표는 자동으로 내려가요. 다시 띄우려면 위 버튼을 누르세요.</small>
+      : <button className="go" disabled={busy} onClick={() => go(last)}>📋 장표 띄우기 · {label(L[last])}</button>}
+    {!on && last !== coverK && coverK >= 0 && <button className="ghost" disabled={busy} onClick={() => go(coverK)}>🎄 표지(입장) 장표 띄우기</button>}
+    {on && L[i + 1] && <small>다음 장표: {label(L[i + 1])}</small>}
+    <button className="sc-more" onClick={() => setOpen(!open)}>{open ? '목록 닫기 ▲' : '장표 골라 띄우기 ▼'}</button>
+    {open && <div className="sc-list">{L.map((x, k) => <button key={k} className={k === i ? 'cur' : ''} disabled={busy} onClick={() => { go(k); setOpen(false) }}>
+      <span className="num">{x.cover ? '표지' : L.slice(0, k).filter((y) => !y.cover).length + 1}</span> {label(x)}</button>)}</div>}
+    <small>문제를 열면 장표는 자동으로 내려가요. 다시 띄우면 마지막에 보던 장표부터 나와요.</small>
   </div>
 }
