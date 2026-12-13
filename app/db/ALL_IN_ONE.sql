@@ -978,6 +978,20 @@ begin
   elsif p_action = 'end_msg' then
     update hq_state set end_msg = left(coalesce(p_arg->>'msg', ''), 120), updated_at = now() where id = 1;
 
+  elsif p_action = 'bots' and coalesce((p_arg->>'team')::boolean, false) then
+    -- 팀 리허설: 이 방의 이름 투표 보기(사람 이름들)로 가상 참가자를 만들어 1·2·3팀을 같은 인원으로 채운다.
+    -- 이미 들어온 사람 이름은 건너뛴다. 실제 이름은 DB(문제 보기)에만 있고 코드에는 없다.
+    declare nm text; t int; begin
+      for nm in select x from jsonb_array_elements_text(coalesce((select opts from hq_questions where type = 'poll' and jsonb_array_length(opts) >= 6
+                   and opts->>0 !~ '^[0-9]+점$' order by idx limit 1), '[]')) x loop
+        exit when (select count(*) from hq_players) >= coalesce((p_arg->>'n')::int, 9);
+        continue when exists (select 1 from hq_players where name like '%' || nm || '%');
+        t := (select g from generate_series(1, 3) g order by (select count(*) from hq_players where name like g || '팀%'), g limit 1);
+        insert into hq_players (name, table_no, is_bot) values (t || '팀 ' || nm, 0, true);
+      end loop;
+    end;
+    return jsonb_build_object('ok', true, 'players', (select count(*) from hq_players));
+
   elsif p_action = 'bots' then                      -- 리허설용 가상 참가자
     n := (p_arg->>'n')::int - (select count(*) from hq_players);
     for i in 1..greatest(n, 0) loop

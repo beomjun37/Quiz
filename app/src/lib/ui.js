@@ -216,8 +216,7 @@ export function CountUp({ from, to, start = 700 }) {
 export function teamRank(rows) {
   const t = {}
   for (const p of rows ?? []) {
-    if (p.bot) continue
-    const m = String(p.name).match(/^\s*(\d{1,2})\s*팀/)
+    const m = String(p.name).match(/^\s*(\d{1,2})\s*팀/)   // 'N팀 이름' (팀 리허설 가상 참가자도 포함)
     if (!m) continue
     const k = `${+m[1]}팀`
     t[k] ??= { name: k, score: 0, members: [] }
