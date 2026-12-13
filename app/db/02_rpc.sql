@@ -190,6 +190,15 @@ begin
   return (select data from hq_images where idx = p_idx);
 end $$;
 
+-- 명장면 갤러리 사진·영상: 문항 사진과 같은 표(hq_images)에 음수 번호(-1, -2 …)로 둔다(문항 번호 옮기기와 안 겹치게)
+create or replace function hq_gallery_img(p_k int)
+returns text language plpgsql security definer set search_path = public as $$
+begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
+  if p_k is null or p_k < 1 then return null; end if;
+  return (select data from hq_images where idx = -p_k);
+end $$;
+
 -- 조회 (모든 화면 공용) ----------------------------------------------------
 -- 정답·해설·분포는 phase='answer' 이후에만 실린다. 봇 응답은 at 이 미래일 수 있어 at<=now() 만 센다.
 -- 룰렛 기능은 뺐다(심플하게)
@@ -1172,7 +1181,7 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
-    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_rename(uuid,text), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
+    grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_rename(uuid,text), hq_gallery_img(int), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_roster(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
 end $$;
