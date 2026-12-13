@@ -60,7 +60,8 @@ function Gallery({ view, phone }) {
   return <div className="screen gal-screen">
     {src && !video && <img className="gal-bg" src={src} alt="" aria-hidden="true" />}
     <div className="gal-cap"><span className="gal-tag">{head}{cur.page ? ` · 사진 ${cur.page}` : ''}</span><b>{cur.t}</b><span>{cur.by} 출품</span></div>
-    {src ? (video ? <video key={cur.gallery} className="gal-main" src={src} autoPlay loop playsInline controls />
+    {src ? (video ? <video key={cur.gallery} className="gal-main" src={src} autoPlay loop playsInline controls
+        onCanPlay={(e) => { const v = e.currentTarget; if (v.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}) }) }} />
       : <img key={cur.gallery} className="gal-main" src={src} alt={cur.t} />)
       : <div className="gal-load">불러오는 중…</div>}
   </div>
