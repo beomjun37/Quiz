@@ -134,7 +134,7 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
 // 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
 //  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
 //  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
-export const SCENE_MS = { ans: 5500, top: 4500, total: 7500, mid: 10000, corner: 7000, bridge: 8000, x2: 6500 }
+export const SCENE_MS = { ans: 5500, top: 4500, total: 7500, mid: 10000, team: 8000, corner: 7000, bridge: 8000, x2: 6500 }
 export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
@@ -143,6 +143,8 @@ export function revealScenes(view) {
   // 문제가 많은 날 매번 순위를 넘기면 늘어지므로, 중간 문제는 정답만 보고 바로 다음으로.
   const board = (view.qno ?? 0) <= 3 || !!view.next_corner || q.is_bet || (view.qno != null && view.qno === view.qn)
   const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : board ? ['ans', 'top', 'total'] : ['ans']
+  // 팀전이면 순위 장면 끝에 팀 순위를 크게 한 장 더(결국 팀 대결이니까 마지막에 강조)
+  if (board && out.includes('total') && teamRank(view.roster ?? view.ranking)) out.push('team')
   if (view.mid_rank) out.push('mid')
   if (view.next_corner) out.push('corner')
   if (view.next_x2) out.push('x2')

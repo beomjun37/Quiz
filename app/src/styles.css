@@ -1270,6 +1270,22 @@ html[data-theme=xmas][data-page=phone] .phone { padding-top: 40px; }
 .outro-stats small { font-size: clamp(14px, 1.3vw, 22px); color: var(--mute); overflow-wrap: anywhere; }
 .outro-foot { font-size: clamp(20px, 2.2vw, 36px); font-weight: 700; margin: 0; }
 
-.team-now { display: grid; gap: 6px; }
-.team-now > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--ink-3); font-size: 16px; }
-.team-now > div.mine { outline: 2px solid var(--beer); }
+/* 팀 순위 장면 */
+.team-board .tb-list { display: grid; gap: 2.2vh; margin-top: 3vh; }
+.tb-row { display: grid; grid-template-columns: 7ch 1fr auto; align-items: center; gap: 2vw; padding: 2.6vh 2.4vw; border-radius: 22px; background: var(--ink-2); border: 1px solid var(--line); animation: tbIn .5s both; }
+.tb-row.first { background: var(--beer); color: var(--beer-ink); border-color: transparent; transform-origin: left; }
+.tb-rk { font-size: clamp(28px, 3.4vw, 60px); font-weight: 800; }
+.tb-nm { display: grid; gap: .4vh; min-width: 0; }
+.tb-nm b { font-size: clamp(30px, 3.6vw, 64px); }
+.tb-nm small { font-size: clamp(16px, 1.6vw, 28px); opacity: .8; overflow-wrap: anywhere; }
+.tb-sc { font-size: clamp(32px, 4vw, 72px); font-weight: 800; }
+.tb-foot { font-size: clamp(18px, 2vw, 32px); text-align: center; margin-top: 3vh; color: var(--mute); }
+@keyframes tbIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.team-now { display: grid; gap: 12px; }
+.tn-mine { display: grid; gap: 4px; text-align: center; }
+.tn-mine b { font-size: 28px; }
+.tn-mine span { font-size: 20px; }
+.tn-mine.win { outline: 2px solid var(--beer); }
+.tn-list { display: grid; gap: 6px; }
+.tn-list > div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--ink-3); font-size: 18px; }
+.tn-list > div.mine { outline: 2px solid var(--beer); }
