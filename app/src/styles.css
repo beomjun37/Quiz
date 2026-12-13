@@ -1208,7 +1208,7 @@ button.music.tap { width: 100%; justify-content: center; background: var(--beer)
 .play-code button { font: inherit; font-weight: 800; padding: 0 20px; border-radius: 12px; border: 0; background: var(--fg); color: var(--ink); cursor: pointer; }
 .play-code .play-err { grid-column: 1 / -1; }
 .podium .tm { font-size: clamp(15px, 1.3vw, 22px); font-weight: 700; opacity: 0.75; }
-.team-strip { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 8px; font-size: clamp(16px, 1.5vw, 24px); }
+.team-strip { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 10px; font-size: clamp(18px, 1.9vw, 30px); }
 .team-strip span { background: var(--ink-2); border-radius: 12px; padding: 6px 14px; }
 .team-strip span.first { background: var(--beer); color: var(--beer-ink); }
 .rate-board { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; margin: 16px 0; }
@@ -1269,3 +1269,7 @@ html[data-theme=xmas][data-page=phone] .phone { padding-top: 40px; }
 .outro-stats b { font-size: clamp(28px, 3.4vw, 56px); }
 .outro-stats small { font-size: clamp(14px, 1.3vw, 22px); color: var(--mute); overflow-wrap: anywhere; }
 .outro-foot { font-size: clamp(20px, 2.2vw, 36px); font-weight: 700; margin: 0; }
+
+.team-now { display: grid; gap: 6px; }
+.team-now > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--ink-3); font-size: 16px; }
+.team-now > div.mine { outline: 2px solid var(--beer); }
