@@ -243,7 +243,7 @@ export default function Admin() {
           {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
           {qSheet === 'check' && <div className="group">
             <button className="row-btn" onClick={() => { setQSheet(null); openPreview(questions, 0) }}><Smartphone size={20} /><span>한 문제씩 넘겨 보기<small>참가자·진행자 화면 그대로</small></span><ChevronRight size={18} /></button>
-            <button className="row-btn" onClick={() => { setQSheet(null); try { localStorage.setItem(rk('hq-pin-sim'), pin) } catch { /* noop */ } window.open(`${base}#/sim`, '_blank') }}><PlayCircle size={20} /><span>실전처럼 혼자 풀어 보기<small>가상 참가자와 끝까지 · 새 창</small></span><ChevronRight size={18} /></button>
+            <button className="row-btn" onClick={() => { setQSheet(null); try { localStorage.setItem(rk('hq-pin-sim'), pin) } catch { /* noop */ } window.open(`${base}#/sim`, '_blank') }}><PlayCircle size={20} /><span>실전처럼 혼자 풀어 보기<small>가상 참가자와 끝까지 · 팀 방은 우리 이름 10명 · 새 창</small></span><ChevronRight size={18} /></button>
           </div>}
           {qSheet === 'shuffle' && <div className="group">
             <button className="row-btn" onClick={async () => {

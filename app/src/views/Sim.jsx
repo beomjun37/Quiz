@@ -11,7 +11,7 @@ import { awardNameMs, prizeEndMs } from './Prize'
 
 /**
  * #/sim — 진행자 연습 모드. 지금 문제 구성 그대로, 진행자가 참가자가 되어 처음부터 마무리(경품 추첨)까지 풀어 본다.
- * 실제 서버 게임을 쓰므로(가상 동료 29명 + 나) 점수·베팅·시상·추첨이 실전과 똑같이 동작한다.
+ * 실제 서버 게임을 쓰므로(팀 방은 우리 이름 8명 + 나, 아니면 가상 동료 29명 + 나) 점수·베팅·시상·추첨이 실전과 똑같이 동작한다.
  * 진행은 자동: 내가 답을 내거나 시간이 끝나면 정답 공개, 몇 초 뒤 다음 문제. 끝나면 '새 게임'으로 정리.
  */
 const KEY = rk('hq-player')
@@ -30,9 +30,14 @@ export default function Sim() {
       const v = await rpc('hq_view', {})
       if (v.phase !== 'lobby') throw new Error('게임이 진행 중이에요. 진행자 화면에서 "새 게임"을 누른 뒤 다시 시작해 주세요')
       if (v.players > 0 && !(await ask(`이미 ${v.players}명이 입장해 있어요. 연습이 끝나면 '새 게임'으로 모두 정리돼요. 계속할까요?`, { ok: '계속' }))) return
-      const me = await rpc('hq_join', { p_name: '진행자(연습)', p_id: crypto.randomUUID() }).catch(async () => rpc('hq_join', { p_name: `진행자 연습${Math.floor(Math.random() * 90 + 10)}`, p_id: crypto.randomUUID() }))
+      // 이름 투표가 있는 방(송년회처럼 팀전)은 우리 이름으로 가상 동료 8명 → 1·2·3팀이 3·3·2, 나는 3팀에 들어가 3·3·3.
+      // 이름 투표가 없는 방은 예전처럼 가상 동료 29명.
+      const tb = await admin('bots', { team: true, n: v.players + 8 }).catch(() => null)
+      const team = (tb?.players ?? 0) - v.players >= 3
+      const nm = team ? '3팀 진행자(연습)' : '진행자(연습)'
+      const me = await rpc('hq_join', { p_name: nm, p_id: crypto.randomUUID() }).catch(async () => rpc('hq_join', { p_name: `${team ? '3팀 ' : ''}진행자 연습${Math.floor(Math.random() * 90 + 10)}`, p_id: crypto.randomUUID() }))
       try { localStorage.setItem(KEY, me.id) } catch { /* noop */ }
-      await admin('bots', { n: 30 })
+      if (!team) await admin('bots', { n: 30 })
       setStarted(true)
     } catch (e) { setMsg(errText(e.message) === '처리 중 문제가 생겼어요' ? e.message : errText(e.message)) } finally { setBusy(false) }
   }
@@ -40,7 +45,7 @@ export default function Sim() {
   if (!started) return <div className="phone">
     <ConfirmHost />
     <h1 className="title">혼자 끝까지 풀어 보기</h1>
-    <p className="lead">지금 문제 구성 그대로, 내가 참가자가 되어 첫 문제부터 시상·행운상 추첨·마무리 화면까지 풀어 봐요. 가상 동료 29명이 함께 풀고, 진행은 자동으로 넘어가요.</p>
+    <p className="lead">지금 문제 구성 그대로, 내가 참가자가 되어 첫 문제부터 시상·행운상 추첨·마무리 화면까지 풀어 봐요. 가상 동료가 함께 풀고(이름 투표가 있는 방은 우리 이름으로 팀 3·3·3, 아니면 29명), 진행은 자동으로 넘어가요.</p>
     <div className="panel" style={{ fontSize: 15, display: 'grid', gap: 6 }}>
       <span>· 실제 서버 게임으로 돌아가요. <b>실제 회식 중에는 쓰지 마세요.</b></span>
       <span>· 다 끝나면 '연습 끝내기'로 정리돼요(문항은 그대로).</span>
