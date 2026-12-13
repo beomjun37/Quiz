@@ -21,7 +21,7 @@ function Snow() {
 }
 export function XmasDeco({ page }) {
   const room = useRoom()
-  const on = !!room && /송년회/.test(room.name ?? '')
+  const on = !!room && /송년회/.test(room.name ?? '') && page !== 'host'   // 진행자 화면은 평소 그대로
   useEffect(() => {
     const el = document.documentElement
     if (on) { el.dataset.theme = 'xmas'; el.dataset.page = page } else { delete el.dataset.theme }
