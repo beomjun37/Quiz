@@ -785,7 +785,7 @@ function Corner({ view }) {
     <div className="corner-emoji">{c.emoji}</div>
     <h1>{c.round}</h1>
     <p>{c.desc}</p>
-    <p className="lead num">{c.n}문제 · 곧 시작!</p>
+    <p className="lead num">{c.count} · 곧 시작!</p>
   </div>
 }
 

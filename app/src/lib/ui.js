@@ -153,7 +153,13 @@ export const scenesTotalSec = (scenes) => Math.round((scenes.slice(0, -1).reduce
 export function cornerInfo(c) {
   if (!c) return null
   const r = c.round ?? ''
-  const [emoji, desc] = /몸풀기/.test(r) ? ['🔥', '가볍게 몸 풀어요 · 빨리 맞힐수록 높은 점수']
+  const [emoji, desc] = /시상/.test(r) ? ['🏆', '오늘의 상, 하나씩 공개합니다!']
+    : /산타/.test(r) ? ['🎅', '최고의 산타, 최악의 산타를 뽑아요']
+    : /요리/.test(r) ? ['🍳', '10점 만점으로 채점해요 · 우리 팀은 빠져요']
+    : /그땐/.test(r) ? ['🎬', '올해 최고의 명장면 주인공은?']
+    : /베팅/.test(r) ? ['🔥', '내 점수를 걸고 역전! 마지막 한 문제']
+    : /연습/.test(r) ? ['✋', '점수 없이 방법만 익혀요']
+    : /몸풀기/.test(r) ? ['🔥', '가볍게 몸 풀어요 · 빨리 맞힐수록 높은 점수']
     : /머리 쓰기/.test(r) ? ['🧠', '이번엔 머리를 좀 써야 해요!']
     : c.music ? ['🎵', '노래가 나와요! 귀 기울여 주세요']
     : /발언/.test(r) ? ['🗨️', '이 말, 이 사진, 누구일까요?']
@@ -177,7 +183,8 @@ export function cornerInfo(c) {
     : /상식/.test(r) ? ['📚', '알쏭달쏭 상식 문제']
     : /예능|드라마/.test(r) ? ['📺', '예능·드라마 덕후 모여라']
     : ['🎯', '빨리 맞힐수록 높은 점수']
-  return { emoji, desc, round: r, n: c.n ?? 1 }
+  const n = c.n ?? 1
+  return { emoji, desc, round: r, n, count: c.type === 'poll' ? (/시상/.test(r) ? `${n}개 시상` : `투표 ${n}개`) : `${n}문제` }
 }
 
 // 순위 모션: 처음엔 직전 순위 자리에서 시작해 지금 순위 자리로 미끄러져 간다(행 높이 기준 %)

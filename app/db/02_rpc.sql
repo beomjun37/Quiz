@@ -242,8 +242,8 @@ begin
     -- 연습 문제가 끝나고 다음이 본게임이면 true (브릿지 화면)
     'practice_done', coalesce(q.practice, false) and not coalesce(nq.practice, false) and nq.idx is not null,
     -- 다음 문제가 새 코너(라운드 이름이 바뀜)면 코너 소개 장면용 정보. 연습 끝(첫 코너 소개)도 포함, 베팅 문제 앞은 베팅 화면이 대신한다
-    'next_corner', case when revealed and q.idx is not null and nq.idx is not null and not nq.practice and not nq.is_bet
-        and coalesce(nq.round, '') <> '' and (q.practice or nq.round is distinct from q.round) then jsonb_build_object(
+    'next_corner', case when revealed and q.idx is not null and nq.idx is not null
+        and coalesce(nq.round, '') <> '' and (nq.round is distinct from q.round or (q.practice and not nq.practice)) then jsonb_build_object(
         'round', nq.round, 'type', nq.type, 'music', coalesce(nq.media, '') <> '' or exists (select 1 from hq_audio a where a.idx = nq.idx),
         'photo', coalesce(nq.reveal, '') <> '' or exists (select 1 from hq_images i where i.idx = nq.idx),
         'n', (select count(*) from hq_questions z where z.round = nq.round and z.idx >= nq.idx

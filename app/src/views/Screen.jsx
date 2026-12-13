@@ -281,7 +281,7 @@ function Corner({ view }) {
     <div className="corner-emoji">{c.emoji}</div>
     <h1>{c.round}</h1>
     <p>{c.desc}</p>
-    <p className="corner-n num">{c.n}문제 · 진행자가 문제를 열면 바로 시작!</p>
+    <p className="corner-n num">{c.count} · 진행자가 문제를 열면 바로 시작!</p>
   </div>
 }
 
