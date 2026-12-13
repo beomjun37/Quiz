@@ -224,6 +224,11 @@ export function teamRank(rows) {
 }
 
 /** 채점 투표: 보기가 전부 "N점"인 투표 → 점수 배열, 아니면 null */
+// 시상식의 '퀴즈 대결 1등 팀' 순서: 투표가 아니라 팀 합산 순위를 보여 준다
+export function isTeamAward(q) { return q?.type === 'poll' && !q.ref && /시상/.test(q.round ?? '') && /퀴즈/.test(q.q ?? '') }
+// 시상 순서(앞에서 받은 비밀 투표 결과 공개)인지
+export function isAward(q) { return !!q?.ref || isTeamAward(q) }
+
 export function rateOf(q) {
   if (q?.type !== 'poll' || !(q.opts?.length >= 2)) return null
   const v = q.opts.map((o) => String(o).match(/^\s*(\d+)\s*점\s*$/)?.[1])

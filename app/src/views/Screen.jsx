@@ -11,7 +11,7 @@ import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { useRoom } from '../lib/room'
-import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, qTeam } from '../lib/ui'
+import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, qTeam, isAward, isTeamAward } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
 
@@ -206,13 +206,16 @@ function QBoard({ view }) {
     <p>맞히면 이번 문제 점수가 두 배! 난이도도 한 단계 올라가요</p>
     <p className="corner-n">역전 찬스! 집중하세요</p>
   </div>
+  const award = isAward(q), hush = q.secret && revealed
+  if (isTeamAward(q) && revealed) { const teams = teamRank(view.roster ?? view.ranking); if (teams) return <TeamPodium view={view} teams={teams} /> }
   return <div className="screen">
-    <Head left={<>{q.is_bet && <Flame size={30} />}{q.x2 && <Zap size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${view.pno ?? q.idx + 1}/${view.practice_n}` : q.type === 'poll' ? '투표' : `Q${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)} / ${view.qn ?? view.total_q - (view.practice_n ?? 0)}`} />
+    <Head left={<>{q.is_bet && <Flame size={30} />}{q.x2 && <Zap size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round}</>} right={q.practice ? `연습 ${view.pno ?? q.idx + 1}/${view.practice_n}` : award ? '🏆 시상' : q.type === 'poll' ? '투표' : `Q${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)} / ${view.qn ?? view.total_q - (view.practice_n ?? 0)}`} />
     <h1 className={revealed && step > 0 ? 'h-small' : ''}>{q.q}</h1>
     {q.type === 'survey' && <p className="screen-rule"><Vote size={30} />다수결! 가장 많은 사람이 고른 답이 정답</p>}
     {q.type === 'minority' && <p className="screen-rule"><Vote size={30} />소수결! 가장 적은 사람이 고른 답이 정답</p>}
     {q.x2 && !revealed && <p className="screen-rule x2-rule"><Zap size={30} />점수 2배 문제! 맞히면 점수 두 배</p>}
-    {q.type === 'poll' && <p className="screen-rule"><Vote size={30} />{rateOf(q) ? `채점! 폰에서 점수를 골라 주세요${qTeam(q) ? ` · ${qTeam(q)}은 자기 팀이라 빠져요` : ''}` : '투표! 정답 없이 점수에 영향 없어요'}</p>}
+    {award && !revealed && <p className="screen-rule x2-rule"><Trophy size={30} />두구두구… 곧 결과 공개!</p>}
+    {q.type === 'poll' && !award && !hush && <p className="screen-rule"><Vote size={30} />{rateOf(q) ? `채점! 폰에서 점수를 골라 주세요${qTeam(q) ? ` · ${qTeam(q)}은 자기 팀이라 빠져요` : ''}` : '투표! 정답 없이 점수에 영향 없어요'}</p>}
     {q.music && !revealed && <p className="screen-rule"><Music size={30} />{view.song_wait ? '곧 노래가 나와요! 귀 기울여 주세요' : '노래를 잘 들어 보세요!'}</p>}
     {/* 사진 문제: 왼쪽 사진, 오른쪽 타이머·보기 (한 화면에) */}
     <div className={(q.has_image || q.reveal) && !(revealed && step > 0) ? 'img-split' : 'no-split'}>
@@ -220,7 +223,7 @@ function QBoard({ view }) {
     <div className="split-right">
     {!revealed && <div className={`screen-timer ${left <= 5 ? 'hurry' : ''}`}>
       <span className="sec num">{Math.ceil(left)}</span>
-      <span className="sub num">{view.submitted} / {view.players}명 제출</span></div>}
+      <span className="sub num">{award ? '두구두구…' : `${view.submitted} / ${view.players}명 제출`}</span></div>}
     <div className="q-main" style={{ display: revealed && step > 0 ? 'none' : undefined }}><div>
     {(q.hints ?? []).length > 0 && <ScreenHints q={q} left={left} revealed={revealed} />}
     {isNear(q) ? <div className="screen-num">{revealed
@@ -229,6 +232,8 @@ function QBoard({ view }) {
             {view.near && (q.type === 'unique' ? (view.near.dup ?? []).length > 0 && <small className="num">겹쳐서 탈락: {view.near.dup.map((d) => `${d.v}(${d.n}명)`).join(', ')}</small> : <small className="num">{view.near.n}명 평균 {numLabel(q, view.near.avg)}</small>)}</>
         : <div className="big">{q.type === 'stop' ? `폰에서 ${(q.answer ?? 10000) / 1000}초에 STOP! 가장 가까운 사람이 정답` : q.type === 'unique' ? '1~100 중 하나! 아무도 안 겹친 가장 작은 숫자가 승리' : '숫자로 맞혀요! 가장 가까운 사람이 정답'}</div>}</div> :
         (late > 0 ? <div className="screen-late"><b className="num">{Math.ceil(late)}</b>초성 퀴즈! 보기는 잠시 뒤에 나와요</div>
+    : hush ? <div className="screen-late"><b>🤫</b>투표 마감! {view.submitted}명 참여 · 결과는 시상식에서 공개해요</div>
+    : award && !revealed && (rateOf(q) || isTeamAward(q)) ? <div className="screen-late"><b>🥁</b>{isTeamAward(q) ? '퀴즈 대결 1등 팀은…' : `${qTeam(q) ?? ''} 요리 점수는…`}</div>
     : revealed && rateOf(q) ? null : <div className={`screen-choices ${(q.opts?.length ?? 0) > 8 ? 'many m5' : (q.opts?.length ?? 0) > 6 ? 'many' : ''}`}>
       {options(q).map(([label, k, bg, dark], i) => {
         const win = revealed && isCorrect(q, i)
@@ -239,8 +244,8 @@ function QBoard({ view }) {
       })}
     </div>)}
     {revealed && <>
-      {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답</div>}
-      {rateOf(q) && <RateBoard view={view} q={q} />}
+      {many && <div className="screen-note"><MessageCircle size={36} color="var(--soju)" />{q.type === 'poll' ? '공동 수상! 같은 표를 받았어요' : '정답이 여러 개예요! 같은 수로 동률이거나 추가로 인정된 답'}</div>}
+      {rateOf(q) && !hush && <RateBoard view={view} q={q} />}
       {q.note && <div className="screen-note"><MessageCircle size={36} color="var(--beer)" />{q.note}</div>}
     </>}
     </div>
