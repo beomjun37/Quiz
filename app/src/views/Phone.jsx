@@ -507,6 +507,10 @@ function Result({ view, me }) {
   if (multi && step === 2) return <>
     <Top5 view={view} motion />
     <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}><small>내 누적 순위</small><b className="num">{view.players}명 중 {me.rank}위 <RankDelta me={me} /></b><span className="num">{fmt(me.score)}점</span></div>
+    {(() => { // 팀전: 팀 순위도 같이
+      const teams = teamRank(view.roster ?? view.ranking); if (!teams) return null
+      const k = String(me.name).match(/^\s*(\d{1,2})\s*팀/); const mt = k && teams.find((t) => t.name === `${+k[1]}팀`)
+      return <div className="panel team-now"><small>팀 순위</small>{teams.map((t) => <div key={t.name} className={t === mt ? 'mine' : ''}><b>{t.rank}위 {t.name}{t === mt ? ' (우리 팀)' : ''}</b><span className="num">{fmt(t.score)}점{multTag(t) && ` ${multTag(t)}`}</span></div>)}</div> })()}
     {tabs}
   </>
   if (q.secret) return <>
