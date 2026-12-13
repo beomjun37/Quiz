@@ -244,12 +244,11 @@ function Lobby({ view, me, act, busy, leave }) {
 //   zoom 4배 확대 → 원래 크기 / blur 흐림 → 선명 / pixel 모자이크 → 선명 / silhouette 그림자 → 원본
 export function QImage({ q, left, src: given }) {
   const [fetched, setSrc] = useState(null)
-  const [big, setBig] = useState(false)
   const src = given ?? fetched
   const canvas = useRef(null)
   useEffect(() => {
     let dead = false
-    setSrc(null); setBig(false)
+    setSrc(null)
     if (q.has_image && given === undefined) rpc('hq_image', { p_idx: q.idx }).then((d) => { if (!dead) setSrc(d) }).catch(() => {})
     return () => { dead = true }
   }, [q.idx, q.has_image])
@@ -274,7 +273,7 @@ export function QImage({ q, left, src: given }) {
   }, [pixel, src, Math.round(t * 40)]) // eslint-disable-line
   if (!q.has_image) return null
   if (!src) return <div className="qimg"><span className="lead">사진 불러오는 중…</span></div>
-  if (pixel) return <div className="qimg"><canvas ref={canvas} aria-label="모자이크 문제 사진" /></div>
+  if (pixel) return <div className="qimg"><canvas ref={canvas} data-zoom="1" aria-label="모자이크 문제 사진" /><span className="img-hint">누르면 크게</span></div>
   // 확대: 8배에서 시작해 진행자가 고른 부위(귀·눈 등)만 보이다가, 시간이 갈수록 천천히 전체가 드러난다
   const style = rv.mode === 'zoom' ? { transform: `scale(${1 + 7 * Math.pow(t, 1.4)})`, transformOrigin: `${rv.x * 100}% ${rv.y * 100}%` }
     // 흐림: 처음엔 많이 흐리다가 빠르게 걷히고, 남은 시간 25% 지점에서 완전히 선명해진다
@@ -283,9 +282,8 @@ export function QImage({ q, left, src: given }) {
     : rv.mode === 'silhouette' && t > 0 ? (() => { const k = t > 0.4 ? 1 : t / 0.4
         return { filter: `grayscale(${k}) contrast(${1 + 11 * k}) brightness(${1 - 0.35 * k})` } })() : undefined
   // 효과 없는 사진은 누르면 전체 화면으로 크게(대화 캡처처럼 글자가 작은 사진용). 다시 누르면 닫힘
-  return <div className="qimg"><img src={src} alt="문제 사진" style={style} onClick={() => !style && setBig(true)} />
-    {!style && <span className="img-hint">누르면 크게</span>}
-    {big && <div className="img-full" onClick={() => setBig(false)}><img src={src} alt="문제 사진 크게" /><span>다시 누르면 닫혀요</span></div>}</div>
+  return <div className="qimg"><img src={src} alt="문제 사진" style={style} data-zoom="1" />
+    <span className="img-hint">누르면 크게</span></div>
 }
 
 // 노래 문제: 진행자가 올린 음원(약 20초)을 각자 폰에서 바로 튼다.
@@ -360,7 +358,7 @@ function Question({ view, me, act, busy }) {
   useEffect(() => { const s = Math.ceil(left); if (s <= 3 && s > 0 && s !== last.current && me.answer == null) fx.tick(); last.current = s }, [left, me.answer])
 
   const progress = <div className="sub-live num"><Check size={16} />{view.submitted} / {view.players}명 제출</div>
-  if (isAward(q)) return <Waiting icon={<b style={{ fontSize: 40 }}>🥁</b>} title={isTeamAward(q) ? '퀴즈 대결 1등 팀은…' : q.q} text="두구두구… 빔 화면을 봐 주세요! 곧 결과가 공개돼요" />
+  if (isAward(q)) return <Waiting icon={<b style={{ fontSize: 40 }}>🥁</b>} title={isTeamAward(q) ? '퀴즈 대결 1등 팀은…' : q.q} text="두구두구… 빔 화면을 봐 주세요! 곧 결과가 공개돼요">{q.has_image && <div className="result-img" style={{ marginTop: 16 }}><QImage q={q} /></div>}</Waiting>
   if (me.answer != null) {
     const label = isNear(q) ? numLabel(q, me.answer) : options(q)[me.answer][0]
     return <Waiting icon={<Check size={40} />} title="제출 완료" text={`'${label}'(으)로 냈어요.${me.double_now ? ' 2배 카드 적용 중!' : ''}`}>{progress}</Waiting>
@@ -528,6 +526,7 @@ function Result({ view, me }) {
           <div className="gain num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</div>
           {chips.length > 0 && <div className="chips">{chips.map(([icon, t], i) => <span key={i}>{icon}{t}</span>)}</div>}
         </div>}
+    {q.has_image && <div className="result-img"><QImage q={q} /></div>}
     {num ? <NearList view={view} q={q} /> : <Dist view={view} me={me} />}
     {!q.practice && (() => { const t = trap(q, view.dist); return t && <div className="trap"><AlertCircle size={18} />오늘의 함정: <b>'{t.label}'</b>에 {t.n}명이 속았어요</div> })()}
     {q.note && <div className="panel note"><MessageCircle size={22} color="var(--beer)" /><span>{q.note}</span></div>}
