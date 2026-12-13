@@ -427,7 +427,7 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
       if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ` : ''}연습은 여기까지예요! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발해요! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스도 있어요!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 그럼 시작할게요!'}`; break }
       say = q.secret ? '투표 마감! 결과는 저녁 시상식에서 공개합니다. 누가 될지 두근두근!'
-        : isTeamAward(q) ? (() => { const t = teamRank(view.roster ?? view.ranking) ?? []; return `퀴즈 대결 1등은 ${t[0]?.name ?? '-'}! 총 ${fmt(t[0]?.score ?? 0)}점입니다. ${t[0]?.members?.join(', ') ?? ''} 축하합니다! 큰 박수!` })()
+        : isTeamAward(q) ? (() => { const t = teamRank(view.roster ?? view.ranking) ?? []; return `퀴즈 대결 1등은 ${t[0]?.name ?? '-'}! 총 ${fmt(t[0]?.score ?? 0)}점입니다${t.some((x) => x.mult !== 1) ? ' (인원이 적은 팀은 ${Math.max(...t.map((x) => x.size))}명 기준으로 환산했어요)' : ''}. ${t[0]?.members?.join(', ') ?? ''} 축하합니다! 큰 박수!` })()
         : q.type === 'poll' && !view.dist?.length ? '투표 결과입니다!'
         : rateOf(q) ? `${qTeam(q) ?? ''} 요리 평균 ${rateAvg(q, view.dist)?.avg.toFixed(1) ?? '-'}점입니다! ${note || ''}`
         : q.type === 'poll'

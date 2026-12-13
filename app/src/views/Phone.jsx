@@ -11,7 +11,7 @@ import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
 import { BetTag, BonusTags } from '../lib/bettag'
 import { startAutoFit } from '../lib/fit'
-import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, teamOf, qTeam, isAward, isTeamAward } from '../lib/ui'
+import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, teamOf, qTeam, isAward, isTeamAward, multTag } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { fx, unlockAudio, setSfxOn, useSfxOn, sfxOn as sfxOnNow } from '../lib/fx'
@@ -587,7 +587,7 @@ function TeamFinal({ teams, me }) {
       <span>{mine.rank === 1 ? '축하해요! 퀴즈 1등 팀이에요 🏆' : `${fmt(mine.score)}점 · 수고했어요!`}</span>
     </div>}
     <div className="panel" style={{ display: 'grid', gap: 8 }}>{teams.map((t) => <div key={t.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-      <b>{t.rank}위 {t.name} <small style={{ opacity: 0.7, fontWeight: 500 }}>{t.members.join(' · ')}</small></b><span className="num">{fmt(t.score)}</span></div>)}</div>
+      <b>{t.rank}위 {t.name} <small style={{ opacity: 0.7, fontWeight: 500 }}>{t.members.join(' · ')}{multTag(t) && ` · ${multTag(t)}`}</small></b><span className="num">{fmt(t.score)}</span></div>)}</div>
   </>
 }
 function Podium({ view, me }) {
