@@ -248,3 +248,7 @@ alter table hq_state add column if not exists award_at timestamptz;
 
 -- 문제별 애드립: {"q": [문제 낼 때], "a": [정답 공개 때]}
 alter table hq_questions add column if not exists adlib jsonb not null default '{}';
+
+-- 시간 장표: 진행자가 버튼으로 넘기는 오늘의 시간표 화면(빔·폰). slides=[{s,e,t,d,emoji}], slide=지금 띄운 번호(null=끔)
+alter table hq_state add column if not exists slides jsonb not null default '[]';
+alter table hq_state add column if not exists slide int;

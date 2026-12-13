@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { SlideControl } from '../lib/slides'
 import QRCode from 'qrcode'
 import { Volume2, ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, Search, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
@@ -124,6 +125,7 @@ export default function Admin() {
       {blind && <p className="blind-chip"><EyeOff size={14} /> 나도 참여 모드 · 정답을 가렸어요</p>}
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
+      {view.phase !== 'q' && <SlideControl view={view} run={run} busy={busy} />}
       <HostCard view={view} questions={questions} admin={admin} audios={audios} blind={blind} onImage={onImage} onPreview={(q, idx) => openPreview(questions, idx)} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
       <div className="live-actions">

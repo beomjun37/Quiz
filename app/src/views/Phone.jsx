@@ -11,6 +11,7 @@ import { RankSwap } from '../lib/rankswap'
 import PrizeStage, { AwardStage } from './Prize'
 import { BetTag, BonusTags } from '../lib/bettag'
 import { startAutoFit } from '../lib/fit'
+import { slideOn, ScheduleSlide } from '../lib/slides'
 import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorrect, scrollToTop, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, teamOf, qTeam, isAward, isTeamAward, multTag } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
@@ -77,6 +78,8 @@ export default function Phone() {
     end: <End view={view} me={me} />,
     prize: <PrizeStage view={view} phone />,
   }[view.phase]
+  // 시간 장표가 떠 있으면(문제 푸는 중 말고) 폰에도 오늘의 시간표
+  const showSlide = slideOn(view) && view.phase !== 'q'
 
   return (
     <div className="phone">
@@ -88,7 +91,7 @@ export default function Phone() {
         <button className="score-chip num" onClick={() => setRoster(true)} aria-label="참가자 명단과 순위 보기">{fmt(me.score)}<small>점 · {me.rank}위 · <Users size={13} style={{ verticalAlign: -2 }} />{view.players}</small></button>
       </div>
       {roster && <RosterSheet view={view} pid={pid} onClose={() => setRoster(false)} />}
-      {body}
+      {showSlide ? <ScheduleSlide view={view} phone /> : body}
       {msg && <div className="err" role="alert"><AlertCircle size={20} />{msg}</div>}
       <SoundTest />
     </div>

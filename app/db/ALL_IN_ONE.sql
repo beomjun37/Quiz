@@ -248,6 +248,10 @@ alter table hq_state add column if not exists award_at timestamptz;
 
 -- 문제별 애드립: {"q": [문제 낼 때], "a": [정답 공개 때]}
 alter table hq_questions add column if not exists adlib jsonb not null default '{}';
+
+-- 시간 장표: 진행자가 버튼으로 넘기는 오늘의 시간표 화면(빔·폰). slides=[{s,e,t,d,emoji}], slide=지금 띄운 번호(null=끔)
+alter table hq_state add column if not exists slides jsonb not null default '[]';
+alter table hq_state add column if not exists slide int;
 -- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
@@ -572,6 +576,7 @@ begin
     'song_phone_on', s.song_phone,
     'song_phone', s.song_phone and exists (select 1 from hq_audio where idx = s.qi),
     'next_song', revealed and s.song_phone and exists (select 1 from hq_audio where idx = s.qi + 1),
+    'slide', s.slide, 'slides', s.slides,
     'end_msg', s.end_msg, 'end_credits', case when s.phase = 'end' then s.end_credits end,
     'reactions', case when revealed then (select coalesce(jsonb_object_agg(kind, n), '{}') from hq_reactions where qi = s.qi) end,
     'end_stats', case when s.phase = 'end' then jsonb_build_object(
@@ -974,6 +979,14 @@ begin
     else
       perform hq_open_q();
     end if;
+
+  elsif p_action = 'slides_set' then               -- 시간 장표 목록 통째로
+    update hq_state set slides = coalesce(p_arg->'list', '[]'), updated_at = now() where id = 1;
+
+  elsif p_action = 'slide' then                    -- 시간 장표 띄우기 {"i":번호} / 끄기 {"i":null}
+    update hq_state set slide = case when p_arg->>'i' is null or jsonb_array_length(slides) = 0 then null
+                                     else greatest(0, least((p_arg->>'i')::int, jsonb_array_length(slides) - 1)) end,
+                        updated_at = now() where id = 1;
 
   elsif p_action = 'end_msg' then
     update hq_state set end_msg = left(coalesce(p_arg->>'msg', ''), 120), updated_at = now() where id = 1;
@@ -1415,6 +1428,8 @@ create or replace function hq_state_phase_at() returns trigger language plpgsql 
 begin
   if new.phase is distinct from old.phase or new.qi is distinct from old.qi or new.prize_id is distinct from old.prize_id then new.phase_at := now(); end if;
   if new.phase = 'final' and old.phase is distinct from 'final' then new.award_step := 0; new.award_at := null; end if;
+  -- 문제를 열거나 단계가 바뀌면 시간 장표는 자동으로 내려간다(장표를 바꾸는 업데이트는 그대로)
+  if (new.phase is distinct from old.phase or new.qi is distinct from old.qi) and new.slide is not distinct from old.slide then new.slide := null; end if;
   return new;
 end $$;
 drop trigger if exists hq_state_phase_at on hq_state;

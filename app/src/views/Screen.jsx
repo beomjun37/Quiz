@@ -11,6 +11,7 @@ import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
 import { useCountdown, useView } from '../lib/useView'
 import { useRoom } from '../lib/room'
+import { slideOn, ScheduleSlide } from '../lib/slides'
 import { fmt, options, isCorrect, REACT_EMOJI, numLabel, isNear, useRevealStep, useRankMotion, CountUp, revealScenes, scenesMs, cornerInfo, teamRank, rateOf, rateAvg, qTeam, isAward, isTeamAward, multTag } from '../lib/ui'
 import { serverNow } from '../lib/clock'
 import { fx, unlockAudio, audioReady, sfxOn, setSfxOn } from '../lib/fx'
@@ -21,7 +22,7 @@ export default function Screen() {
   useEffect(() => startScreenFit(), [])
   const banner = error && view ? <NetBanner /> : null
   if (!view) return <div className="screen"><h1>한잔 퀴즈</h1><p className="lead">{error ? '연결 중…' : '불러오는 중…'}</p></div>
-  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}{!DEMO && <FullChip />}<ScreenSfx view={view} />{['q', 'answer'].includes(view.phase) && <JoinQR view={view} />}{(() => { switch (view.phase) {
+  return <>{banner}{!DEMO && <ScreenSong view={view} />}{!DEMO && <SfxChip />}{!DEMO && <FullChip />}<ScreenSfx view={view} />{['q', 'answer'].includes(view.phase) && !slideOn(view) && <JoinQR view={view} />}{slideOn(view) ? <ScheduleSlide view={view} extra={<JoinQR view={view} />} /> : (() => { switch (view.phase) {
     case 'lobby': return <Lobby view={view} />
     case 'bet': return <BetBoard view={view} />
     case 'q': case 'answer': return <QBoard view={view} />
