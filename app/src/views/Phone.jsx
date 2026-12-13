@@ -493,6 +493,7 @@ function Result({ view, me }) {
   useEffect(() => { scrollToTop() }, [scene])
   // 연습 마지막 문제 뒤: 본게임 시작 브릿지 / 절반 지점: 중간 순위 / 다음이 새 코너: 코너 소개
   if (scene === 'bridge') return <Bridge view={view} />
+  if (scene === 'team') return <TeamNow view={view} me={me} />
   if (scene === 'mid') return <MidRank view={view} me={me} />
   if (scene === 'corner') return <Corner view={view} />
   if (scene === 'x2') return <X2Bridge />
@@ -507,10 +508,6 @@ function Result({ view, me }) {
   if (multi && step === 2) return <>
     <Top5 view={view} motion />
     <div className={`panel my-final ${me.rank <= 3 ? 'win' : ''}`}><small>내 누적 순위</small><b className="num">{view.players}명 중 {me.rank}위 <RankDelta me={me} /></b><span className="num">{fmt(me.score)}점</span></div>
-    {(() => { // 팀전: 팀 순위도 같이
-      const teams = teamRank(view.roster ?? view.ranking); if (!teams) return null
-      const k = String(me.name).match(/^\s*(\d{1,2})\s*팀/); const mt = k && teams.find((t) => t.name === `${+k[1]}팀`)
-      return <div className="panel team-now"><small>팀 순위</small>{teams.map((t) => <div key={t.name} className={t === mt ? 'mine' : ''}><b>{t.rank}위 {t.name}{t === mt ? ' (우리 팀)' : ''}</b><span className="num">{fmt(t.score)}점{multTag(t) && ` ${multTag(t)}`}</span></div>)}</div> })()}
     {tabs}
   </>
   if (q.secret) return <>
@@ -820,4 +817,14 @@ export function Hints({ q, left }) {
   const each = Math.max(2, (q.limit_sec - 4) / hs.length)
   const n = Math.min(hs.length, 1 + Math.floor((q.limit_sec - left) / each))
   return <div className="hints">{hs.map((h, i) => <span key={i} className={i < n ? 'on' : ''}>{i < n ? h : '?'}</span>)}</div>
+}
+
+// 팀 순위(코너 끝 마지막 장면): 우리 팀을 맨 위에 크게, 아래에 전체 팀 순위
+function TeamNow({ view, me }) {
+  const teams = teamRank(view.roster ?? view.ranking) ?? []
+  const k = String(me?.name ?? '').match(/^\s*(\d{1,2})\s*팀/); const mt = k && teams.find((t) => t.name === `${+k[1]}팀`)
+  return <div className="team-now">
+    {mt && <div className={`panel tn-mine ${mt.rank === 1 ? 'win' : ''}`}><small>우리 팀</small><b className="num">{mt.name} · {teams.length}팀 중 {mt.rank}위</b><span className="num">{fmt(mt.score)}점{multTag(mt) && ` (${multTag(mt)})`}</span></div>}
+    <div className="panel tn-list"><small>🏆 팀 순위</small>{teams.map((t) => <div key={t.name} className={t === mt ? 'mine' : ''}><b>{t.rank}위 {t.name}</b><span className="num">{fmt(t.score)}점{multTag(t) && ` ${multTag(t)}`}</span></div>)}</div>
+  </div>
 }

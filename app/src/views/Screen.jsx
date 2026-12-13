@@ -187,6 +187,7 @@ function QBoard({ view }) {
       if (scene === 'total') { fx.swoosh(); fx.swoosh(1.8); fx.countUp(1.85, 1.4) }
       if (scene === 'mid') { fx.swoosh(); fx.pop(0.5); fx.pop(1.7); fx.drumroll(1.1, 1.9) }
       if (scene === 'corner') { fx.open() }
+      if (scene === 'team') { fx.swoosh(); fx.pop(0.6) }
       if (scene === 'x2') { fx.swoosh(); fx.drumroll(0.3, 1.6) }
     }
     lastScene.current = scene
@@ -197,6 +198,7 @@ function QBoard({ view }) {
     <p>지금부터 점수가 들어가요 · 모두 0점에서 출발 · 빨리 맞힐수록 최대 1,000점</p>
     {view.next_corner && <p className="bridge-first">첫 코너 · <b>{cornerInfo(view.next_corner).emoji} {view.next_corner.round}</b></p>}
   </div>
+  if (revealed && scene === 'team') return <TeamBoard view={view} />
   if (revealed && scene === 'mid') return <MidRank view={view} />
   if (revealed && scene === 'corner') return <Corner view={view} />
   if (revealed && scene === 'x2') return <div className="screen bridge-screen corner-screen x2-screen">
@@ -407,6 +409,21 @@ function RateBoard({ view, q }) {
 }
 
 // 팀전이면 누적 순위 위에 팀 합산 한 줄
+// 팀 순위 크게: 코너가 끝날 때 마지막 장면. 1등 팀은 금색, 팀원·인원 보정까지
+function TeamBoard({ view }) {
+  const teams = teamRank(view.roster ?? view.ranking) ?? []
+  const gap = teams.length > 1 ? teams[0].score - teams[1].score : 0
+  return <div className="screen team-board">
+    <Head left={<><Trophy size={30} />팀 순위</>} right={view.left_q ? `남은 문제 ${view.left_q}개` : '최종'} />
+    <div className="tb-list">{teams.map((t, i) => <div key={t.name} className={`tb-row ${t.rank === 1 ? 'first' : ''}`} style={{ animationDelay: `${(teams.length - 1 - i) * 0.35}s` }}>
+      <span className="tb-rk num">{t.rank}위</span>
+      <span className="tb-nm"><b>{t.name}</b><small>{t.members.join(' · ')}{multTag(t) && ` · ${t.size}명이라 ${multTag(t)}`}</small></span>
+      <span className="tb-sc num">{fmt(t.score)}점</span>
+    </div>)}</div>
+    {teams.length > 1 && <p className="tb-foot">{gap > 0 ? `1위와 2위 차이 ${fmt(gap)}점 · 아직 뒤집을 수 있어요!` : '공동 1위! 다음 코너에서 갈려요'}</p>}
+  </div>
+}
+
 function TeamStrip({ view }) {
   const teams = teamRank(view.roster ?? view.ranking)
   return teams && <div className="team-strip">{teams.map((t) => <span key={t.name} className={t.rank === 1 ? 'first' : ''}><b>{t.rank}위 {t.name}</b> {fmt(t.score)}점{multTag(t) && <small> {multTag(t)}</small>}</span>)}</div>
