@@ -21,7 +21,7 @@ alter table hq_saved_sets add column if not exists room text;   -- 저장한 방
 -- 방마다 복제하는 게임 테이블
 create or replace function hq_room_tables() returns text[] language sql immutable as $$
   select array['hq_state','hq_players','hq_questions','hq_answers','hq_bets','hq_config','hq_draw',
-               'hq_audio','hq_reactions','hq_images','hq_prizes','hq_gift_img','hq_script']
+               'hq_audio','hq_reactions','hq_images','hq_prizes','hq_gift_img','hq_script','hq_captions']
 $$;
 
 -- 지금 요청의 방 코드(기본 방이면 null)
@@ -63,6 +63,7 @@ begin
   end loop;
   execute format('alter table %I.hq_answers add foreign key (player_id) references %I.hq_players(id) on delete cascade', sch, sch);
   execute format('alter table %I.hq_bets add foreign key (player_id) references %I.hq_players(id) on delete cascade', sch, sch);
+  execute format('alter table %I.hq_captions add foreign key (player_id) references %I.hq_players(id) on delete cascade', sch, sch);
   execute format('create trigger hq_guard_questions before insert or update or delete on %I.hq_questions for each row execute function public.hq_guard_questions()', sch);
   execute format('create trigger hq_state_phase_at before update on %I.hq_state for each row execute function public.hq_state_phase_at()', sch);
   -- 상태만 공개 읽기(실시간 알림용). 나머지는 RPC 로만
@@ -92,6 +93,15 @@ grant execute on function hq_room_info(text) to anon, authenticated;
 create or replace function hq_room_sync() returns int language plpgsql set search_path = public as $$
 declare r record; n int := 0;
 begin
+  -- 새로 생긴 게임 테이블(예: hq_captions)은 이미 있는 방에도 만든다
+  for r in select rm.code, t from hq_rooms rm cross join unnest(hq_room_tables()) t
+            where to_regclass(format('%I.%I', 'r_' || lower(rm.code), t)) is null loop
+    execute format('create table %I.%I (like public.%I including all)', 'r_' || lower(r.code), r.t, r.t);
+    if r.t = 'hq_captions' then
+      execute format('alter table %I.hq_captions add foreign key (player_id) references %I.hq_players(id) on delete cascade', 'r_' || lower(r.code), 'r_' || lower(r.code));
+    end if;
+    n := n + 1;
+  end loop;
   for r in
     select rm.code, c.table_name, c.column_name, format_type(a.atttypid, a.atttypmod) typ, pg_get_expr(d.adbin, d.adrelid) def, a.attnotnull nn
       from hq_rooms rm
@@ -106,6 +116,20 @@ begin
       case when r.def is not null then ' default ' || r.def else '' end, case when r.nn then ' not null' else '' end);
     n := n + 1;
   end loop;
+  -- 검사 제약(예: 문제 유형 목록)이 바뀌었으면 방에도 같은 내용으로 다시 건다(방 테이블은 만들 때 복사해 둔 것이라 따로 맞춰야 한다)
+  for r in
+    select rm.code, cl.relname t, co.conname, pg_get_constraintdef(co.oid) def
+      from hq_rooms rm
+      cross join pg_constraint co join pg_class cl on cl.oid = co.conrelid join pg_namespace ns on ns.oid = cl.relnamespace
+     where ns.nspname = 'public' and cl.relname = any (hq_room_tables()) and co.contype = 'c'
+       and not exists (select 1 from pg_constraint c2 join pg_class cl2 on cl2.oid = c2.conrelid join pg_namespace n2 on n2.oid = cl2.relnamespace
+                        where n2.nspname = 'r_' || lower(rm.code) and cl2.relname = cl.relname and c2.conname = co.conname
+                          and pg_get_constraintdef(c2.oid) = pg_get_constraintdef(co.oid))
+  loop
+    execute format('alter table %I.%I drop constraint if exists %I', 'r_' || lower(r.code), r.t, r.conname);
+    execute format('alter table %I.%I add constraint %I %s', 'r_' || lower(r.code), r.t, r.conname, r.def);
+    n := n + 1;
+  end loop;
   return n;
 end $$;
 revoke all on function hq_room_sync() from public, anon, authenticated;
@@ -113,3 +137,4 @@ revoke all on function hq_room_sync() from public, anon, authenticated;
 -- 내부 함수는 클라이언트가 직접 못 부르게
 revoke all on function hq_open_q() from public, anon, authenticated;
 revoke all on function hq_reveal() from public, anon, authenticated;
+revoke all on function hq_cap_vote() from public, anon, authenticated;

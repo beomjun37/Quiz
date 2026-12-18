@@ -16,6 +16,7 @@ import { errText, fmt, options, randomNick, trap, REACT_EMOJI, revealOf, isCorre
 import { serverNow } from '../lib/clock'
 import { DEMO } from '../lib/demo'
 import { fx, unlockAudio, setSfxOn, useSfxOn, sfxOn as sfxOnNow } from '../lib/fx'
+import { CaptionPhone, CaptionResultPhone } from './Caption'
 
 const KEY = rk('hq-player')
 
@@ -365,7 +366,11 @@ function Question({ view, me, act, busy }) {
   const last = useRef(null)
   useEffect(() => { const s = Math.ceil(left); if (s <= 3 && s > 0 && s !== last.current && me.answer == null) fx.tick(); last.current = s }, [left, me.answer])
 
-  const progress = <div className="sub-live num"><Check size={16} />{view.submitted} / {view.players}명 제출</div>
+  const progress = <div className="sub-live num"><Check size={16} />{q.type === 'caption' && !q.cap_vote ? `제목 ${view.submitted}개` : `${view.submitted} / ${view.players}명 제출`}</div>
+  if (q.type === 'caption') return <CaptionPhone view={view} me={me} act={act} busy={busy} left={left} top={<>
+    <div className="qhead"><span className="round">{q.practice ? `연습 ${view.pno ?? q.idx + 1}/${view.practice_n}` : `Q${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)}/${view.qn ?? view.total_q - (view.practice_n ?? 0)} · ${q.round}`}</span>{progress}</div>
+    <div className={`timer ${left <= 5 ? 'hurry' : ''}`}><div className="bar"><i style={{ width: `${(left / q.limit_sec) * 100}%` }} /></div><b className="num">{Math.ceil(left)}</b></div>
+    {q.x2 && <div className="badge-on"><Zap size={18} />점수 2배 문제! 1등은 {fmt(2000)}점</div>}</>} />
   if (isAward(q)) return <Waiting icon={<b style={{ fontSize: 40 }}>🥁</b>} title={isTeamAward(q) ? '퀴즈 대결 1등 팀은…' : q.q} text="두구두구… 빔 화면을 봐 주세요! 곧 결과가 공개돼요">{q.has_image && <div className="result-img" style={{ marginTop: 16 }}><QImage q={q} /></div>}</Waiting>
   if (me.answer != null) {
     const label = isNear(q) ? numLabel(q, me.answer) : options(q)[me.answer][0]
@@ -479,7 +484,7 @@ function Result({ view, me }) {
   const none = me.answer == null, ok = !none && (num ? (me.bonus ?? {}).streak != null : isCorrect(q, me.answer))
   const played = useRef(null)
   useEffect(() => {
-    if (poll || none || played.current === q.idx) return
+    if (poll || q.type === 'caption' || none || played.current === q.idx) return
     played.current = q.idx
     ok ? fx.correct() : fx.wrong()
   }, [q.idx]) // eslint-disable-line
@@ -507,6 +512,7 @@ function Result({ view, me }) {
   if (scene === 'x2') return <X2Bridge />
   // 장면은 시간에 따라 자동으로 넘어간다(아래 탭 없음). 지금 몇 번째 장면인지만 점으로
   const tabs = multi && scenes.length > 1 && <div className="step-dots">{scenes.map((k, i) => <i key={k} className={stepN === i ? "on" : ""} />)}</div>
+  if (scene === 'cap') return <><CaptionResultPhone view={view} me={me} />{tabs}</>
   if (multi && step === 1) return <>
     <RoundTop view={view} />
     <div className="stat-row"><div className="stat"><small>이번 문제 내 점수</small><b className="num">{me.gain > 0 ? '+' : ''}{fmt(me.gain)}</b></div>

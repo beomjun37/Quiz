@@ -113,7 +113,7 @@ alter table hq_bank add column if not exists topic text not null default '';  --
 -- 다수결(survey)·소수결(minority): 정답이 참가자 응답으로 정해져서 은행에는 정답이 없다
 alter table hq_bank alter column answer drop not null;
 alter table hq_bank drop constraint if exists hq_bank_type_check;
-alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique'));
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique','caption'));
 
 -- 마무리 화면 맨 아래 작은 글씨(사진 출처 등)
 alter table hq_state add column if not exists end_credits text not null default '';
@@ -142,7 +142,7 @@ alter table hq_reactions enable row level security;
 -- 투표형(정답 없음) 문항 허용
 alter table hq_questions alter column answer drop not null;
 alter table hq_questions drop constraint if exists hq_questions_type_check;
-alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique'));
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique','caption'));
 
 -- 문항 이미지(어린 시절 사진 등). 폰에서 줄인 JPEG data URL. 현재 문제일 때만 RPC 로 꺼낼 수 있다.
 create table if not exists hq_images (idx int primary key, data text not null);
@@ -164,9 +164,9 @@ alter table hq_questions add column if not exists practice boolean not null defa
 
 -- 숫자 맞히기(num): 정답은 숫자, opts[0] 은 단위(예: "층"). 가장 가까운 사람이 정답, 가까울수록 점수
 alter table hq_questions drop constraint if exists hq_questions_type_check;
-alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique'));
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique','caption'));
 alter table hq_bank drop constraint if exists hq_bank_type_check;
-alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique'));
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique','caption'));
 
 -- 진행자가 은행에서 지운 문제: 문제 은행 파일(04_bank.sql)을 다시 적용해도 되살아나지 않게 기억해 둔다
 create table if not exists hq_bank_deleted (q text not null, media text not null default '', primary key (q, media));
@@ -252,3 +252,18 @@ alter table hq_questions add column if not exists adlib jsonb not null default '
 -- 시간 장표: 진행자가 버튼으로 넘기는 오늘의 시간표 화면(빔·폰). slides=[{s,e,t,d,emoji}], slide=지금 띄운 번호(null=끔)
 alter table hq_state add column if not exists slides jsonb not null default '[]';
 alter table hq_state add column if not exists slide int;
+
+-- 제목학원(caption): 사진을 보고 각자 폰으로 제목(30자 이내)을 써서 내고, 진행자가 '투표 열기'를 누르면
+-- 이름 없이 섞인 제목 중 가장 웃긴 하나(자기 것 제외)에 투표한다. 공개 때 득표순 TOP 3 와 지은 사람.
+-- 단계는 그대로 q → answer. q 안을 쓰기(cap_vote_at 없음) → 투표(cap_vote_at = 투표 시작 시각) 두 구간으로 나눈다.
+alter table hq_state add column if not exists cap_vote_at timestamptz;
+create table if not exists hq_captions (
+  id serial primary key,
+  qi int not null,
+  player_id uuid not null references hq_players(id) on delete cascade,
+  text text not null check (char_length(text) between 1 and 30),
+  hidden boolean not null default false,          -- 진행자가 숨긴 제목(투표·결과에서 빠짐)
+  at timestamptz not null default now(),          -- 봇 제목은 미래 시각으로 넣어 두고 at<=now() 만 보인다
+  unique (qi, player_id)
+);
+alter table hq_captions enable row level security;

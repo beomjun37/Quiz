@@ -3,6 +3,7 @@ import { SlideControl } from '../lib/slides'
 import QRCode from 'qrcode'
 import { Volume2, ChevronLeft, ChevronRight, Dices, Copy, ListOrdered, Mic, Eye, Lock, RotateCcw, Save, SlidersHorizontal, Users, QrCode, Undo2, KeyRound, PencilLine, AlertTriangle, Shuffle, ClipboardCheck, PlayCircle, Square, CheckCircle2, Smartphone, RotateCw, Radio, ListChecks, Settings, SkipForward, XCircle, Music, Plus, Library, MoreHorizontal, CheckCheck, EyeOff, Share2, Download, Dumbbell, Trash2, Trophy, Gift, Scale, Swords, UsersRound, Check, Coins, ImagePlus, Search, X as Close } from 'lucide-react'
 import QuestionEditor from './QuestionEditor'
+import { CaptionMod } from './Caption'
 import { QImage, useWakeLock, NetBanner, Hints, StopWatch } from './Phone'
 import { makeClip } from '../lib/audioclip'
 import { makeXlsx } from '../lib/xlsx'
@@ -103,14 +104,14 @@ export default function Admin() {
   const next = {
     lobby: view.next_is_bet ? '베팅 열기' : view.practice_n && (questions[0]?.practice ?? true) ? '연습 문제 열기' : '첫 문제 열기',
     answer: last ? '최종 순위 공개' : view.practice_done ? '본게임 시작! 첫 문제 열기' : view.next_corner ? `'${view.next_corner.round}' 코너 첫 문제 열기` : view.next_x2 ? '⚡ 점수 2배 문제 열기' : view.next_is_bet ? '마지막 베팅 열기' : view.qi + 1 < (view.practice_n ?? 0) ? `연습 ${view.qi + 2}/${view.practice_n} 열기` : `Q${view.qi + 2 - (view.practice_n ?? 0)} 문제 열기`,
-    bet: '베팅 마감 · 마지막 문제', q: '정답 공개', final: view.awards?.length && (view.award_step ?? 0) < view.awards.length ? `🏆 ${view.awards.length - (view.award_step ?? 0)}등 공개${view.awards[view.awards.length - 1 - (view.award_step ?? 0)] ? ` · ${view.awards[view.awards.length - 1 - (view.award_step ?? 0)]}` : ''}`
+    bet: '베팅 마감 · 마지막 문제', q: view.question?.type === 'caption' ? (view.question.cap_vote ? '🥁 제목학원 결과 공개' : '🗳️ 투표 열기') : '정답 공개', final: view.awards?.length && (view.award_step ?? 0) < view.awards.length ? `🏆 ${view.awards.length - (view.award_step ?? 0)}등 공개${view.awards[view.awards.length - 1 - (view.award_step ?? 0)] ? ` · ${view.awards[view.awards.length - 1 - (view.award_step ?? 0)]}` : ''}`
       : view.awards?.length && view.award_step === view.awards.length ? '수상자 전체 보기' : view.use_prize && view.prize_n ? '랜덤 경품 추첨으로' : '마무리 화면으로', draw: '마무리 화면으로', end: null, prize: !view.prize ? '마무리 화면으로' : !view.prize.drawn_at ? `🎁 ${view.prize.name} 추첨!` : view.prize.next_name ? `다음 경품: ${view.prize.next_name}` : '추첨 끝 · 마무리 화면으로',
   }[view.phase]
   const phaseKo = { prize: '경품 추첨', lobby: '입장 대기', bet: '베팅 중', q: '문제 푸는 중', answer: '정답 공개됨', final: '최종 순위', draw: '행운상 추첨', end: '마무리' }[view.phase]
   const base = location.href.split('#')[0]
 
   const undo = async () => {
-    const what = { q: '이전으로 갈까요?\n이 문제 열기를 취소해요. 이 문제에 낸 답은 지워지고, 다시 열 수 있어요.', answer: '정답 공개 전으로 돌아갈까요?\n점수는 공개 전으로 돌아가고, 남은 시간부터 다시 풀어요. 이미 낸 답은 그대로예요.', bet: '베팅 단계를 취소할까요?', final: view.award_step > 0 ? '시상을 한 등수 되돌릴까요?' : '최종 순위를 닫고 정답 공개 화면으로 돌아갈까요?', draw: '추첨 화면을 닫을까요? (이미 뽑힌 사람은 그대로예요)', prize: view.prize?.drawn_at ? `방금 한 '${view.prize.name}' 추첨을 취소할까요?\n당첨이 없던 일이 되고, 다시 누르면 새로 뽑아요.` : '이전 화면으로 돌아갈까요? (이미 뽑힌 사람은 그대로예요)', end: '마무리 화면을 닫고 추첨으로 돌아갈까요?' }[view.phase]
+    const what = { q: view.question?.cap_vote ? '투표 열기 전으로 돌아갈까요?\n들어온 표는 지워지고, 20초 더 제목을 고쳐 쓸 수 있어요.' : '이전으로 갈까요?\n이 문제 열기를 취소해요. 이 문제에 낸 답은 지워지고, 다시 열 수 있어요.', answer: '정답 공개 전으로 돌아갈까요?\n점수는 공개 전으로 돌아가고, 남은 시간부터 다시 풀어요. 이미 낸 답은 그대로예요.', bet: '베팅 단계를 취소할까요?', final: view.award_step > 0 ? '시상을 한 등수 되돌릴까요?' : '최종 순위를 닫고 정답 공개 화면으로 돌아갈까요?', draw: '추첨 화면을 닫을까요? (이미 뽑힌 사람은 그대로예요)', prize: view.prize?.drawn_at ? `방금 한 '${view.prize.name}' 추첨을 취소할까요?\n당첨이 없던 일이 되고, 다시 누르면 새로 뽑아요.` : '이전 화면으로 돌아갈까요? (이미 뽑힌 사람은 그대로예요)', end: '마무리 화면을 닫고 추첨으로 돌아갈까요?' }[view.phase]
     if (await ask(what, { ok: '되돌리기' })) run('back', { from_phase: view.phase, from_qi: view.qi })
   }
   const openPreview = (list, idx, extra = {}) => setPreview({ list, idx, ...extra })
@@ -125,6 +126,7 @@ export default function Admin() {
       {blind && <p className="blind-chip"><EyeOff size={14} /> 나도 참여 모드 · 정답을 가렸어요</p>}
       {['q', 'answer'].includes(view.phase) && view.question && <p className="live-q">{view.question.q}</p>}
       {view.phase === 'q' && view.question && <LiveTimer view={view} />}
+      {view.phase === 'q' && view.question?.type === 'caption' && <CaptionMod admin={admin} view={view} />}
       {view.phase !== 'q' && <SlideControl view={view} run={run} busy={busy} />}
       <HostCard view={view} questions={questions} admin={admin} audios={audios} blind={blind} onImage={onImage} onPreview={(q, idx) => openPreview(questions, idx)} />
       {msg && <Notice msg={msg} retry={retry} onClose={() => { setMsg(null); setRetry(null) }} />}
@@ -366,7 +368,7 @@ function LiveTimer({ view }) {
     <b className="num">{left > 0 ? Math.ceil(left) : 0}</b>
     <div className="lt-side">
       <div className="track"><i style={{ width: `${(left / q.limit_sec) * 100}%` }} /></div>
-      <span className="num">{left <= 0 ? '시간 끝! 정답 공개를 눌러 주세요' : all ? `전원 제출 · 바로 공개해도 돼요` : `제출 ${view.submitted} / ${view.players}명`}</span>
+      <span className="num">{left <= 0 ? `시간 끝! ${q.type === 'caption' ? (q.cap_vote ? '결과 공개' : '투표 열기') : '정답 공개'}를 눌러 주세요` : q.type === 'caption' && !q.cap_vote ? `제목 ${view.submitted}개 도착 · 참가 ${view.players}명` : all ? `전원 제출 · 바로 공개해도 돼요` : `제출 ${view.submitted} / ${view.players}명`}</span>
     </div>
   </div>
 }
@@ -387,6 +389,15 @@ function ScriptEditor({ phase, sayEditable, say, def = '', adlib, edited, baseAd
       <button type="button" className="ghost" onClick={onClose}>닫기</button>
     </div>
   </div>
+}
+
+// 제목학원 결과 멘트: 3등부터 두구두구(빔 연출과 같은 순서)
+function capSay(view) {
+  const caps = view.captions ?? []
+  const at = (r) => caps.filter((c) => c.rank === r)
+  if (!at(1).length) return '표가 하나도 없네요! 이번엔 1등 없이 넘어갈게요.'
+  const line = (r) => at(r).map((c) => `'${c.t}', ${c.name}님`).join(' 그리고 ')
+  return `두구두구… 제목학원 결과입니다!${at(3).length ? ` 3등은 ${line(3)}이에요!` : ''}${at(2).length ? ` 2등은 ${line(2)}이에요!` : ''} 대망의 1등은… ${line(1)}입니다! ${at(1)[0].n}표를 받았어요. 큰 박수 부탁드립니다!`
 }
 
 // 진행자 카드: 지금 단계에서 읽을 멘트 + 정답(참가자보다 먼저) + 다음 문제 미리보기
@@ -422,6 +433,13 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
       if (view.song_wait) extra.push(['🎵 노래는 아직 안 나와요', '"자, 다들 귀 기울여 주세요! 하나, 둘, 셋!" 하고 아래 노래 시작 버튼을 누르세요. 빔과 참가자 폰에서 노래가 나오고, 타이머도 같이 시작돼요.'])
       say = q.practice ? `${(!blind && hostText) || '연습 문제예요! 점수 없이 누르는 방법만 익혀 볼게요.'} ${q.limit_sec}초 드릴게요!` : (!blind && hostText) || `${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)}번 문제입니다! ${q.limit_sec}초 드릴게요. 빨리 맞힐수록 높은 점수를 획득해요!`
       if (q.x2) extra.push(['⚡ 점수 2배 문제', '"이번 문제는 점수 2배 문제예요! 맞히면 점수를 두 배로 받습니다. 역전 찬스예요!"'])
+      if (q.type === 'caption') {
+        say = q.cap_vote
+          ? `제목이 ${(view.captions ?? []).length}개 모였어요! 이제 투표 시간입니다. 화면에 이름 없이 섞인 제목 중에서 가장 웃긴 제목 하나를 폰에서 골라 주세요. 내 제목은 못 골라요! 30초 드릴게요.`
+          : (!blind && hostText) || `제목학원 시간입니다! 화면 속 사진을 보고, 가장 웃긴 제목을 폰으로 지어 주세요. 30자까지 쓸 수 있고, ${q.limit_sec}초 드릴게요! 다 모이면 투표로 1등을 뽑아요.${q.practice ? '' : ` 1등은 ${fmt(1000 * (q.x2 ? 2 : 1))}점이에요!`}`
+        extra.push(q.cap_vote ? ['🗳️ 투표 중', '이상한 제목은 아래 목록에서 눌러 숨기세요. 숨긴 제목에 들어온 표는 지워지고, 그 사람들은 다시 투표할 수 있어요. 다 됐으면 결과 공개를 누르세요.']
+          : ['✍️ 제목 쓰는 중', '아래 목록에 제목이 실시간으로 들어와요. 이상한 제목은 눌러서 숨기세요. 다 모였으면 투표 열기를 누르세요.'])
+      }
       break
     case 'answer':
       if (q.practice) extra.push(['💡 연습 팁', q.type === 'survey' ? '다수결은 내 취향이 아니라 "다들 뭘 고를까"를 맞히는 거예요. 본게임에도 나와요!'
@@ -429,7 +447,8 @@ function HostCard({ view, questions = [], admin, audios = [], onPreview, onImage
         : q.type === 'ox' ? '빨리 맞힐수록 높은 점수를 획득해요! 3문제 연속으로 맞히면 보너스도 있어요.'
         : '이런 함정 문제도 나와요. 한 번 누르면 못 바꾸니까 고민은 짧게, 신중하게!'])
       if (view.practice_done) { say = `${q.type === 'survey' && view.dist?.length ? `가장 많이 고른 답은 '${options(q)[view.dist.indexOf(Math.max(...view.dist))][0]}'입니다! ` : ''}연습은 여기까지예요! 다들 감 잡으셨죠? 지금부터는 점수가 진짜로 쌓입니다. 모두 0점에서 출발해요! 빨리 맞힐수록 높은 점수를 획득하고, 3문제 연속으로 맞히면 보너스도 있어요!${view.next_corner ? ` 첫 코너는 '${view.next_corner.round}'입니다! ${cornerLines(view.next_corner.round, { ...view.next_corner, reveal: view.next_corner.photo })[0]}` : ' 그럼 시작할게요!'}`; break }
-      say = q.secret ? '투표 마감! 결과는 저녁 시상식에서 공개합니다. 누가 될지 두근두근!'
+      say = q.type === 'caption' ? capSay(view)
+        : q.secret ? '투표 마감! 결과는 저녁 시상식에서 공개합니다. 누가 될지 두근두근!'
         : isTeamAward(q) ? (() => { const t = teamRank(view.roster ?? view.ranking) ?? []; return `퀴즈 대결 1등은 ${t[0]?.name ?? '-'}! 총 ${fmt(t[0]?.score ?? 0)}점입니다${t.some((x) => x.mult !== 1) ? ' (인원이 적은 팀은 ${Math.max(...t.map((x) => x.size))}명 기준으로 환산했어요)' : ''}. ${t[0]?.members?.join(', ') ?? ''} 축하합니다! 큰 박수!` })()
         : q.type === 'poll' && !view.dist?.length ? '투표 결과입니다!'
         : rateOf(q) ? `${qTeam(q) ?? ''} 요리 평균 ${rateAvg(q, view.dist)?.avg.toFixed(1) ?? '-'}점입니다! ${note || ''}`
@@ -646,7 +665,7 @@ function PinChange({ admin, busy, onChanged }) {
 }
 
 // 문제 은행에서 랜덤 세트 만들기. 지금 세트를 통째로 새로 뽑는다(사진 문제도 은행에서).
-const CATS = ['사진', '우리 부서', '두뇌', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '다수결', '소수결']
+const CATS = ['사진', '우리 부서', '두뇌', '숫자', '인물', '트렌드', '추억', '학창시절', '게임', '가요', '노래', '이모지', '요즘 말', '예능', '회사', '상식', '과학', '다수결', '소수결']
 // 문제 묶음: 부장님 회식용 / 94~00년생 동기 송년회용. 고른 묶음은 이 폰에 기억해 둔다.
 const PACKS = [['mixed', '전 직급'], ['boss', '회식용 (부장님)'], ['peer', '동기용 (9X년생)']]
 // 문제 번호: 연습 문제는 '연습 n', 본게임은 연습을 뺀 번호
@@ -798,7 +817,8 @@ function QuestionCheck({ admin, images, auto = false }) {
     list.forEach((q, i) => {
       if (q.reveal && !images.includes(i)) out.push(['err', `${n(i)} 사진 문제인데 사진이 없어요`])
       if ((q.opts ?? []).some((o) => /^\(이름 \d\)$/.test(String(o).trim()))) out.push(['err', `${n(i)} 보기가 '(이름 1)' 같은 자리 표시예요`])
-      if (!['poll', 'survey', 'minority', 'unique'].includes(q.type) && q.answer == null) out.push(['err', `${n(i)} 정답이 없어요`])
+      if (!['poll', 'survey', 'minority', 'unique', 'caption'].includes(q.type) && q.answer == null) out.push(['err', `${n(i)} 정답이 없어요`])
+      if (q.type === 'caption' && !images.includes(i)) out.push(['err', `${n(i)} 제목학원 문제인데 사진이 없어요`])
       if (q.type === 'mc' && new Set(q.opts).size !== q.opts.length) out.push(['err', `${n(i)} 보기가 겹쳐요`])
       if (q.q.length > 60) out.push(['warn', `${n(i)} 문제가 길어서 폰에서 3줄 이상이에요`])
     })
@@ -1012,7 +1032,7 @@ function HostReview({ q, idx, hasImage, img, hasAudio, admin, onSaved, bank = fa
 
 // 문제 은행 둘러보기: 카테고리를 고르면 그 카테고리 전체 문제를 참가자·진행자 화면으로 넘겨 본다
 const BANK_CATS = [['사진', '사진 퀴즈'], ['추억', '추억 소환'], ['학창시절', '학창 시절 소환'], ['게임', '게임·인터넷 추억'], ['트렌드', '요즘 트렌드'], ['인물', '요즘 인물 퀴즈'], ['숫자', '숫자 맞히기'], ['두뇌', '두뇌 게임'], ['우리 부서', '우리 부서 퀴즈'], ['가요', '추억의 가요'], ['노래', '노래 퀴즈'], ['요즘 말', '요즘 말 테스트'], ['예능', '예능·드라마'],
-  ['이모지', '이모지 퀴즈'], ['회사', '회사 생활'], ['상식', '상식 퀴즈'], ['다수결', '100명에게 물었습니다'], ['소수결', '소수가 이긴다'], ['베팅', '올인 베팅']]
+  ['이모지', '이모지 퀴즈'], ['회사', '회사 생활'], ['상식', '상식 퀴즈'], ['과학', '과학 상식'], ['다수결', '100명에게 물었습니다'], ['소수결', '소수가 이긴다'], ['베팅', '올인 베팅']]
 function BankBrowser({ admin, phase, setMsg, onPreview, onAdded, open: forceOpen = false }) {
   const [pack, setPack] = usePack()
   const [stats, setStats] = useState(null)
