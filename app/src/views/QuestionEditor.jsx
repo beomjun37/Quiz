@@ -6,11 +6,13 @@ import { ArrowDown, ArrowUp, Braces, ChevronLeft, ChevronRight, ImagePlus, Music
 
 // 회차 이름 ↔ 은행 카테고리 (이 문제만 다시 뽑기에 쓴다)
 const ROUND_CAT = { '추억 소환': '추억', '학창 시절 소환': '학창시절', '게임·인터넷 추억': '게임', '요즘 트렌드': '트렌드', '요즘 인물 퀴즈': '인물', '추억의 가요': '가요',
-  '노래 퀴즈': '노래', '요즘 말 테스트': '요즘 말', '예능·드라마 소환': '예능', '예능·드라마': '예능', '이모지 퀴즈': '이모지', '회사 생활': '회사', '상식 퀴즈': '상식',
+  '노래 퀴즈': '노래', '요즘 말 테스트': '요즘 말', '예능·드라마 소환': '예능', '예능·드라마': '예능', '이모지 퀴즈': '이모지', '회사 생활': '회사', '상식 퀴즈': '상식', '과학 상식': '과학',
   '100명에게 물었습니다': '다수결', '소수가 이긴다': '소수결', '올인 베팅': '베팅', '숫자 맞히기': '숫자', '우리 부서 퀴즈': '우리 부서', '두뇌 게임': '두뇌' }
 
-const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['unique', '눈치 숫자'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표']]
-const NO_ANSWER = ['poll', 'survey', 'minority', 'unique']
+const TYPES = [['mc', '4지선다'], ['ox', 'O/X'], ['num', '숫자'], ['stop', '스톱워치'], ['unique', '눈치 숫자'], ['survey', '다수결'], ['minority', '소수결'], ['poll', '투표'], ['caption', '제목학원']]
+const NO_ANSWER = ['poll', 'survey', 'minority', 'unique', 'caption']
+// 보기가 없는 유형
+const NO_OPTS = ['ox', 'num', 'stop', 'unique', 'caption']
 const LIMITS = [10, 15, 20, 30]
 
 const blank = () => ({ round: '', type: 'mc', q: '', opts: ['', '', '', ''], answer: 0, note: '', host: '', is_bet: false, limit_sec: 15, reveal: '', pinned: true, media: '' })
@@ -24,8 +26,8 @@ const fromServer = (r) => ({
 const toServer = (e) => ({
   round: e.round.trim(), type: e.type, q: e.q.trim(), note: e.note.trim(), host: e.host.trim(),
   hints: e.hints ?? [],
-  opts: ['ox', 'stop', 'unique'].includes(e.type) ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
-  answer: NO_ANSWER.includes(e.type) ? null : e.answer, is_bet: e.type !== 'poll' && e.is_bet, x2: !e.is_bet && !e.practice && !!e.x2, limit_sec: e.limit_sec, reveal: e.reveal, pinned: e.pinned, media: e.media.trim(), practice: !!e.practice,
+  opts: ['ox', 'stop', 'unique', 'caption'].includes(e.type) ? [] : e.type === 'num' ? [e.opts[0].trim()] : e.opts.map((o) => o.trim()),
+  answer: NO_ANSWER.includes(e.type) ? null : e.answer, is_bet: !['poll', 'caption'].includes(e.type) && e.is_bet, x2: !e.is_bet && !e.practice && !!e.x2, limit_sec: e.limit_sec, reveal: e.reveal, pinned: e.pinned, media: e.media.trim(), practice: !!e.practice,
 })
 
 function problems(list) {
@@ -33,7 +35,7 @@ function problems(list) {
   list.forEach((e, i) => {
     const n = `${i + 1}번`
     if (!e.q.trim()) out.push(`${n}: 문제를 적어 주세요`)
-    if (!['ox', 'num', 'stop', 'unique'].includes(e.type) && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
+    if (!NO_OPTS.includes(e.type) && e.opts.some((o) => !o.trim())) out.push(`${n}: 보기 4개를 모두 채워 주세요`)
     if (e.type === 'num' && !Number.isInteger(e.answer)) out.push(`${n}: 정답 숫자를 적어 주세요`)
     if (e.type === 'stop' && !(e.answer > 0)) out.push(`${n}: 목표 초를 적어 주세요`)
     if (!NO_ANSWER.includes(e.type) && (e.answer == null || e.answer < 0)) out.push(`${n}: 정답을 골라 주세요`)
@@ -130,7 +132,7 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
           <button type="button" aria-label="삭제" onClick={() => remove(i)}><Trash2 size={16} /></button>
         </div>
         <div className="seg">{TYPES.map(([v, l]) => (
-          <button type="button" key={v} className={e.type === v ? 'on' : ''} onClick={() => edit(i, { type: v, answer: NO_ANSWER.includes(v) ? null : v === 'stop' ? 10000 : v === 'num' ? (e.type === 'num' ? e.answer : null) : (['num', 'stop'].includes(e.type) ? 0 : e.answer ?? 0), limit_sec: v === 'stop' ? 18 : e.limit_sec, is_bet: v === 'poll' ? false : e.is_bet })}>{l}</button>))}
+          <button type="button" key={v} className={e.type === v ? 'on' : ''} onClick={() => edit(i, { type: v, answer: NO_ANSWER.includes(v) ? null : v === 'stop' ? 10000 : v === 'num' ? (e.type === 'num' ? e.answer : null) : (['num', 'stop'].includes(e.type) ? 0 : e.answer ?? 0), limit_sec: v === 'stop' ? 18 : v === 'caption' ? 60 : e.type === 'caption' ? 15 : e.limit_sec, is_bet: ['poll', 'caption'].includes(v) ? false : e.is_bet })}>{l}</button>))}
         </div>
         {e.type === 'survey' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>다수결: 정답은 공개할 때 가장 많이 고른 보기로 정해져요</p>}
         {e.type === 'minority' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>소수결: 정답은 공개할 때 가장 적게 고른 보기로 정해져요</p>}
@@ -140,7 +142,8 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
         {e.type === 'mc' && !e.media && !audios.includes(i) && <label className="qe-hints">연상 퀴즈 힌트 (선택 · 한 줄에 하나, 시간에 따라 하나씩 공개)
           <textarea rows={3} value={(e.hints ?? []).join('\n')} placeholder="비워 두면 힌트 없음" onChange={(ev) => edit(i, { hints: ev.target.value.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 6), limit_sec: ev.target.value.trim() ? Math.max(e.limit_sec, 20) : e.limit_sec })} /></label>}
         {e.type === 'unique' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>눈치 숫자: 1~100 중 하나를 내고, 아무도 안 겹친 숫자 중 가장 작은 숫자를 낸 사람이 승리(정답은 공개할 때 정해져요)</p>}
-        {e.type === 'stop' || e.type === 'unique' ? null : e.type === 'num'
+        {e.type === 'caption' && <p className="lead" style={{ fontSize: 13, margin: 0 }}>제목학원: 아래에서 사진을 꼭 붙여 주세요. 제한 시간 동안 각자 폰으로 제목(30자)을 쓰고, 진행자가 투표를 열면 30초 동안 가장 웃긴 제목에 투표해요. 1등 1,000점 · 2등 500점 · 3등 300점</p>}
+        {e.type === 'stop' || e.type === 'unique' || e.type === 'caption' ? null : e.type === 'num'
           ? <div className="qe-num"><label>정답 숫자<input inputMode="numeric" value={e.answer ?? ''} onChange={(ev) => { const t = ev.target.value.replace(/[^0-9-]/g, ''); edit(i, { answer: t === '' || t === '-' ? null : Number(t) }) }} /></label>
               <label>단위(선택)<input placeholder="예: 층, 원, 년" value={e.opts[0]} onChange={(ev) => edit(i, { opts: [ev.target.value, '', '', ''] })} /></label>
               <p className="lead" style={{ fontSize: 13, margin: 0 }}>가장 가까운 숫자를 쓴 사람이 정답, 가까울수록 점수가 높아요(빠르기 무관)</p></div>
@@ -160,10 +163,10 @@ export default function QuestionEditor({ admin, phase, setMsg, images, onImage, 
         <input placeholder="진행자 멘트 (문제 열 때 읽을 말, 선택)" value={e.host} onChange={(ev) => edit(i, { host: ev.target.value })} />
         <div className="qe-foot">
           <label>제한 시간 <select value={e.limit_sec} onChange={(ev) => edit(i, { limit_sec: +ev.target.value })}>
-            {LIMITS.map((s) => <option key={s} value={s}>{s}초</option>)}</select></label>
+            {(e.type === 'caption' ? [30, 45, 60, 90] : LIMITS).map((s) => <option key={s} value={s}>{s}초</option>)}</select></label>
           <label>사진 연출 <select value={e.reveal.split('@')[0]} onChange={(ev) => edit(i, { reveal: ev.target.value })}>
             <option value="">그대로</option><option value="zoom">확대 → 점점 작게</option><option value="blur">흐림 → 점점 선명</option><option value="pixel">모자이크 → 점점 선명</option><option value="silhouette">그림자 → 원본</option></select></label>
-          {e.type !== 'poll' && <label><input type="checkbox" checked={e.is_bet} onChange={(ev) => edit(i, { is_bet: ev.target.checked })} /> 베팅 문제</label>}
+          {!['poll', 'caption'].includes(e.type) && <label><input type="checkbox" checked={e.is_bet} onChange={(ev) => edit(i, { is_bet: ev.target.checked })} /> 베팅 문제</label>}
           {!e.is_bet && !e.practice && <label><input type="checkbox" checked={!!e.x2} onChange={(ev) => edit(i, { x2: ev.target.checked })} /> ⚡ 점수 2배 문제</label>}
           {!dirty && <label className="qe-img"><ImagePlus size={16} /> {images.includes(i) ? '사진 바꾸기' : '사진 붙이기'}
             <input type="file" accept="image/*" hidden onChange={(ev) => { onImage(i, ev.target.files?.[0]); ev.target.value = '' }} /></label>}

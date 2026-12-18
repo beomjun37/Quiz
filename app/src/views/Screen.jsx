@@ -6,6 +6,7 @@ import { RankSwap } from '../lib/rankswap'
 import { rk } from '../lib/supabase'
 import { BetTag, BonusTags } from '../lib/bettag'
 import ScreenSong from './ScreenSong'
+import { CaptionScreen } from './Caption'
 import { DEMO } from '../lib/demo'
 import PrizeStage, { AwardStage } from './Prize'
 import { startScreenFit } from '../lib/fit'
@@ -88,16 +89,18 @@ export function ScreenSfx({ view }) {
   }, [Math.ceil(left), view.phase]) // eslint-disable-line
   useEffect(() => {
     const p = prev.current
-    prev.current = { phase: view.phase, qi: view.qi, players: view.players }
+    const cv = !!view.question?.cap_vote
+    prev.current = { phase: view.phase, qi: view.qi, players: view.players, cv }
     if (!p) return                               // 화면을 처음 열었을 때는 조용히
+    if (view.phase === 'q' && p.phase === 'q' && p.qi === view.qi && cv && !p.cv) fx.open()   // 제목학원 투표 열림
     if (p.phase !== view.phase || p.qi !== view.qi) {
       if (view.phase === 'q') fx.open()
-      else if (view.phase === 'answer') fx.tada()
+      else if (view.phase === 'answer') { if (view.question?.type !== 'caption') fx.tada() }   // 제목학원은 두구두구 연출이 따로 낸다
       else if (view.phase === 'bet') fx.heartbeat()
       else if (view.phase === 'end') fx.bigFanfare()
       else if (view.phase === 'lobby' && p.phase !== 'lobby') fx.ding()
     } else if (view.phase === 'lobby' && view.players > p.players) fx.join()
-  }, [view.phase, view.qi, view.players])
+  }, [view.phase, view.qi, view.players, view.question?.cap_vote])
   return null
 }
 
@@ -214,6 +217,8 @@ function QBoard({ view }) {
     <p>맞히면 이번 문제 점수가 두 배! 난이도도 한 단계 올라가요</p>
     <p className="corner-n">역전 찬스! 집중하세요</p>
   </div>
+  if (q.type === 'caption' && (!revealed || scene === 'cap')) return <CaptionScreen view={view} left={left}
+    head={<Head left={<>{q.x2 && <Zap size={30} />}{q.practice ? '연습 문제 · 점수 없음' : q.round || '제목학원'}</>} right={q.practice ? `연습 ${view.pno ?? q.idx + 1}/${view.practice_n}` : `Q${view.qno ?? q.idx + 1 - (view.practice_n ?? 0)} / ${view.qn ?? view.total_q - (view.practice_n ?? 0)}`} />} />
   const award = isAward(q), hush = q.secret && revealed
   if (isTeamAward(q) && revealed) { const teams = teamRank(view.roster ?? view.ranking); if (teams) return <TeamPodium view={view} teams={teams} /> }
   return <div className="screen">

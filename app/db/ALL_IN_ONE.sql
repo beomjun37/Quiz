@@ -113,7 +113,7 @@ alter table hq_bank add column if not exists topic text not null default '';  --
 -- 다수결(survey)·소수결(minority): 정답이 참가자 응답으로 정해져서 은행에는 정답이 없다
 alter table hq_bank alter column answer drop not null;
 alter table hq_bank drop constraint if exists hq_bank_type_check;
-alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique'));
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique','caption'));
 
 -- 마무리 화면 맨 아래 작은 글씨(사진 출처 등)
 alter table hq_state add column if not exists end_credits text not null default '';
@@ -142,7 +142,7 @@ alter table hq_reactions enable row level security;
 -- 투표형(정답 없음) 문항 허용
 alter table hq_questions alter column answer drop not null;
 alter table hq_questions drop constraint if exists hq_questions_type_check;
-alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique'));
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique','caption'));
 
 -- 문항 이미지(어린 시절 사진 등). 폰에서 줄인 JPEG data URL. 현재 문제일 때만 RPC 로 꺼낼 수 있다.
 create table if not exists hq_images (idx int primary key, data text not null);
@@ -164,9 +164,9 @@ alter table hq_questions add column if not exists practice boolean not null defa
 
 -- 숫자 맞히기(num): 정답은 숫자, opts[0] 은 단위(예: "층"). 가장 가까운 사람이 정답, 가까울수록 점수
 alter table hq_questions drop constraint if exists hq_questions_type_check;
-alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique'));
+alter table hq_questions add constraint hq_questions_type_check check (type in ('ox','mc','poll','survey','minority','num','stop','unique','caption'));
 alter table hq_bank drop constraint if exists hq_bank_type_check;
-alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique'));
+alter table hq_bank add constraint hq_bank_type_check check (type in ('ox','mc','survey','minority','num','stop','unique','caption'));
 
 -- 진행자가 은행에서 지운 문제: 문제 은행 파일(04_bank.sql)을 다시 적용해도 되살아나지 않게 기억해 둔다
 create table if not exists hq_bank_deleted (q text not null, media text not null default '', primary key (q, media));
@@ -252,6 +252,21 @@ alter table hq_questions add column if not exists adlib jsonb not null default '
 -- 시간 장표: 진행자가 버튼으로 넘기는 오늘의 시간표 화면(빔·폰). slides=[{s,e,t,d,emoji}], slide=지금 띄운 번호(null=끔)
 alter table hq_state add column if not exists slides jsonb not null default '[]';
 alter table hq_state add column if not exists slide int;
+
+-- 제목학원(caption): 사진을 보고 각자 폰으로 제목(30자 이내)을 써서 내고, 진행자가 '투표 열기'를 누르면
+-- 이름 없이 섞인 제목 중 가장 웃긴 하나(자기 것 제외)에 투표한다. 공개 때 득표순 TOP 3 와 지은 사람.
+-- 단계는 그대로 q → answer. q 안을 쓰기(cap_vote_at 없음) → 투표(cap_vote_at = 투표 시작 시각) 두 구간으로 나눈다.
+alter table hq_state add column if not exists cap_vote_at timestamptz;
+create table if not exists hq_captions (
+  id serial primary key,
+  qi int not null,
+  player_id uuid not null references hq_players(id) on delete cascade,
+  text text not null check (char_length(text) between 1 and 30),
+  hidden boolean not null default false,          -- 진행자가 숨긴 제목(투표·결과에서 빠짐)
+  at timestamptz not null default now(),          -- 봇 제목은 미래 시각으로 넣어 두고 at<=now() 만 보인다
+  unique (qi, player_id)
+);
+alter table hq_captions enable row level security;
 -- 한잔 퀴즈 — RPC. 전부 create or replace 라 여러 번 실행해도 안전하다.
 -- 채점·마감·추첨은 전부 서버에서 한다. 클라이언트는 보여주기만 한다.
 -- 주의: Supabase API 경로는 WHERE 없는 UPDATE/DELETE 를 막는다(pg-safeupdate). 전체 대상이면 `where true`.
@@ -265,7 +280,7 @@ $$;
 
 create or replace function hq_nopts(q hq_questions)
 returns int language sql immutable set search_path = public as $$
-  select case when q.type = 'ox' then 2 when q.type in ('num', 'stop', 'unique') then 0 else jsonb_array_length(q.opts) end
+  select case when q.type = 'ox' then 2 when q.type in ('num', 'stop', 'unique', 'caption') then 0 else jsonb_array_length(q.opts) end
 $$;
 
 -- 참가 ----------------------------------------------------------------
@@ -333,6 +348,15 @@ begin
   select * into q from hq_questions where idx = s.qi;
   select * into p from hq_players where id = p_player;
   if p.id is null then raise exception 'NO_PLAYER'; end if;
+  -- 제목학원: 투표 구간에만, 숨기지 않은 남의 제목 하나에 투표(choice = 제목 id). 투표 시간은 30초
+  if q.type = 'caption' then
+    if s.cap_vote_at is null then raise exception 'NOT_VOTE'; end if;
+    if now() > s.cap_vote_at + interval '32 seconds' then raise exception 'TOO_LATE'; end if;
+    if not exists (select 1 from hq_captions c where c.id = p_choice and c.qi = s.qi and not c.hidden and c.at <= now()) then raise exception 'BAD_CHOICE'; end if;
+    if exists (select 1 from hq_captions c where c.id = p_choice and c.player_id = p_player) then raise exception 'OWN_CAPTION'; end if;
+    insert into hq_answers (player_id, qi, choice) values (p_player, s.qi, p_choice) on conflict do nothing;
+    return jsonb_build_object('ok', true);
+  end if;
   if q.type = 'unique' then
     if p_choice < 1 or p_choice > 100 then raise exception 'BAD_CHOICE'; end if;
   elsif q.type in ('num', 'stop') then
@@ -343,6 +367,25 @@ begin
   -- 초성 퀴즈는 보기를 5초 늦게 보여 준다(보기가 바로 보이면 너무 쉽다)
   if q.q like '초성%' and now() < s.q_started_at + interval '4.5 seconds' then raise exception 'TOO_EARLY'; end if;
   insert into hq_answers (player_id, qi, choice) values (p_player, s.qi, p_choice) on conflict do nothing;  -- 한 번 내면 못 바꾼다
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- 제목학원: 사진 제목 내기(30자 이내). 투표를 열기 전까진 고쳐 쓸 수 있다
+create or replace function hq_caption(p_player uuid, p_text text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s hq_state; q hq_questions;
+begin
+  perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
+  select * into s from hq_state where id = 1;
+  select * into q from hq_questions where idx = s.qi;
+  if s.phase <> 'q' or q.type is distinct from 'caption' then raise exception 'NOT_OPEN'; end if;
+  if s.cap_vote_at is not null then raise exception 'VOTE_OPEN'; end if;
+  if not exists (select 1 from hq_players where id = p_player) then raise exception 'NO_PLAYER'; end if;
+  if now() > s.q_started_at + make_interval(secs => q.limit_sec + 2) then raise exception 'TOO_LATE'; end if;
+  p_text := regexp_replace(btrim(coalesce(p_text, '')), '\s+', ' ', 'g');
+  if char_length(p_text) < 1 or char_length(p_text) > 30 then raise exception 'BAD_TEXT'; end if;
+  insert into hq_captions (qi, player_id, text) values (s.qi, p_player, p_text)
+  on conflict (qi, player_id) do update set text = excluded.text, at = now(), hidden = false;   -- 진행자가 숨긴 제목도 새로 쓰면 다시 보인다(또 이상하면 또 숨기면 된다)
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -362,7 +405,7 @@ begin
     if p.card = p_kind and p.card_qi = s.qi then return jsonb_build_object('ok', true); end if;  -- 재전송
     raise exception 'CARD_USED';
   end if;
-  if s.phase <> 'q' or q.type = 'poll' or q.is_bet or q.practice then raise exception 'CARD_NOT_NOW'; end if;
+  if s.phase <> 'q' or q.type in ('poll', 'caption') or q.is_bet or q.practice then raise exception 'CARD_NOT_NOW'; end if;
   if p_kind = 'fifty' and q.type in ('num', 'stop', 'unique') then raise exception 'CARD_NOT_NOW'; end if;
   if exists (select 1 from hq_answers where player_id = p_player and qi = s.qi) then raise exception 'CARD_NOT_NOW'; end if;
   if p_kind = 'fifty' then
@@ -471,13 +514,16 @@ end $$;
 create or replace function hq_view(p_player uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s hq_state; q hq_questions; nq hq_questions; revealed boolean; me jsonb;
-  v_ref int; v_secret boolean := false; v_win int; v_alt jsonb;
+  v_ref int; v_secret boolean := false; v_win int; v_alt jsonb; v_cap boolean; v_vote boolean;
 begin
   perform hq_enter();   -- 방 코드(요청 헤더 x-hq-room)가 있으면 그 방의 테이블을 쓴다
   select * into s from hq_state where id = 1;
   select * into q from hq_questions where idx = s.qi;
   select * into nq from hq_questions where idx = s.qi + 1;
   revealed := s.phase = 'answer';
+  -- 제목학원: 쓰기 구간 → 투표 구간(cap_vote_at). 투표 중엔 타이머를 투표 시작 시각·30초로 내려보낸다
+  v_cap := coalesce(q.type = 'caption', false);
+  v_vote := v_cap and s.phase = 'q' and s.cap_vote_at is not null;
   -- 비밀 투표 → 시상: 같은 질문의 투표가 뒤에 또 있으면 앞의 것은 결과를 숨기고(비밀 투표),
   -- 뒤의 것(시상)은 앞에서 받은 표를 보여 준다. 시상 때 1등 보기를 정답 자리에 넣어 강조(채점 투표 제외)
   if q.type = 'poll' then
@@ -501,8 +547,10 @@ begin
       'answer', (select choice from hq_answers a where a.player_id = p.id and a.qi = s.qi and a.at <= now()),
       'bet', (select pct from hq_bets b where b.player_id = p.id),
       'won', p.won, 'max_streak', p.max_streak,
+      'caption', case when v_cap then (select c.text from hq_captions c where c.player_id = p.id and c.qi = s.qi and c.at <= now()) end,
+      'cap_hidden', case when v_cap then (select c.hidden from hq_captions c where c.player_id = p.id and c.qi = s.qi and c.at <= now()) end,
       'correct', (select count(*) from hq_answers a join hq_questions qq on qq.idx = a.qi
-                  where a.player_id = p.id and qq.type <> 'poll' and not qq.practice and (a.choice = qq.answer or qq.alt @> to_jsonb(a.choice)) and a.qi < s.qi + (case when s.phase in ('answer','final','draw','end') then 1 else 0 end)),
+                  where a.player_id = p.id and qq.type not in ('poll', 'caption') and not qq.practice and (a.choice = qq.answer or qq.alt @> to_jsonb(a.choice)) and a.qi < s.qi + (case when s.phase in ('answer','final','draw','end') then 1 else 0 end)),
       'rank', (select count(*) + 1 from hq_players o where o.score > p.score),
       'above', (select min(o.score) from hq_players o where o.score > p.score) - p.score)
     into me from hq_players p where p.id = p_player;
@@ -510,7 +558,7 @@ begin
 
   return jsonb_build_object(
     'server_now', now(),
-    'phase', s.phase, 'qi', s.qi, 'q_started_at', s.q_started_at, 'song_wait', s.phase = 'q' and s.song_wait,
+    'phase', s.phase, 'qi', s.qi, 'q_started_at', case when v_vote then s.cap_vote_at else s.q_started_at end, 'song_wait', s.phase = 'q' and s.song_wait,
     'total_q', (select count(*) from hq_questions),
     'next_is_bet', coalesce(nq.is_bet, false),
     -- 다음 문제가 점수 2배 문제면 정답 공개 뒤 예고 화면
@@ -542,13 +590,14 @@ begin
         select name, score, is_bot, id, created_at, rank() over (order by score desc)::int as rank from hq_players) x) end,
     'me', me,
     'question', case when q.idx is null then null else jsonb_build_object(
-        'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'hints', q.hints, 'opts', q.opts, 'limit_sec', q.limit_sec, 'is_bet', q.is_bet, 'x2', coalesce(q.x2, false) and not q.practice,
+        'idx', q.idx, 'round', q.round, 'type', q.type, 'q', q.q, 'practice', q.practice, 'hints', q.hints, 'opts', q.opts, 'limit_sec', case when v_vote then 30 else q.limit_sec end, 'cap_vote', v_vote, 'is_bet', q.is_bet, 'x2', coalesce(q.x2, false) and not q.practice,
         'has_image', exists (select 1 from hq_images where idx = q.idx), 'reveal', q.reveal, 'music', q.media <> '' or exists (select 1 from hq_audio where idx = q.idx),
         'answer', case when revealed then case when v_ref is not null then v_win else q.answer end end,
         'alt', case when revealed then case when v_ref is not null then coalesce(v_alt, '[]') else q.alt end end,
         'ref', v_ref is not null, 'secret', v_secret,
         'note', case when revealed and not v_secret then q.note end) end,
-    'submitted', (select count(*) from hq_answers a where a.qi = s.qi and a.at <= now()),
+    'submitted', case when v_cap and s.phase = 'q' and not v_vote then (select count(*) from hq_captions c where c.qi = s.qi and c.at <= now() and not c.hidden)
+                      else (select count(*) from hq_answers a where a.qi = s.qi and a.at <= now()) end,
     -- 숫자 맞히기: 공개 때 가장 가까운 3명과 평균
     'near', case when revealed and q.type = 'unique' then (select jsonb_build_object(
         'top', (select coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'v', a.choice) order by a.choice), '[]') from (
@@ -615,7 +664,16 @@ begin
     -- 퀴즈 번호: 연습·투표를 뺀 몇 번째 문제인지 / 전체 몇 문제인지(투표가 앞에 끼어도 Q1부터), 연습 번호
     'qno', (select count(*) from hq_questions where not practice and type <> 'poll' and idx <= s.qi),
     'qn', (select count(*) from hq_questions where not practice and type <> 'poll'),
-    'pno', (select count(*) from hq_questions where practice and idx <= s.qi)
+    'pno', (select count(*) from hq_questions where practice and idx <= s.qi),
+    -- 제목학원: 투표·공개 때 제목 목록(모두 같은 순서로 섞음). 이름은 공개 때 TOP 3 만
+    'captions', case when v_cap and (v_vote or revealed) then (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', x.id, 't', x.text,
+          'mine', nullif(x.player_id = p_player, false), 'n', case when revealed then x.n end,
+          'rank', case when revealed and x.n > 0 and x.rk <= 3 then x.rk end,
+          'name', case when revealed and x.n > 0 and x.rk <= 3 then x.name end)) order by md5(x.id::text || s.qi)), '[]')
+        from (select c.id, c.text, c.player_id, pl.name, v.n, dense_rank() over (order by v.n desc)::int rk
+                from hq_captions c join hq_players pl on pl.id = c.player_id
+                cross join lateral (select count(*)::int n from hq_answers a where a.qi = s.qi and a.choice = c.id and a.at <= now()) v
+               where c.qi = s.qi and not c.hidden and c.at <= now()) x) end
   );
 end $$;
 
@@ -659,7 +717,12 @@ begin
     elsif s.phase = 'bet' then
       perform hq_open_q();
     elsif s.phase = 'q' then
-      perform hq_reveal();
+      -- 제목학원: 첫 번째 누름은 '투표 열기', 두 번째가 결과 공개
+      if s.cap_vote_at is null and exists (select 1 from hq_questions where idx = s.qi and type = 'caption') then
+        perform hq_cap_vote();
+      else
+        perform hq_reveal();
+      end if;
     elsif s.phase = 'final' then
       -- 퀴즈 시상: 버튼 한 번에 한 등수씩(N등 → 1등), 그다음 전체 목록
       if s.use_awards and jsonb_array_length(s.awards) > 0 and s.award_step <= jsonb_array_length(s.awards) then
@@ -707,9 +770,16 @@ begin
     if p_arg ? 'from_phase' and (p_arg->>'from_phase' <> s.phase or (p_arg->>'from_qi')::int <> s.qi) then
       return jsonb_build_object('ok', true, 'skipped', true);
     end if;
-    if s.phase = 'q' then
+    if s.phase = 'q' and s.cap_vote_at is not null then
+      -- 제목학원 투표 열기 취소: 표를 지우고 다시 쓰기 구간으로(20초 더 쓸 수 있게)
+      delete from hq_answers where qi = s.qi;
+      update hq_state set cap_vote_at = null, updated_at = now(),
+        q_started_at = now() - make_interval(secs => greatest(coalesce((select limit_sec from hq_questions where idx = s.qi), 60) - 20, 0))
+      where id = 1;
+    elsif s.phase = 'q' then
       -- 문제 열기 취소: 이 문제 답안을 지우고 직전 단계로(시간은 다시 열 때 새로 시작)
       delete from hq_answers where qi = s.qi;
+      delete from hq_captions where qi = s.qi;
       update hq_players set card = null, card_qi = null, card_hide = null where card_qi = s.qi;
       update hq_state set qi = qi - 1, q_started_at = null, updated_at = now(),
         phase = case when exists (select 1 from hq_questions where idx = s.qi and is_bet) then 'bet'
@@ -729,6 +799,10 @@ begin
       update hq_state set phase = 'q', song_wait = false, updated_at = now(),
         q_started_at = now() - greatest(interval '0', least(coalesce(s.phase_at, now()) - coalesce(s.q_started_at, now()), make_interval(secs => greatest(i - 10, 0))))
       where id = 1;
+      -- 제목학원: 투표 구간으로 돌아가 남은 투표 시간부터(최소 10초)
+      if s.cap_vote_at is not null then
+        update hq_state set cap_vote_at = now() - greatest(interval '0', least(coalesce(s.phase_at, now()) - s.cap_vote_at, interval '20 seconds')) where id = 1;
+      end if;
     elsif s.phase = 'bet' then
       update hq_state set phase = case when s.qi < 0 then 'lobby' else 'answer' end, updated_at = now() where id = 1;
     elsif s.phase = 'final' then
@@ -768,6 +842,7 @@ begin
     end if;
     if s.phase <> 'q' then raise exception 'NOT_OPEN'; end if;
     delete from hq_answers where qi = s.qi;
+    delete from hq_captions where qi = s.qi;
     update hq_players set card = null, card_qi = null, card_hide = null where card_qi = s.qi;
     select * into nq from hq_questions where idx = s.qi + 1;
     if nq.idx is null then
@@ -804,6 +879,7 @@ begin
         active = prev_active, last_gain = 0, last_bonus = '{}' where true;
     end if;
     delete from hq_answers where qi = s.qi;
+    delete from hq_captions where qi = s.qi;
     delete from hq_reactions where qi = s.qi;
     update hq_players set card = null, card_qi = null, card_hide = null where card_qi = s.qi;
     -- 원래 문제의 영역: 은행에서 온 문제면 그 카테고리, 아니면 회차 이름으로 짐작
@@ -812,11 +888,11 @@ begin
     if c_cat is null then
       c_cat := case when nq.is_bet then '베팅' else (select v.cat from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
         ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임'), ('사진', '사진 퀴즈')) v(cat, r) where v.r = nq.round) end;
+        ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('과학', '과학 상식'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임'), ('사진', '사진 퀴즈')) v(cat, r) where v.r = nq.round) end;
     end if;
     -- 같은 영역 → (없으면) 아무 영역. 이미 세트에 있는 문제·주제, 교체된 문제는 뺀다. 사진 문제는 사진까지 함께 가져온다.
     select b.id, b.cat into n, c_round from hq_bank b
-      where not b.flagged and b.type not in ('num', 'stop', 'unique') and (b.cat = '베팅') = nq.is_bet
+      where not b.flagged and b.type not in ('num', 'stop', 'unique', 'caption') and (b.cat = '베팅') = nq.is_bet
         and (s.pack = 'mixed' or b.pack in (s.pack, 'all'))
         and not exists (select 1 from hq_questions x where x.q = b.q and x.media = b.media)
       order by (b.cat = coalesce(c_cat, '')) desc, b.used, random() limit 1;
@@ -827,7 +903,7 @@ begin
         alt = '[]', reveal = b.reveal, pinned = false, limit_sec = case when b.type = 'stop' then b.answer / 1000 + 8 when b.type = 'unique' then 20 when jsonb_array_length(b.hints) > 0 then 22 when b.media <> '' or b.reveal <> '' then 25 else 15 end,
         round = case when b.cat = coalesce(c_cat, '') then q.round else coalesce((select v.r from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
           ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'),
-          ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('사진', '사진 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
+          ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('과학', '과학 상식'), ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('사진', '사진 퀴즈'), ('베팅', '올인 베팅')) v(cat, r) where v.cat = b.cat), q.round) end
       from hq_bank b where b.id = n and q.idx = s.qi;
     insert into hq_images (idx, data) select s.qi, data from hq_bank_img where bank_id = n;
     update hq_bank set used = used + 1 where id = n;
@@ -1002,6 +1078,7 @@ begin
   elsif p_action = 'goto' then                      -- 연습용: 원하는 문제로 바로 이동(그 문제부터 답안·카드를 지우고 새로 연다)
     n := least(greatest((p_arg->>'qi')::int, 0), (select count(*) from hq_questions) - 1);
     delete from hq_answers where qi >= n;
+    delete from hq_captions where qi >= n;
     update hq_players set card = null, card_qi = null, card_hide = null where card_qi >= n;
     update hq_state set qi = n - 1, winner_ids = '{}', drawn_at = null, updated_at = now() where id = 1;
     update hq_draw set winner_ids = '{}' where id = 1;
@@ -1112,6 +1189,15 @@ begin
     if s.phase <> 'lobby' then raise exception 'ONLY_IN_LOBBY'; end if;
     update hq_state set sound_test_idx = (p_arg->>'idx')::int, sound_test_at = now() where id = 1;
 
+  elsif p_action = 'cap_list' then                 -- 제목학원: 지금 문제에 들어온 제목 전부(숨긴 것 포함, 이름 없이)
+    return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 't', text, 'hidden', hidden) order by id), '[]') from hq_captions where qi = s.qi and at <= now());
+
+  elsif p_action = 'cap_hide' then                 -- {"id":3,"hide":true} 부적절한 제목 숨기기/되살리기. 숨긴 제목에 간 표는 지워서 다시 투표하게
+    if s.phase <> 'q' then raise exception 'NOT_OPEN'; end if;
+    update hq_captions set hidden = coalesce((p_arg->>'hide')::boolean, true) where id = (p_arg->>'id')::int and qi = s.qi;
+    if coalesce((p_arg->>'hide')::boolean, true) then delete from hq_answers where qi = s.qi and choice = (p_arg->>'id')::int; end if;
+    update hq_state set updated_at = now() where id = 1;
+
   elsif p_action = 'song_phone' then               -- {"on":true} 올린 음원을 각자 폰에서 재생
     update hq_state set song_phone = coalesce((p_arg->>'on')::boolean, true), updated_at = now() where id = 1;
 
@@ -1122,7 +1208,7 @@ begin
     return (select coalesce(jsonb_agg(idx order by idx), '[]') from hq_images);
 
   elsif p_action = 'restart' then                   -- 한 판 더: 참가자는 그대로, 점수·답안·베팅·카드·추첨만 비운다. 가상 참가자는 뺀다.
-    delete from hq_answers where true; delete from hq_bets where true; delete from hq_reactions where true; delete from hq_players where is_bot;
+    delete from hq_answers where true; delete from hq_captions where true; delete from hq_bets where true; delete from hq_reactions where true; delete from hq_players where is_bot;
     update hq_players set score = 0, active = false, won = false, prev_score = 0, prev_rank = null, last_gain = 0,
       streak = 0, max_streak = 0, last_bonus = '{}', card = null, card_qi = null, card_hide = null where true;
     update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, roulette = null, roulette_done = '{}', updated_at = now() where id = 1;
@@ -1132,7 +1218,7 @@ begin
     delete from hq_reactions where true;
 
   elsif p_action = 'reset' then                     -- 새 게임 / 행사 후 개인정보 삭제
-    delete from hq_answers where true; delete from hq_bets where true; delete from hq_reactions where true; delete from hq_players where true;
+    delete from hq_answers where true; delete from hq_captions where true; delete from hq_bets where true; delete from hq_reactions where true; delete from hq_players where true;
     update hq_state set phase = 'lobby', qi = -1, q_started_at = null, winner_ids = '{}', drawn_at = null, roulette = null, roulette_done = '{}', updated_at = now() where id = 1;
     update hq_draw set winner_ids = '{}' where id = 1;
     update hq_questions set answer = null, alt = '[]' where type in ('survey', 'minority', 'unique');  -- 지난 판에 정해진 다수결·소수결 정답 지우기
@@ -1167,7 +1253,7 @@ begin
     update hq_audio set idx = idx + 1000 where idx >= n;
     insert into hq_questions (idx, round, type, q, opts, answer, note, is_bet, limit_sec, host, reveal, pinned, media, hints)
       select n, (case cat when '추억' then '추억 소환' when '가요' then '추억의 가요' when '노래' then '노래 퀴즈' when '요즘 말' then '요즘 말 테스트'
-                 when '예능' then '예능·드라마 소환' when '회사' then '회사 생활' when '상식' then '상식 퀴즈' when '다수결' then '100명에게 물었습니다'
+                 when '예능' then '예능·드라마 소환' when '회사' then '회사 생활' when '상식' then '상식 퀴즈' when '과학' then '과학 상식' when '다수결' then '100명에게 물었습니다'
                  when '소수결' then '소수가 이긴다' when '이모지' then '이모지 퀴즈' when '학창시절' then '학창 시절 소환' when '게임' then '게임·인터넷 추억' when '트렌드' then '요즘 트렌드' when '인물' then '요즘 인물 퀴즈' when '숫자' then '숫자 맞히기' when '우리 부서' then '우리 부서 퀴즈' when '두뇌' then '두뇌 게임' when '사진' then '사진 퀴즈' else '올인 베팅' end),
              type, q, opts, answer, note, false, case when type = 'stop' then answer / 1000 + 8 when type = 'unique' then 20 when jsonb_array_length(hints) > 0 then 22 when media <> '' or reveal <> '' then 25 else 15 end, host, reveal, false, media, hints
       from hq_bank where id = (p_arg->>'id')::int;
@@ -1189,12 +1275,12 @@ begin
     -- 순서도 흐름을 고려: 몸풀기(추억) → 다수결 → 요즘 말 → 가요 → 회사 → 소수결 → 예능 → 상식
     for c_cat, c_round in select * from (values ('추억', '추억 소환'), ('다수결', '100명에게 물었습니다'), ('요즘 말', '요즘 말 테스트'),
                                                 ('가요', '추억의 가요'), ('회사', '회사 생활'), ('소수결', '소수가 이긴다'),
-                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('사진', '사진 퀴즈')) v(cat, r) loop
+                                                ('학창시절', '학창 시절 소환'), ('게임', '게임·인터넷 추억'), ('트렌드', '요즘 트렌드'), ('인물', '요즘 인물 퀴즈'), ('숫자', '숫자 맞히기'), ('우리 부서', '우리 부서 퀴즈'), ('두뇌', '두뇌 게임'), ('예능', '예능·드라마 소환'), ('이모지', '이모지 퀴즈'), ('노래', '노래 퀴즈'), ('상식', '상식 퀴즈'), ('과학', '과학 상식'), ('사진', '사진 퀴즈')) v(cat, r) loop
       insert into _pick (round, type, q, opts, answer, note, host, is_bet, limit_sec, reveal, pinned, bank_id, topic, media, hints)
       select c_round, u.type, u.q, u.opts, u.answer, u.note, u.host, false, case when u.type = 'stop' then u.answer / 1000 + 8 when u.type = 'unique' then 20 when jsonb_array_length(u.hints) > 0 then 22 when u.media <> '' or u.reveal <> '' or exists (select 1 from hq_bank_audio a where a.bank_id = u.id) then 25 else 15 end, u.reveal, false, u.id, nullif(u.topic, ''), u.media, u.hints
       from (select distinct on (case when b0.topic = '' then b0.id::text else b0.topic end) b0.*
             from hq_bank b0
-            where b0.cat = c_cat and not b0.flagged and b0.type not in ('num', 'stop', 'unique') and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
+            where b0.cat = c_cat and not b0.flagged and b0.type not in ('num', 'stop', 'unique', 'caption') and (coalesce(p_arg->>'pack', '') in ('', 'mixed') or b0.pack in (p_arg->>'pack', 'all')) and b0.diff >= coalesce((p_arg->>'min_diff')::int, 1)
               and (b0.topic = '' or b0.topic not in (select topic from _pick where topic is not null))
             order by case when b0.topic = '' then b0.id::text else b0.topic end, exists (select 1 from hq_bank_audio a where a.bank_id = b0.id) desc, b0.used, random()) u
       -- 음원을 올려 둔 노래 문제를 먼저 고른다(유튜브 링크만 있는 문제보다)
@@ -1314,7 +1400,7 @@ create or replace function hq_open_q()
 returns void language plpgsql as $$   -- search_path 를 고정하지 않는다: 부른 함수의 방을 따른다
 declare q public.hq_questions; n int;   -- 변수 타입은 public 기준(방 테이블과 열이 같다)
 begin
-  update hq_state set qi = qi + 1, phase = 'q', q_started_at = now(), updated_at = now() where id = 1;
+  update hq_state set qi = qi + 1, phase = 'q', q_started_at = now(), cap_vote_at = null, updated_at = now() where id = 1;
   select hq_questions.* into q from hq_questions, hq_state where idx = hq_state.qi;
   -- 노래 문제는 진행자가 '노래 재생'을 누를 때까지 대기(그때 타이머 시작)
   update hq_state set song_wait = coalesce(q.media, '') <> '' where id = 1;
@@ -1326,10 +1412,35 @@ begin
               when q.type in ('num', 'stop') then q.answer + round((random() - 0.5) * greatest(abs(q.answer), 10) * 0.6)::int
               when q.answer is not null and random() < 0.65 then q.answer else floor(random() * n)::int end,
          now() + make_interval(secs => case when q.q like '초성%' then 5.5 else 1.5 end + random() * 10)
-  from hq_players where is_bot
+  from hq_players where is_bot and q.type <> 'caption'
   on conflict do nothing;
+  -- 제목학원 리허설: 봇은 쓰기 시간 안의 미래 시각으로 예시 제목을 미리 넣는다(조회는 at<=now() 만)
+  if q.type = 'caption' then
+    insert into hq_captions (qi, player_id, text, at)
+    select q.idx, id, (array['월요일 아침 9시의 나','부장님 몰래 퇴근 3초 전','단톡방에 "넵" 치는 중','회식 2차 가자는 말 들은 표정','오늘도 법카는 무사하다',
+             '연차 결재 기다리는 중','다이어트는 내일부터','금요일 오후 5시 59분','점심 메뉴 고민 3시간째','대리님 그거 제 거예요',
+             '퇴근길 지하철 빈자리 발견','이 구역의 주인공은 나야','엑셀 함수 하나 외운 날','보고서 최종_진짜최종_v3','칼퇴 성공한 사람의 미소'])[1 + floor(random() * 15)::int],
+           now() + make_interval(secs => 3 + random() * greatest(q.limit_sec - 8, 3))
+    from hq_players where is_bot
+    on conflict do nothing;
+  end if;
   -- 노래 대기 중엔 봇 답도 노래를 틀 때까지 미뤄 둔다(제출 수가 미리 오르지 않게)
   if (select song_wait from hq_state where id = 1) then update hq_answers set at = at + interval '1 day' where qi = q.idx; end if;
+end $$;
+
+-- 제목학원: 투표 열기. 봇은 남의 제목 하나에 1.5~20초 뒤 시각으로 미리 투표한다
+create or replace function hq_cap_vote()
+returns void language plpgsql as $$   -- search_path 를 고정하지 않는다: 부른 함수의 방을 따른다
+declare k int;
+begin
+  update hq_state set cap_vote_at = now(), updated_at = now() where id = 1 returning qi into k;
+  delete from hq_captions where qi = k and at > now();   -- 쓰기 시간 안에 못 낸 봇 제목
+  insert into hq_answers (player_id, qi, choice, at)
+  select p.id, k, (select c.id from hq_captions c where c.qi = k and not c.hidden and c.player_id <> p.id order by random() limit 1),
+         now() + make_interval(secs => 1.5 + random() * 18)
+    from hq_players p where p.is_bot
+     and exists (select 1 from hq_captions c where c.qi = k and not c.hidden and c.player_id <> p.id)
+  on conflict do nothing;
 end $$;
 
 -- 채점 -------------------------------------------------------------------
@@ -1375,6 +1486,28 @@ begin
       update hq_state set phase = 'answer', updated_at = now() where id = 1;
       return;
     end if;
+  end if;
+
+  -- 제목학원: 득표순 TOP 3 에 1000 / 500 / 300 (2배 문제면 두 배). 표가 같으면 같은 등수. 연속 정답(콤보)은 건드리지 않는다
+  if q.type = 'caption' then
+    delete from hq_captions where qi = s.qi and at > now();   -- 아직 못 낸 봇 제목
+    -- 투표 마감 뒤 표, 아직 미래인 봇 표, 숨긴 제목에 간 표는 무효
+    delete from hq_answers a where a.qi = s.qi and (s.cap_vote_at is null or a.at > least(now(), s.cap_vote_at + interval '32 seconds')
+      or not exists (select 1 from hq_captions c where c.id = a.choice and c.qi = s.qi and not c.hidden));
+    if not q.practice then
+      update hq_players p set score = p.score + r.pts, last_bonus = jsonb_build_object('caption', r.rk)
+      from (select player_id, rk, (case rk when 1 then 1000 when 2 then 500 else 300 end) * (case when coalesce(q.x2, false) then 2 else 1 end) pts
+              from (select c.player_id, dense_rank() over (order by v.n desc)::int rk, v.n
+                      from hq_captions c cross join lateral (select count(*) n from hq_answers a where a.qi = s.qi and a.choice = c.id) v
+                     where c.qi = s.qi and not c.hidden) z
+             where n > 0 and rk <= 3) r
+      where p.id = r.player_id;
+      update hq_players p set active = true where not p.active and (exists (select 1 from hq_captions c where c.qi = s.qi and c.player_id = p.id)
+        or exists (select 1 from hq_answers a where a.qi = s.qi and a.player_id = p.id));
+    end if;
+    update hq_players set last_gain = score - prev_score where true;
+    update hq_state set phase = 'answer', song_wait = false, updated_at = now() where id = 1;
+    return;
   end if;
 
   if q.practice then  -- 연습 문제: 정답만 보여 주고 점수·연속 기록은 그대로
@@ -1431,10 +1564,13 @@ end $$;
 -- 권한: 내부 함수는 직접 못 부르게, 공개 RPC 만 열어 둔다
 revoke all on function hq_open_q() from public;
 revoke all on function hq_reveal() from public;
+revoke all on function hq_cap_vote() from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on function hq_open_q() from anon, authenticated;
     revoke all on function hq_reveal() from anon, authenticated;
+    revoke all on function hq_cap_vote() from anon, authenticated;
+    grant execute on function hq_caption(uuid, text) to anon, authenticated;
     grant execute on function hq_join(text, uuid), hq_resume(text), hq_song(int), hq_gift(text), hq_leave(uuid), hq_rename(uuid,text), hq_gallery_img(int), hq_answer(uuid,int), hq_card(uuid,text), hq_bet(uuid,int),
       hq_image(int), hq_react(text), hq_view(uuid), hq_roster(uuid), hq_admin(text,text,jsonb) to anon, authenticated;
   end if;
@@ -1488,7 +1624,7 @@ alter table hq_saved_sets add column if not exists room text;   -- 저장한 방
 -- 방마다 복제하는 게임 테이블
 create or replace function hq_room_tables() returns text[] language sql immutable as $$
   select array['hq_state','hq_players','hq_questions','hq_answers','hq_bets','hq_config','hq_draw',
-               'hq_audio','hq_reactions','hq_images','hq_prizes','hq_gift_img','hq_script']
+               'hq_audio','hq_reactions','hq_images','hq_prizes','hq_gift_img','hq_script','hq_captions']
 $$;
 
 -- 지금 요청의 방 코드(기본 방이면 null)
@@ -1530,6 +1666,7 @@ begin
   end loop;
   execute format('alter table %I.hq_answers add foreign key (player_id) references %I.hq_players(id) on delete cascade', sch, sch);
   execute format('alter table %I.hq_bets add foreign key (player_id) references %I.hq_players(id) on delete cascade', sch, sch);
+  execute format('alter table %I.hq_captions add foreign key (player_id) references %I.hq_players(id) on delete cascade', sch, sch);
   execute format('create trigger hq_guard_questions before insert or update or delete on %I.hq_questions for each row execute function public.hq_guard_questions()', sch);
   execute format('create trigger hq_state_phase_at before update on %I.hq_state for each row execute function public.hq_state_phase_at()', sch);
   -- 상태만 공개 읽기(실시간 알림용). 나머지는 RPC 로만
@@ -1559,6 +1696,15 @@ grant execute on function hq_room_info(text) to anon, authenticated;
 create or replace function hq_room_sync() returns int language plpgsql set search_path = public as $$
 declare r record; n int := 0;
 begin
+  -- 새로 생긴 게임 테이블(예: hq_captions)은 이미 있는 방에도 만든다
+  for r in select rm.code, t from hq_rooms rm cross join unnest(hq_room_tables()) t
+            where to_regclass(format('%I.%I', 'r_' || lower(rm.code), t)) is null loop
+    execute format('create table %I.%I (like public.%I including all)', 'r_' || lower(r.code), r.t, r.t);
+    if r.t = 'hq_captions' then
+      execute format('alter table %I.hq_captions add foreign key (player_id) references %I.hq_players(id) on delete cascade', 'r_' || lower(r.code), 'r_' || lower(r.code));
+    end if;
+    n := n + 1;
+  end loop;
   for r in
     select rm.code, c.table_name, c.column_name, format_type(a.atttypid, a.atttypmod) typ, pg_get_expr(d.adbin, d.adrelid) def, a.attnotnull nn
       from hq_rooms rm
@@ -1573,6 +1719,20 @@ begin
       case when r.def is not null then ' default ' || r.def else '' end, case when r.nn then ' not null' else '' end);
     n := n + 1;
   end loop;
+  -- 검사 제약(예: 문제 유형 목록)이 바뀌었으면 방에도 같은 내용으로 다시 건다(방 테이블은 만들 때 복사해 둔 것이라 따로 맞춰야 한다)
+  for r in
+    select rm.code, cl.relname t, co.conname, pg_get_constraintdef(co.oid) def
+      from hq_rooms rm
+      cross join pg_constraint co join pg_class cl on cl.oid = co.conrelid join pg_namespace ns on ns.oid = cl.relnamespace
+     where ns.nspname = 'public' and cl.relname = any (hq_room_tables()) and co.contype = 'c'
+       and not exists (select 1 from pg_constraint c2 join pg_class cl2 on cl2.oid = c2.conrelid join pg_namespace n2 on n2.oid = cl2.relnamespace
+                        where n2.nspname = 'r_' || lower(rm.code) and cl2.relname = cl.relname and c2.conname = co.conname
+                          and pg_get_constraintdef(c2.oid) = pg_get_constraintdef(co.oid))
+  loop
+    execute format('alter table %I.%I drop constraint if exists %I', 'r_' || lower(r.code), r.t, r.conname);
+    execute format('alter table %I.%I add constraint %I %s', 'r_' || lower(r.code), r.t, r.conname, r.def);
+    n := n + 1;
+  end loop;
   return n;
 end $$;
 revoke all on function hq_room_sync() from public, anon, authenticated;
@@ -1580,6 +1740,7 @@ revoke all on function hq_room_sync() from public, anon, authenticated;
 -- 내부 함수는 클라이언트가 직접 못 부르게
 revoke all on function hq_open_q() from public, anon, authenticated;
 revoke all on function hq_reveal() from public, anon, authenticated;
+revoke all on function hq_cap_vote() from public, anon, authenticated;
 -- 예시 문항 15개. 진행자 화면 [문항 편집]에서 바꾼다. R4 사진 퀴즈 2문제는 사진과 보기를 진행자가 채워야 한다.
 delete from hq_questions where true;
 delete from hq_images where true;
@@ -1914,5 +2075,37 @@ insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hint
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('두뇌',3,'num','추리! 엘리베이터가 1층에서 3층까지 10초. 같은 속도로 1층에서 9층까지는 몇 초?','["초"]'::jsonb,40,'1→3층은 2층 올라가는 데 10초, 1→9층은 8층이라 40초','30초라고 쓰셨다면… 함정!','b_logic4','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('두뇌',2,'num','규칙 찾기! 3, 5, 9, 17, 33, ? 다음 숫자는?','[""]'::jsonb,65,'앞 숫자 × 2 − 1 → 33×2−1 = 65','규칙이 보이시나요?','b_seq3','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('두뇌',3,'mc','규칙 찾기! 월, 수, 금, 일, ? 다음은?','["화", "목", "토", "월"]'::jsonb,0,'하루씩 건너뛰어요: 일 → (월) → 화','요일 달력을 떠올려 보세요','b_seq4','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+-- 짧은 과학 상식(science_questions.py)
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'mc','물이 끓는 온도는? (1기압 기준)','["90℃", "100℃", "120℃", "80℃"]'::jsonb,1,'높은 산 위에서는 기압이 낮아서 100℃보다 낮은 온도에서 끓어요.','라면 끓일 때 생각해 보세요!','sc_boil','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','지구에서 가장 가까운 별은?','["달", "북극성", "시리우스", "태양"]'::jsonb,3,'태양도 별이에요! 달은 별이 아니라 지구를 도는 위성이에요.','밤하늘만 떠올리시면 안 돼요!','sc_star','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','사람 몸에서 가장 큰 장기는?','["폐", "피부", "간", "뇌"]'::jsonb,1,'피부도 장기예요! 몸속에 있는 장기 중에서는 간이 가장 커요.','몸속만 생각하면 함정에 빠질 수도 있어요!','sc_organ','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','다음 중 포유류가 아닌 것은?','["펭귄", "박쥐", "고래", "오리너구리"]'::jsonb,0,'펭귄은 새예요. 오리너구리는 알을 낳지만 새끼에게 젖을 먹이는 포유류예요.','동물 친구들이 모였어요!','sc_mammal','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'ox','번개가 번쩍한 뒤에 천둥소리가 들리는 건 빛이 소리보다 빠르기 때문이다.','[]'::jsonb,0,'빛은 1초에 약 30만 km를 가고, 소리는 1초에 약 340m를 가요.','번쩍 하고 나서 하나, 둘, 셋 세어 보세요!','sc_thunder','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','태양계에서 가장 큰 행성은?','["해왕성", "지구", "토성", "목성"]'::jsonb,3,'목성 안에는 지구가 1,300개 넘게 들어갈 수 있어요.','우주로 한번 떠나 볼까요?','sc_jupiter','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'mc','물(H₂O)을 이루는 원소는?','["수소와 질소", "산소와 질소", "수소와 산소", "탄소와 산소"]'::jsonb,2,'수소 두 개와 산소 하나가 만나면 물이 돼요.','화학 시간 기억나세요?','sc_water','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','금붕어의 기억력은 3초밖에 안 된다.','[]'::jsonb,1,'실험해 보니 금붕어는 몇 달 전 일도 기억했어요. 3초는 잘못 알려진 이야기예요.','어디서 많이 들어 본 얘기죠?','sc_goldfish','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','무지개 일곱 색깔 중 가장 바깥쪽 색은?','["노랑", "파랑", "보라", "빨강"]'::jsonb,3,'바깥쪽부터 빨주노초파남보 순서예요.','비 온 뒤 하늘을 떠올려 보세요!','sc_rainbow','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'ox','달은 스스로 빛을 낸다.','[]'::jsonb,1,'달은 햇빛을 받아서 반사하는 거예요.','오늘 밤 달 보신 분 계세요?','sc_moon','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','어른 몸에 있는 뼈는 몇 개쯤일까?','["약 206개", "약 306개", "약 106개", "약 506개"]'::jsonb,0,'아기는 300개쯤 가지고 태어나는데, 자라면서 뼈가 합쳐져요.','손가락으로 세다간 밤새요!','sc_bone','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','다음 중 소리가 전달되지 않는 곳은?','["쇠막대 속", "우주 공간", "물속", "나무 속"]'::jsonb,1,'소리는 공기나 물처럼 전해 줄 물질이 있어야 해요. 우주는 거의 텅 빈 진공이에요.','영화 속 우주 폭발 장면 떠올려 보세요!','sc_sound','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'mc','식물이 햇빛을 받아 양분을 만드는 과정은?','["증산 작용", "발효", "광합성", "호흡"]'::jsonb,2,'이산화탄소와 물로 포도당과 산소를 만들어요.','과학 시간 단골 문제예요!','sc_photo','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'mc','다음 중 가장 단단한 광물은?','["다이아몬드", "금", "석영", "철"]'::jsonb,0,'다이아몬드는 굳기 10으로 자연에서 가장 단단해요.','이건 금방 맞히실 거예요!','sc_diamond','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',3,'ox','노을이 붉은 건 빨간빛이 공기에 가장 잘 흩어지기 때문이다.','[]'::jsonb,1,'반대예요! 파란빛은 먼 길을 오면서 다 흩어지고, 잘 안 흩어지는 빨간빛만 남아서 붉게 보여요.','퇴근길에 노을 보신 적 있으시죠?','sc_sunset','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','비행기 블랙박스의 실제 색깔은?','["흰색", "검은색", "빨간색", "주황색"]'::jsonb,3,'사고가 나도 잘 찾을 수 있게 눈에 잘 띄는 주황색으로 칠해요.','비행기 타 보신 분 많으시죠?','sc_blackbox','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','사람은 뇌의 10%만 사용한다.','[]'::jsonb,1,'뇌를 찍어 보면 하루 동안 거의 모든 부분이 일해요. 10%는 근거 없는 이야기예요.','영화에서 많이 들어 본 얘기죠?','sc_brain','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','주기율표의 첫 번째 원소는?','["산소", "수소", "헬륨", "탄소"]'::jsonb,1,'수소는 우주에서 가장 흔한 원소이기도 해요.','고등학교 화학 시간으로 돌아가 볼게요!','sc_hydrogen','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'mc','다음 중 곤충이 아닌 것은?','["개미", "나비", "매미", "거미"]'::jsonb,3,'곤충은 다리가 6개예요. 거미는 다리가 8개라서 곤충이 아니에요.','벌레라고 다 같은 게 아니에요!','sc_insect','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','소리의 크기를 나타내는 단위는?','["룩스(lx)", "데시벨(dB)", "와트(W)", "헤르츠(Hz)"]'::jsonb,1,'헤르츠는 소리의 높낮이를, 룩스는 밝기를 나타내는 단위예요.','단위 문제 하나 갈게요!','sc_db','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','전자레인지는 음식 속 물 분자를 흔들어서 데운다.','[]'::jsonb,0,'전자파가 물 분자를 빠르게 흔들면 열이 나요. 그래서 물기가 많은 음식이 잘 데워져요.','야식 데우실 때 생각해 보세요!','sc_micro','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',3,'mc','햇빛이 태양에서 지구까지 오는 데 걸리는 시간은?','["약 8초", "약 8시간", "약 8분", "약 8일"]'::jsonb,2,'지금 보는 햇빛은 8분쯤 전에 태양을 떠난 빛이에요.','보기 숫자가 전부 같아요!','sc_light8','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','고래는 아가미로 숨을 쉰다.','[]'::jsonb,1,'고래는 포유류라서 폐로 숨을 쉬어요. 머리 위 숨구멍으로 물을 뿜는 게 숨 쉬는 모습이에요.','바다 친구 문제예요!','sc_whale','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','사람 피가 빨간 건 피 속의 무엇 때문일까?','["구리", "칼슘", "소금", "철분"]'::jsonb,3,'적혈구 속 헤모글로빈에 철분이 들어 있어서 빨개요. 문어 피는 구리 때문에 파란색이에요.','과학 시간에 배운 거 기억나세요?','sc_blood','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','우리 몸에서 비타민 D가 가장 많이 만들어지게 하는 것은?','["커피 마시기", "잠자기", "물 마시기", "햇볕 쬐기"]'::jsonb,3,'피부가 햇볕을 받으면 비타민 D를 만들어요. 사무실에만 있으면 부족해지기 쉬워요.','직장인들이 많이 부족하다는 그 비타민이에요!','sc_vitd','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','물은 얼면 부피가 줄어든다.','[]'::jsonb,1,'물은 얼면 부피가 10% 정도 늘어나요. 그래서 얼음이 물에 뜨고, 겨울에 수도관이 터지기도 해요.','겨울이니까 얼음 문제 하나 낼게요!','sc_ice','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'mc','손톱과 머리카락을 이루는 주요 성분은?','["케라틴", "지방", "칼슘", "콜라겐"]'::jsonb,0,'케라틴이라는 단백질이에요. 동물의 뿔이나 새의 부리도 케라틴으로 되어 있어요.','거울 보면서 생각해 보세요!','sc_keratin','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',3,'mc','공기 중에 가장 많은 기체는?','["산소", "질소", "이산화탄소", "아르곤"]'::jsonb,1,'질소가 약 78%, 산소가 약 21%예요.','지금 숨 쉬고 계신 그 공기요!','sc_air','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','소금물은 맹물보다 낮은 온도에서 언다.','[]'::jsonb,0,'소금이 녹아 있으면 어는 온도가 내려가요. 그래서 겨울에 길에 염화칼슘을 뿌려요.','이번엔 OX 문제예요!','sc_salt','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',1,'mc','달이 지구 주위를 한 바퀴 도는 데 걸리는 시간은?','["약 일주일", "약 하루", "약 1년", "약 한 달"]'::jsonb,3,'약 27일이 걸려요. 보름달에서 다음 보름달까지는 약 29.5일이라서 이게 음력 한 달이 됐어요.','보름달 생각하면서 골라 보세요!','sc_moon2','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
+insert into hq_bank (cat,diff,type,q,opts,answer,note,host,topic,media,pack,hints) values ('과학',2,'ox','혀는 부위마다 느끼는 맛이 정해져 있다.','[]'::jsonb,1,'혀는 어느 부분이든 단맛, 짠맛, 신맛, 쓴맛을 다 느껴요. 혀 지도는 잘못 알려진 이야기예요.','교과서에서 본 혀 지도 기억나세요?','sc_tongue','','all','[]'::jsonb) on conflict (q, media) do update set pack=excluded.pack, hints=excluded.hints, cat=excluded.cat, diff=excluded.diff, type=excluded.type, opts=excluded.opts, answer=excluded.answer, note=excluded.note, host=excluded.host, topic=excluded.topic;
 -- 진행자가 앱에서 지운 문제는 다시 넣지 않는다
 delete from hq_bank b using hq_bank_deleted d where b.q = d.q and b.media = d.media;

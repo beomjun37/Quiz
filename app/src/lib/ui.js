@@ -16,6 +16,10 @@ export const ERR = {
   NAME_TAKEN: '이미 누가 쓰고 있는 닉네임이에요. 다른 닉네임으로 들어와 주세요!',
   BAD_NAME: '닉네임을 1~12자로 적어 주세요',
   TOO_LATE: '시간이 지났어요',
+  OWN_CAPTION: '내가 지은 제목에는 투표할 수 없어요',
+  VOTE_OPEN: '투표가 시작돼서 이제 제목을 고칠 수 없어요',
+  NOT_VOTE: '아직 투표 시간이 아니에요',
+  BAD_TEXT: '제목을 1~30자로 써 주세요',
   NOT_OPEN: '지금은 답을 낼 수 없어요',
   NO_PLAYER: '다시 입장해 주세요',
   CARD_USED: '찬스 카드는 한 게임에 한 장만 쓸 수 있어요',
@@ -136,7 +140,7 @@ export function useRevealStep(key, steps = 3, each = REVEAL_MS, startIso = null)
 // 정답 공개 뒤 장면 순서(빔·폰 공통). 같은 서버 시각 기준이라 모두 같은 순간에 넘어간다.
 //  ans 정답 → top 이번 문제 TOP 5 → total 누적 순위 → (절반 지점이면) mid 중간 순위 발표 → (다음이 새 코너면) corner 코너 소개
 //  연습 마지막 문제 뒤: ans → bridge(본게임 시작, 첫 코너 소개 포함)
-export const SCENE_MS = { ans: 5500, top: 4500, total: 7500, mid: 10000, team: 8000, corner: 7000, bridge: 8000, x2: 6500 }
+export const SCENE_MS = { cap: 12000, ans: 5500, top: 4500, total: 7500, mid: 10000, team: 8000, corner: 7000, bridge: 8000, x2: 6500 }
 export function revealScenes(view) {
   const q = view.question
   if (!q) return ['ans']
@@ -144,7 +148,8 @@ export function revealScenes(view) {
   // 순위(이번 문제 TOP 5 → 누적 순위)는 처음 3문제와 코너가 끝나는 문제, 올인 베팅에서만 보여 준다.
   // 문제가 많은 날 매번 순위를 넘기면 늘어지므로, 중간 문제는 정답만 보고 바로 다음으로.
   const board = (view.qno ?? 0) <= 3 || !!view.next_corner || q.is_bet || (view.qno != null && view.qno === view.qn)
-  const out = q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : board ? ['ans', 'top', 'total'] : ['ans']
+  // 제목학원: 3등 → 2등 → 1등 공개(cap) 뒤 누적 순위
+  const out = q.type === 'caption' ? (q.practice ? ['cap'] : ['cap', 'total']) : q.practice ? ['ans'] : q.type === 'poll' ? ['ans'] : board ? ['ans', 'top', 'total'] : ['ans']
   // 팀전이면 순위 장면 끝에 팀 순위를 크게 한 장 더(결국 팀 대결이니까 마지막에 강조)
   if (board && out.includes('total') && teamRank(view.roster ?? view.ranking)) out.push('team')
   if (view.mid_rank) out.push('mid')
@@ -171,6 +176,7 @@ export function cornerInfo(c) {
     : c.music ? ['🎵', '노래가 나와요! 귀 기울여 주세요']
     : /발언/.test(r) ? ['🗨️', '이 말, 이 사진, 누구일까요?']
     : /연도/.test(r) ? ['📅', '이 사진, 언제 찍었을까요?']
+    : c.type === 'caption' ? ['🖼️', '제목학원! 사진에 제목을 지어 주세요']
     : c.photo ? ['📸', '사진이 점점 드러나요 · 먼저 알아볼수록 고득점']
     : c.type === 'survey' ? ['🙋', '다수결! 가장 많은 사람이 고른 답이 정답']
     : c.type === 'minority' ? ['🤫', '소수결! 가장 적게 고른 답이 정답']
@@ -187,6 +193,7 @@ export function cornerInfo(c) {
     : /그때/.test(r) ? ['📺', '요즘 유행부터 그때 그 시절까지']
     : /요즘|트렌드|인물/.test(r) ? ['🔥', '요즘 감 테스트!']
     : /이모지/.test(r) ? ['😀', '이모지만 보고 맞혀요']
+    : /과학/.test(r) ? ['🔬', '짧고 굵은 과학 상식']
     : /상식/.test(r) ? ['📚', '알쏭달쏭 상식 문제']
     : /예능|드라마/.test(r) ? ['📺', '예능·드라마 덕후 모여라']
     : ['🎯', '빨리 맞힐수록 높은 점수']
